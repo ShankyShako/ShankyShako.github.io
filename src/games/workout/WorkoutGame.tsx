@@ -67,6 +67,8 @@ import {
 } from './fever';
 import type { Burst } from './fever';
 import { Meet } from './Meet';
+import { Daily } from './Daily';
+import { parseDaily, withDaily } from './dailyRival';
 import { rivalFor } from './battle';
 import { ChadSprite, Locker } from './RivalSprite';
 import { unlockSkin } from './rivalArt';
@@ -91,7 +93,10 @@ function load(): State {
   let s = fresh();
   try {
     const raw = localStorage.getItem(SAVE_KEY);
-    if (raw) s = restore(JSON.parse(raw));
+    if (raw) {
+      const saved = JSON.parse(raw);
+      s = withDaily(restore(saved), parseDaily(saved?.daily));
+    }
   } catch {
     /* No storage (private mode, blocked): the game runs without saving. */
   }
@@ -993,6 +998,7 @@ export default function WorkoutGame() {
                   </ul>
                 )}
                 <Locker s={s} onPick={(skin) => commit({ ...sRef.current, skin }, true)} />
+                <Daily s={s} onSave={(rec) => commit(withDaily(sRef.current, rec), true)} announce={announce} />
                 <button type="button" className="btn btn-solid wk-big" disabled={!open} onClick={enterMeet}>
                   {open ? `Enter the ${meetName(s.meet)}` : `${fmt(Math.max(0, req - s.runGains))} Gains to go`}
                 </button>

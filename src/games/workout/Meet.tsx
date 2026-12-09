@@ -6,6 +6,9 @@ import type { Side, Throw, Tier } from './battle';
 import { applyCred, foeLift, foePick, foeThrow, handsPick, PLAYER, resolve, sweepFor, zoneWidthFor, rivalFor, rps, START_CRED, THROWS, TIERS, tierWeights } from './battle';
 import { sfx } from './audio';
 import { ChadSprite, RivalSprite } from './RivalSprite';
+import type { Rival } from './battle';
+import { keyedRandom, markFor } from './dailyRival';
+import type { RoundMark } from './dailyRival';
 
 type Props = {
   s: State;
@@ -16,6 +19,15 @@ type Props = {
   /** Called when the first lift is judged: from then on the meet counts. */
   onLock: () => void;
   announce: (msg: string) => void;
+  /** The Daily Exhibition (Daily.tsx): a fixed rival and round count, his picks
+      and throws drawn from the seed, nothing locked, no medals. Without it this
+      is the normal meet. */
+  exhibition?: {
+    rival: Rival;
+    rounds: number;
+    seed: string;
+    onDone: (r: { marks: RoundMark[]; cred: Cred }) => void;
+  };
 };
 
 type Phase = 'intro' | 'throw' | 'reveal' | 'choose' | 'foePick' | 'lift' | 'judged' | 'foeLift' | 'outcome' | 'done';
@@ -30,7 +42,7 @@ const STAKES: Phase[] = ['foePick', 'lift', 'judged', 'foeLift', 'outcome'];
 
 /** The meet as a battle: CHAD against this meet's rival, round after round of
     rock-paper-scissors for the pick, then both lift it. Rules: battle.ts. */
-export function Meet({ s, max, onDone, onCancel, onLock, announce }: Props) {
+export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }: Props) {
   const [phase, setPhase] = useState<Phase>('intro');
   const [round, setRound] = useState(1);
   const [cred, setCred] = useState<Cred>({ you: START_CRED, foe: START_CRED });
@@ -59,8 +71,17 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce }: Props) {
   const stared = useRef(false);
   const sound = s.sound;
   const weights = tierWeights(max);
-  const rival = rivalFor(s.meet);
+  const rival = exhibition ? exhibition.rival : rivalFor(s.meet);
+  /* The sprite looks up his tints and boots by name: a remixed rival wears another's. */
+  const spriteRival = rival.skin ? { ...rival, name: rival.skin } : rival;
   const FOE = rival.name;
+  const title = exhibition ? 'Daily Exhibition' : meetName(s.meet);
+  /* The meet number scales his odds: fixed in the exhibition so it's the same for everyone. */
+  const foeMeet = exhibition ? 3 : s.meet;
+  const marks = useRef<RoundMark[]>([]);
+  const throwN = useRef(0);
+  /* His randomness: seeded per event in the exhibition, Math.random otherwise. */
+  const draw = (kind: string, k = 0) => (exhibition ? keyedRandom(exhibition.seed, `${kind}:${round}:${k}`) : Math.random());
 
   const later = (ms: number, f: () => void) => {
     timers.current.push(window.setTimeout(f, ms));
@@ -88,6 +109,7 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce }: Props) {
   /* ---------- A round ---------- */
   const startRound = (n: number) => {
     setRound(n);
+    throwN.current = 0;
     lastRound.current = lastThrow.current;
     setThrows({});
     setLights({ you: -1, foe: -1 });
@@ -98,8 +120,9 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce }: Props) {
 
   const throwHand = (you: Throw) => {
     if (phase !== 'throw') return;
-    const foe = foeThrow(rival.quirk, you, round, lastRound.current, lastThrow.current);
+    const foe = foeThrow(rival.quirk, you, round, lastRound.current, lastThrow.current, draw('throw', throwN.current));
     lastThrow.current = you;
+    const tryN = throwN.current++;
     const w = rps(you, foe);
     setThrows({ you, foe });
     setPhase('reveal');
@@ -113,7 +136,7 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce }: Props) {
       } else if (w === 'you') {
         setPhase('choose');
         say(`You won the throw. Pick the weight, or let ${FOE} pick.`);
-      } else if (handsPick(rival.quirk)) {
+      } else if (handsPick(rival.quirk, draw('hand', tryN))) {
         setPhase('choose');
         say(`${FOE} can't decide. He hands you the pick.`);
       } else {
@@ -124,7 +147,7 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce }: Props) {
 
   /** He picks: he won the throw, or you handed him the pick. */
   const foeChooses = (handed: boolean) => {
-    const t = foePick(credRef.current, Math.random(), rival.quirk);
+    const t = foePick(credRef.current, draw('pick'), rival.quirk);
     picker.current = 'foe';
     setTier(t);
     setPhase('foePick');
@@ -172,7 +195,7 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce }: Props) {
     if (youMade) made.current.push(weights[tier]);
     if (!locked.current) {
       locked.current = true;
-      onLock();
+      if (!exhibition) onLock();
     }
     setLights({ you: whites, foe: -1 });
     setPhase('judged');
@@ -180,7 +203,7 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce }: Props) {
     say(`${youMade ? 'Good lift!' : 'No lift.'} ${whites} of 3 white lights. Now ${FOE}.`);
 
     later(1300, () => {
-      const foe = foeLift(tier, s.meet, Math.random(), Math.random(), rival.quirk);
+      const foe = foeLift(tier, foeMeet, draw('lift', 1), draw('lift', 2), rival.quirk);
       setLights({ you: whites, foe: foe.whites });
       setPhase('foeLift');
       if (sound) [0, 1, 2].forEach((i) => sfx.light(i < foe.whites, i));
@@ -207,7 +230,16 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce }: Props) {
       });
     }
     say(outcomeLine(FOE, youMade, foeMade, by, d));
+    marks.current.push(markFor(youMade, foeMade));
     later(2000, () => {
+      if (exhibition) {
+        if (next.you > 0 && next.foe > 0 && round < exhibition.rounds) startRound(round + 1);
+        else {
+          setPhase('done');
+          exhibition.onDone({ marks: marks.current, cred: next });
+        }
+        return;
+      }
       if (next.you > 0 && next.foe > 0) {
         startRound(round + 1);
         return;
@@ -235,6 +267,8 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce }: Props) {
       (b ?? el.querySelector<HTMLElement>('.wk-bt-box'))?.focus({ preventScroll: true });
     }
   }, [phase]);
+
+  if (exhibition && phase === 'done') return <div className="wk-meet" ref={root} />;
 
   if (phase === 'done' && result) {
     const won = cred.foe <= 0;
@@ -274,7 +308,7 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce }: Props) {
       className={`wk-bt-fighter is-${side}${fx && fx.side === side ? ` is-${fx.kind}` : ''}`}
     >
       <div className="wk-bt-pad">
-        {side === 'foe' ? <RivalSprite rival={rival} s={s} className="wk-bt-sprite" /> : <ChadSprite s={s} frame={1} className="wk-bt-sprite" />}
+        {side === 'foe' ? <RivalSprite rival={spriteRival} s={s} className="wk-bt-sprite" /> : <ChadSprite s={s} frame={1} className="wk-bt-sprite" />}
       </div>
       {throws[side] && phase === 'reveal' && <span className="wk-bt-throw">{THROW_NAME[throws[side]!]}!</span>}
     </div>
@@ -324,11 +358,11 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce }: Props) {
             <strong>{PLAYER}</strong>
           </span>
           <span className="wk-vs-half is-foe" aria-hidden="true">
-            <RivalSprite rival={rival} s={s} />
+            <RivalSprite rival={spriteRival} s={s} />
             <strong>{FOE}</strong>
           </span>
           <span className="wk-vs-mark" aria-hidden="true">VS</span>
-          <span className="wk-vs-meet" aria-hidden="true">{meetName(s.meet)}</span>
+          <span className="wk-vs-meet" aria-hidden="true">{title}</span>
           <span className="wk-vs-skip" aria-hidden="true">Tap to start</span>
         </button>
       )}
@@ -342,7 +376,7 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce }: Props) {
 
       <div className={`wk-bt-box${TALK.includes(phase) ? ' is-talk' : ''}`} tabIndex={-1}>
         <p className="wk-bt-round">
-          {meetName(s.meet)} · Round {round}
+          {title} · Round {round}{exhibition ? ` of ${exhibition.rounds}` : ''}
         </p>
         <p className="wk-bt-msg">{msg}</p>
 

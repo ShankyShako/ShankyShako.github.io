@@ -1,0 +1,144 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { site } from '../../data/site';
+import type { State } from './engine';
+import { maxLb } from './engine';
+import { Meet } from './Meet';
+import { RivalSprite } from './RivalSprite';
+import { getDaily, recapFor, remixRival, todayKey } from './dailyRival';
+import type { DailyRecord, RoundMark } from './dailyRival';
+import './daily.css';
+
+const ROUNDS = 3;
+const RESULT_LINE = { W: 'You won today.', L: 'He won today.', D: 'A draw today.' };
+
+type Props = {
+  s: State;
+  /** Stores today's result in the save (the optional `daily` field). */
+  onSave: (r: DailyRecord) => void;
+  announce: (msg: string) => void;
+};
+
+/** The Daily Exhibition entry for the Meet tab: one seeded rival a day, three
+    rounds in the normal Meet screen. It never ends the run or touches medals. */
+export function Daily({ s, onSave, announce }: Props) {
+  const date = todayKey();
+  const rival = useMemo(() => remixRival(date), [date]);
+  const stored = getDaily(s);
+  const played = stored && stored.date === date ? stored : undefined;
+
+  const [playing, setPlaying] = useState(false);
+  const [host, setHost] = useState<Element | null>(null);
+  const wrap = useRef<HTMLElement>(null);
+
+  const start = () => {
+    setHost(wrap.current?.closest('.wk-root') ?? null);
+    setPlaying(true);
+    announce(`Daily Exhibition against ${rival.name}.`);
+  };
+
+  const finish = (r: { marks: RoundMark[]; cred: { you: number; foe: number } }) => {
+    const rec = recapFor(date, rival, r.marks, r.cred, `${site.url}/games/workout-simulator`);
+    onSave(rec);
+    announce(`${RESULT_LINE[rec.result]} ${rec.recap.split('\n')[1] ?? ''}`);
+  };
+
+  /* Once today's result is saved, the battle gives way to the result card. */
+  const card = played ? <Result rec={played} onClose={() => setPlaying(false)} /> : null;
+
+  const overlay = playing ? (
+    <div className="wk-overlay is-battle">
+      <div className="wk-overlay-card" role="dialog" aria-modal="true" aria-label="Daily Exhibition">
+        {card ?? (
+          <Meet
+            s={s}
+            max={maxLb(s)}
+            onDone={() => {}}
+            onLock={() => {}}
+            onCancel={() => setPlaying(false)}
+            announce={announce}
+            exhibition={{ rival, rounds: ROUNDS, seed: date, onDone: finish }}
+          />
+        )}
+      </div>
+    </div>
+  ) : null;
+
+  return (
+    <section className="wk-daily" aria-label="Daily Exhibition" ref={wrap}>
+      <p className="wk-locker-title">Daily Exhibition</p>
+      {played ? (
+        <Recap rec={played} />
+      ) : (
+        <>
+          <div className="wk-daily-rival">
+            <span className="wk-daily-thumb" aria-hidden="true">
+              <RivalSprite rival={rival.skin ? { ...rival, name: rival.skin } : rival} s={s} />
+            </span>
+            <p className="wk-meet-note">
+              <strong>{rival.name}</strong> today. {rival.hint} Three rounds, one try a day. It never ends your run or touches your medals.
+            </p>
+          </div>
+          <button type="button" className="btn wk-big" onClick={start}>
+            Play today's exhibition
+          </button>
+        </>
+      )}
+      {host && overlay ? createPortal(overlay, host) : null}
+    </section>
+  );
+}
+
+/** The recap text with a Copy button; if the clipboard is blocked, a textarea to select from. */
+function Recap({ rec, focus }: { rec: DailyRecord; focus?: boolean }) {
+  const [state, setState] = useState<'idle' | 'copied' | 'manual'>('idle');
+  const area = useRef<HTMLTextAreaElement>(null);
+  const btn = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (focus) btn.current?.focus({ preventScroll: true });
+  }, [focus]);
+  useEffect(() => {
+    if (state === 'manual') area.current?.select();
+  }, [state]);
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(rec.recap);
+      setState('copied');
+    } catch {
+      setState('manual');
+    }
+  };
+
+  return (
+    <div className="wk-daily-recap">
+      <p className="wk-meet-note">{RESULT_LINE[rec.result]} Come back tomorrow for a new rival.</p>
+      {state === 'manual' ? (
+        <textarea ref={area} className="wk-daily-text" readOnly rows={4} value={rec.recap} aria-label="Recap to copy" onFocus={(e) => e.currentTarget.select()} />
+      ) : (
+        <pre className="wk-daily-pre">{rec.recap}</pre>
+      )}
+      <button ref={btn} type="button" className="btn btn-solid" onClick={copy}>
+        Copy recap
+      </button>
+      <p className="wk-meet-note" role="status" aria-live="polite">
+        {state === 'copied' ? 'Copied.' : state === 'manual' ? 'Copy blocked here. Select the text above and copy it.' : ''}
+      </p>
+    </div>
+  );
+}
+
+function Result({ rec, onClose }: { rec: DailyRecord; onClose: () => void }) {
+  return (
+    <div className="wk-meet">
+      <div className="wk-podium-card wk-daily-result">
+        <p className="wk-meet-kicker">Daily Exhibition · result</p>
+        <Recap rec={rec} focus />
+        <button type="button" className="btn btn-quiet" onClick={onClose}>
+          Back to the gym
+        </button>
+      </div>
+    </div>
+  );
+}

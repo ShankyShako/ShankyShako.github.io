@@ -28,6 +28,8 @@ export type Rival = {
   /** His gameplay quirk, and the short player-facing hint for it. */
   quirk: Quirk;
   hint: string;
+  /** Daily Exhibition only: the name of the rival whose look (tints, boots) he wears. */
+  skin?: string;
 };
 export const RIVALS: Rival[] = [
   { name: 'SAD TAD', tag: 'Cries between sets.', body: 'weakling', ink: '#7fb4ff', quirk: 'shaky', hint: 'Never goes Max.',
