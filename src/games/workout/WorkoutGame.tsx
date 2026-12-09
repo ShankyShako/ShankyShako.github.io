@@ -169,6 +169,8 @@ const HANDS = [
 ];
 const HEAD = { x: 0.7, y: 0.36 };
 const ANTENNA = { x: 0.45, y: 0.03 };
+/** The antenna point on a robot sprite, mirrored for robots that face left. */
+const antennaOf = (el: Element | null | undefined) => (el?.classList.contains('is-flip') ? { ...ANTENNA, x: 1 - ANTENNA.x } : ANTENNA);
 const SWEAT_AT = LOCKSTEP_AT;
 /** The longest robot cycle: random phases span it so they cover both cycle lengths. */
 const ROBOT_CYCLE_MAX = 5;
@@ -468,7 +470,7 @@ function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () =
             float(`+${fmt(g)}`, 'robot');
             const top = botsRef.current.reduce((m, b) => Math.max(m, b.tier), -1);
             const el = fieldEl.current?.querySelector<HTMLElement>(`.wk-bot.is-t${top}`);
-            const p = at(el, ANTENNA);
+            const p = at(el, antennaOf(el));
             if (p) fx.current?.spark(p.x, p.y);
             if (cur.sound) sfx.clank();
           }
@@ -764,7 +766,8 @@ function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () =
     const now = performance.now();
     if (now - lastSpark.current < 350) return;
     lastSpark.current = now;
-    const p = at((e.target as HTMLElement).parentElement, ANTENNA);
+    const bot = (e.target as HTMLElement).parentElement;
+    const p = at(bot, antennaOf(bot));
     if (p) fx.current?.spark(p.x, p.y);
   };
 
@@ -1104,7 +1107,7 @@ function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () =
             {bots.map((b, i) => (
               <span
                 key={i}
-                className={`wk-bot is-t${b.tier}${hot?.idx === i ? ' is-hot' : synced ? ' is-sync' : ''}`}
+                className={`wk-bot is-t${b.tier}${b.flip ? ' is-flip' : ''}${hot?.idx === i ? ' is-hot' : synced ? ' is-sync' : ''}`}
                 style={{ left: b.x, bottom: b.bottom, height: b.height, zIndex: b.z, ['--delay' as string]: `${(phases.current[i] ??= -Math.random() * ROBOT_CYCLE_MAX).toFixed(2)}s` }}
               >
                 <img className="wk-bot-up" src={robotSrc(s, 1, b.tier)} alt="" draggable={false} />

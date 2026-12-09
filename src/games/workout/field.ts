@@ -29,7 +29,8 @@ export type Stage = {
   pad: number;
 };
 
-export type Bot = { tier: number; x: number; bottom: number; height: number; z: number };
+/** `flip`: stands right of the lifter, so the sprite is mirrored to face him (the drawing faces right). */
+export type Bot = { tier: number; x: number; bottom: number; height: number; z: number; flip: boolean };
 
 /** Which tiers get a sprite: every owned tier at least once, biggest first,
     then the rest filled from the cheapest tier up. */
@@ -122,9 +123,11 @@ export function layoutBots(robots: number[], st: Stage): Bot[] {
         const at = (z.rows === 1 ? i : 2 * i + (isBack ? 1 : 0)) * step + step / 2;
         const x = z.l + at + (z.rows === 1 ? 0 : jitter(k, 1) * step * 0.3);
         const bottom = z.floor + d * span;
+        const cx = Math.min(z.r - half, Math.max(z.l + half, x));
         bots.push({
           tier,
-          x: Math.min(z.r - half, Math.max(z.l + half, x)),
+          x: cx,
+          flip: cx > (st.lifterL + st.lifterR) / 2,
           bottom: Math.round(bottom),
           height: Math.round(height),
           z: Math.round(400 - bottom),
