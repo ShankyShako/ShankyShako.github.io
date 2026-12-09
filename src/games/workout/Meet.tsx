@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
+import type { CSSProperties } from 'react';
 import type { MeetResult, State } from './engine';
 import { battleResult, judgeLights, meetName, PERKS, pressMeter, tapesUnlocked } from './engine';
 import type { Side, Throw, Tier } from './battle';
-import { applyCred, FOE, foeLift, foePick, PLAYER, randomThrow, resolve, rps, START_CRED, THROWS, TIERS, tierWeights } from './battle';
+import { applyCred, foeLift, foePick, PLAYER, randomThrow, resolve, rivalFor, rps, START_CRED, THROWS, TIERS, tierWeights } from './battle';
 import { sfx } from './audio';
 
 type Props = {
@@ -10,6 +11,8 @@ type Props = {
   /** The lifter's max when the meet was entered: it sets every weight. */
   max: number;
   lifter: string;
+  /** The rival's sprite: one of the lifter drawings (see rivalFor). */
+  foeSrc: string;
   onDone: (res: MeetResult) => void;
   onCancel: () => void;
   /** Called when the first lift is judged: from then on the meet counts. */
@@ -27,9 +30,9 @@ const TALK: Phase[] = ['reveal', 'foePick', 'foeLift', 'outcome'];
 /* Phases that show the weight and who carries the risk. */
 const STAKES: Phase[] = ['foePick', 'lift', 'judged', 'foeLift', 'outcome'];
 
-/** The meet as a battle: CHAD against his evil twin, round after round of
+/** The meet as a battle: CHAD against this meet's rival, round after round of
     rock-paper-scissors for the pick, then both lift it. Rules: battle.ts. */
-export function Meet({ s, max, lifter, onDone, onCancel, onLock, announce }: Props) {
+export function Meet({ s, max, lifter, foeSrc, onDone, onCancel, onLock, announce }: Props) {
   const [phase, setPhase] = useState<Phase>('intro');
   const [round, setRound] = useState(1);
   const [cred, setCred] = useState<Cred>({ you: START_CRED, foe: START_CRED });
@@ -55,6 +58,8 @@ export function Meet({ s, max, lifter, onDone, onCancel, onLock, announce }: Pro
   const picker = useRef<Side>('you');
   const sound = s.sound;
   const weights = tierWeights(max);
+  const rival = rivalFor(s.meet);
+  const FOE = rival.name;
 
   const later = (ms: number, f: () => void) => {
     timers.current.push(window.setTimeout(f, ms));
@@ -86,7 +91,7 @@ export function Meet({ s, max, lifter, onDone, onCancel, onLock, announce }: Pro
     setLights({ you: -1, foe: -1 });
     setFx(null);
     setPhase('throw');
-    say(n === 1 ? `${FOE} wants your cred. Rock, paper, scissors: the winner picks the weight.` : `Round ${n}. Throw!`);
+    say(n === 1 ? `${FOE}. ${rival.tag} He wants your cred. Rock, paper, scissors: the winner picks the weight.` : `Round ${n}. Throw!`);
   };
 
   const throwHand = (you: Throw) => {
@@ -192,7 +197,7 @@ export function Meet({ s, max, lifter, onDone, onCancel, onLock, announce }: Pro
         if (sound) sfx.heal();
       });
     }
-    say(outcomeLine(youMade, foeMade, by, d));
+    say(outcomeLine(FOE, youMade, foeMade, by, d));
     later(2000, () => {
       if (next.you > 0 && next.foe > 0) {
         startRound(round + 1);
@@ -242,7 +247,7 @@ export function Meet({ s, max, lifter, onDone, onCancel, onLock, announce }: Pro
             <span>Each adds +10% to all Gains, for good.</span>
           </p>
           {result.best > 0 && <p className="wk-meet-note">Best lift {result.best} lb against a {max} lb max.</p>}
-          {result.place === 0 && <p className="wk-meet-note">Showing up still earns a medal. Train up and take him next meet.</p>}
+          {result.place === 0 && <p className="wk-meet-note">Showing up still earns a medal. Train up for the next meet.</p>}
           {result.perk && <p className="wk-perk">New perk: {PERKS[result.perk]}</p>}
           {tapesUnlocked({ ...s, meet: s.meet + 1 }) > tapesUnlocked(s) && <p className="wk-perk">New tape on the gym TV</p>}
           <p className="wk-meet-note">Gains, equipment, robots and technique start over. Medals and perks stay.</p>
@@ -260,7 +265,7 @@ export function Meet({ s, max, lifter, onDone, onCancel, onLock, announce }: Pro
       className={`wk-bt-fighter is-${side}${fx && fx.side === side ? ` is-${fx.kind}` : ''}`}
     >
       <div className="wk-bt-pad">
-        <img src={lifter} alt="" className={`wk-bt-sprite${side === 'foe' ? ' is-evil' : ''}`} draggable={false} />
+        <img src={side === 'foe' ? foeSrc : lifter} alt="" className={`wk-bt-sprite${side === 'foe' ? ' is-evil' : ''}`} draggable={false} />
       </div>
       {throws[side] && phase === 'reveal' && <span className="wk-bt-throw">{THROW_NAME[throws[side]!]}!</span>}
     </div>
@@ -302,7 +307,7 @@ export function Meet({ s, max, lifter, onDone, onCancel, onLock, announce }: Pro
   };
 
   return (
-    <div className="wk-battle" ref={root}>
+    <div className="wk-battle" ref={root} style={{ '--bt-evil': rival.filter, '--bt-ink': rival.ink } as CSSProperties}>
       {phase === 'intro' && (
         <button type="button" className="wk-vs" onClick={skipIntro} aria-label={`${PLAYER} versus ${FOE}. Start the battle.`}>
           <span className="wk-vs-half is-you" aria-hidden="true">
@@ -310,7 +315,7 @@ export function Meet({ s, max, lifter, onDone, onCancel, onLock, announce }: Pro
             <strong>{PLAYER}</strong>
           </span>
           <span className="wk-vs-half is-foe" aria-hidden="true">
-            <img src={lifter} alt="" className="is-evil" draggable={false} />
+            <img src={foeSrc} alt="" className="is-evil" draggable={false} />
             <strong>{FOE}</strong>
           </span>
           <span className="wk-vs-mark" aria-hidden="true">VS</span>
@@ -413,7 +418,7 @@ export function Meet({ s, max, lifter, onDone, onCancel, onLock, announce }: Pro
 }
 
 /** The narration for a round's cred change. */
-function outcomeLine(youMade: boolean, foeMade: boolean, by: Side, d: Cred) {
+function outcomeLine(FOE: string, youMade: boolean, foeMade: boolean, by: Side, d: Cred) {
   if (youMade === foeMade) return youMade ? 'Both made it. Dead even.' : 'Both missed. Dead even.';
   if (!youMade) {
     const own = by === 'you' ? ' on your own pick' : '';

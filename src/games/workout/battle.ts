@@ -10,8 +10,36 @@
 import { openers } from './engine';
 
 export const PLAYER = 'CHAD';
-export const FOE = 'DAHC';
 export const START_CRED = 100;
+
+/** One rival per meet, every name rhymes with CHAD. Each is one of the
+    owner's lifter drawings (a body stage, gold or not, or CHAD's own current
+    sprite for the twin), mirrored and tinted by its CSS filter. After the
+    World Meet the Opens cycle through them again. */
+export type Rival = {
+  name: string;
+  tag: string;
+  body: 'weakling' | 'normal' | 'strong' | 'twin';
+  gold?: boolean;
+  /** CSS filter for the sprite, and the colour of his name. */
+  filter: string;
+  ink: string;
+};
+export const RIVALS: Rival[] = [
+  { name: 'SAD TAD', tag: 'Cries between sets.', body: 'weakling', ink: '#7fb4ff',
+    filter: 'saturate(0.35) hue-rotate(190deg) brightness(0.95) drop-shadow(0 0 12px rgba(110, 160, 255, 0.7))' },
+  { name: 'BRAD', tag: 'Films every rep.', body: 'normal', ink: '#ffa24d',
+    filter: 'sepia(0.5) saturate(2.2) hue-rotate(-12deg) drop-shadow(0 0 12px rgba(255, 150, 60, 0.75))' },
+  { name: 'THAD', tag: 'Bought the gold bar.', body: 'normal', gold: true, ink: '#ffd24a',
+    filter: 'saturate(1.3) contrast(1.1) drop-shadow(0 0 14px rgba(255, 210, 70, 0.8))' },
+  { name: 'PRATT', tag: 'Drops the bar. Stares at you.', body: 'strong', ink: '#7be08a',
+    filter: 'hue-rotate(95deg) saturate(1.5) brightness(0.85) drop-shadow(0 0 12px rgba(90, 220, 120, 0.7))' },
+  { name: 'VLAD', tag: 'Pre-workout for breakfast.', body: 'strong', gold: true, ink: '#c69bff',
+    filter: 'hue-rotate(230deg) saturate(1.4) brightness(0.75) contrast(1.2) drop-shadow(0 0 14px rgba(170, 110, 255, 0.8))' },
+  { name: 'MAD CHAD', tag: 'Your evil twin.', body: 'twin', ink: '#ff6b70',
+    filter: 'hue-rotate(160deg) saturate(1.6) brightness(0.72) contrast(1.25) drop-shadow(0 0 12px rgba(229, 72, 77, 0.75))' },
+];
+export const rivalFor = (meet: number) => RIVALS[meet % RIVALS.length];
 
 export type Side = 'you' | 'foe';
 export type Throw = 'rock' | 'paper' | 'scissors';

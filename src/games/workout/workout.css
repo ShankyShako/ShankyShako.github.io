@@ -911,9 +911,10 @@
 }
 
 /* ---------- Meet: the battle ----------
-   The whole stage: the evil twin top right, CHAD bottom left, cred cards
+   The whole stage: the rival top right, CHAD bottom left, cred cards
    opposite each, and a text box along the bottom that narrates and holds
-   the buttons. The twin is the same drawing, mirrored and filtered. */
+   the buttons. Each rival is one of the lifter drawings, mirrored and tinted:
+   Meet.tsx sets --bt-evil (filter) and --bt-ink (name colour) per rival. */
 .wk-battle {
   --bt-evil: hue-rotate(160deg) saturate(1.6) brightness(0.72) contrast(1.25) drop-shadow(0 0 12px rgba(229, 72, 77, 0.75));
   position: relative;
@@ -1185,7 +1186,7 @@
   animation: wk-vs-name 0.4s 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
 }
 .wk-vs-half.is-you strong { left: 5cqw; top: 10cqh; color: var(--wk-paper); }
-.wk-vs-half.is-foe strong { right: 5cqw; bottom: 12cqh; color: #ff6b70; }
+.wk-vs-half.is-foe strong { right: 5cqw; bottom: 12cqh; color: var(--bt-ink, #ff6b70); white-space: nowrap; }
 @keyframes wk-vs-name { from { opacity: 0; transform: scale(2.2); } }
 .wk-vs-mark {
   position: absolute;

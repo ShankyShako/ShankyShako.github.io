@@ -47,6 +47,7 @@ import {
 } from './engine';
 import { music, sfx, shutdown, wake } from './audio';
 import { Meet } from './Meet';
+import { rivalFor } from './battle';
 import { GymBackdrop } from './GymBackdrop';
 import { GymTV } from './GymTV';
 import { SkillTree } from './SkillTree';
@@ -59,6 +60,11 @@ import './workout.css';
 const art = import.meta.glob('./art/*.webp', { eager: true, import: 'default' }) as Record<string, string>;
 const sprite = (name: string) => art[`./art/${name}.webp`];
 const lifterSrc = (s: State, frame: 1 | 2) => sprite(`${hasGold(s) ? 's' : ''}${bodyStage(s)}-${frame}`);
+/* The meet's rival: a body stage of the same drawing, or CHAD's own sprite for the twin. */
+const foeSrc = (s: State) => {
+  const r = rivalFor(s.meet);
+  return r.body === 'twin' ? lifterSrc(s, 1) : sprite(`${r.gold ? 's' : ''}${r.body}-1`);
+};
 /* Only Robo-Helpers become the yellow Model S; the bigger tiers stay grey. */
 const robotSrc = (s: State, frame: 1 | 2, tier = 0) => sprite(`${tier === 0 && s.robots[0] >= MODEL_S_AT ? 's' : ''}robot-${frame}`);
 
@@ -772,6 +778,7 @@ export default function WorkoutGame() {
               s={s}
               max={meet.max}
               lifter={lifterSrc(s, 1)}
+              foeSrc={foeSrc(s)}
               onDone={finishMeet}
               onLock={() => commit({ ...sRef.current, inMeet: true }, true)}
               onCancel={() => {
