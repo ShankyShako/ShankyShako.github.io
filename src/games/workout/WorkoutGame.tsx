@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { KeyboardEvent, PointerEvent, ReactNode } from 'react';
+import type { AnimationEvent, KeyboardEvent, PointerEvent, ReactNode } from 'react';
 import type { Judge, MeetResult, NodeId, State } from './engine';
 import {
   BEAT_MS,
@@ -53,6 +53,8 @@ import { GymTV } from './GymTV';
 import { SkillTree } from './SkillTree';
 import { layoutBots } from './field';
 import type { Stage } from './field';
+import { createFx } from './fx';
+import type { Fx } from './fx';
 import './workout.css';
 
 /* The owner's 2021 drawings, cropped and shrunk by
@@ -90,6 +92,16 @@ function persist(s: State) {
     /* Full or blocked storage: keep playing. */
   }
 }
+
+/* Where the particles start, as fractions of the sprite box: the hands on the
+   bar in frame 2, the lifter's head, and a robot's antenna tip. */
+const HANDS = [
+  { x: 0.61, y: 0.27 },
+  { x: 0.72, y: 0.22 },
+];
+const HEAD = { x: 0.7, y: 0.36 };
+const ANTENNA = { x: 0.45, y: 0.03 };
+const SWEAT_AT = 15;
 
 const reduced = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -137,6 +149,19 @@ export default function WorkoutGame() {
   const shake = useRef<HTMLDivElement>(null);
   const ring = useRef<HTMLDivElement>(null);
   const pill = useRef<HTMLSpanElement>(null);
+  const fxLayer = useRef<HTMLDivElement>(null);
+  const fx = useRef<Fx | null>(null);
+  const lastSpark = useRef(0);
+  /* Each robot on the turf gets its own random phase, kept across renders. */
+  const phases = useRef<number[]>([]);
+
+  /* A point on an element, as px inside the particle layer. */
+  const at = (el: Element | null | undefined, p: { x: number; y: number }) => {
+    const box = fxLayer.current?.getBoundingClientRect();
+    const r = el?.getBoundingClientRect();
+    if (!box || !r) return null;
+    return { x: r.left - box.left + r.width * p.x, y: r.top - box.top + r.height * p.y };
+  };
 
   const announce = useCallback((msg: string) => setSaid((p) => (p === msg ? `${msg} ` : msg)), []);
 
@@ -162,8 +187,23 @@ export default function WorkoutGame() {
       setStamp({ id, judge: j.judge });
       float(`+${fmt(r.gain)}`, j.judge);
       if (j.judge === 'perfect') {
+        fx.current?.chalk(HANDS.map((p) => at(gym.current, p)).filter((p) => p !== null));
         setShock(id);
         if (!reduced()) shake.current?.animate([{ transform: 'none' }, { transform: 'translateY(2px)' }, { transform: 'none' }], { duration: 140 });
+      }
+      /* Squash and stretch: the bar lands, the drawing gives a little and
+         springs back. Only the sprites, so the timing ring stays true. */
+      const give = j.judge === 'perfect' ? 0.04 : j.judge === 'good' ? 0.018 : 0;
+      if (give && !reduced())
+        shake.current?.querySelectorAll('img').forEach((img) =>
+          img.animate(
+            [{ scale: `${1 + give} ${1 - give}` }, { scale: `${1 - give / 4} ${1 + give / 4}`, offset: 0.55 }, { scale: '1 1' }],
+            { duration: 180, easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)' },
+          ),
+        );
+      if (r.s.streak >= SWEAT_AT) {
+        const h = at(gym.current, HEAD);
+        if (h) fx.current?.sweat(h.x, h.y, r.s.streak >= SWEAT_AT * 2 ? 2 : 1);
       }
       if (r.broke > 0 && pill.current) {
         pill.current.animate(
@@ -287,6 +327,28 @@ export default function WorkoutGame() {
       window.removeEventListener('pagehide', save);
     };
   }, [commit]);
+
+  /* The particle pool lives for as long as the game does. */
+  useEffect(() => {
+    if (!fxLayer.current) return;
+    const f = createFx(fxLayer.current);
+    fx.current = f;
+    return () => {
+      f.destroy();
+      fx.current = null;
+    };
+  }, []);
+
+  /* A robot starts a lift each time its frame cycle wraps: sparks off its
+     antenna, a few a second at most across the whole turf. */
+  const onBotLift = (e: AnimationEvent) => {
+    if (e.animationName !== 'wk-bot-down' || meetRef.current) return;
+    const now = performance.now();
+    if (now - lastSpark.current < 350) return;
+    lastSpark.current = now;
+    const p = at((e.target as HTMLElement).parentElement, ANTENNA);
+    if (p) fx.current?.spark(p.x, p.y);
+  };
 
   /* Leaving the page: drop pending rep timers and free the audio context. */
   useEffect(
@@ -531,6 +593,7 @@ export default function WorkoutGame() {
           role="button"
           aria-label="Lift. Press Space or Enter on the beat, when the shrinking ring meets the gold ring."
         >
+          <div className={`wk-ground${lowered ? ' is-down' : ''}`} aria-hidden="true" />
           <div className="wk-shake" ref={shake}>
             <img src={lifterSrc(s, 1)} alt="" className={lowered ? '' : 'is-on'} draggable={false} />
             <img src={lifterSrc(s, 2)} alt="" className={lowered ? 'is-on' : ''} draggable={false} />
@@ -571,12 +634,12 @@ export default function WorkoutGame() {
             </button>
           </div>
         ) : (
-          <div className="wk-field" aria-hidden="true">
+          <div className="wk-field" aria-hidden="true" onAnimationIteration={onBotLift}>
             {bots.map((b, i) => (
               <span
                 key={i}
                 className={`wk-bot is-t${b.tier}`}
-                style={{ left: b.x, bottom: b.bottom, height: b.height, zIndex: b.z, ['--delay' as string]: `${-i * 0.62}s` }}
+                style={{ left: b.x, bottom: b.bottom, height: b.height, zIndex: b.z, ['--delay' as string]: `${(phases.current[i] ??= -Math.random() * ROBOT_CYCLE_S).toFixed(2)}s` }}
               >
                 <img className="wk-bot-up" src={robotSrc(s, 1, b.tier)} alt="" draggable={false} />
                 <img className="wk-bot-down" src={robotSrc(s, 2, b.tier)} alt="" draggable={false} />
@@ -592,6 +655,7 @@ export default function WorkoutGame() {
             ))}
           </div>
         )}
+        <div className="wk-fx" ref={fxLayer} aria-hidden="true" />
         {s.reps === 0 && <p className="wk-hint">Tap anywhere when the shrinking ring meets the gold one</p>}
       </div>
 
