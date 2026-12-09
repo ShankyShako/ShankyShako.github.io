@@ -573,6 +573,8 @@
 /* The open tile's panel: a flyout beside the tiles */
 .wk-flyout {
   position: absolute;
+  /* Above the robots' field (z 2): on phones the sheet covers the turf they walk on. */
+  z-index: 3;
   left: calc(var(--wk-pad) + 232px);
   top: calc(var(--wk-pad) + var(--score-h, 330px));
   bottom: var(--wk-pad);

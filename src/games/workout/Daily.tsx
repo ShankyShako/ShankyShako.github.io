@@ -28,6 +28,8 @@ export function Daily({ s, onSave, announce }: Props) {
   const played = stored && stored.date === date ? stored : undefined;
 
   const [playing, setPlaying] = useState(false);
+  /* True from the first judged lift until the result: the saved walk-out mustn't end the battle. */
+  const [live, setLive] = useState(false);
   const [host, setHost] = useState<Element | null>(null);
   const wrap = useRef<HTMLElement>(null);
 
@@ -37,14 +39,21 @@ export function Daily({ s, onSave, announce }: Props) {
     announce(`Daily Exhibition against ${rival.name}.`);
   };
 
+  /* Spend today's try as soon as it counts, so a reload can't replay the seeded rival. */
+  const lock = () => {
+    setLive(true);
+    onSave({ date, result: 'L', recap: `Workout Daily ${date} vs ${rival.name} (${rival.quirk})\n🏋️ walked out\n${site.url}/games/workout-simulator` });
+  };
+
   const finish = (r: { marks: RoundMark[]; cred: { you: number; foe: number } }) => {
     const rec = recapFor(date, rival, r.marks, r.cred, `${site.url}/games/workout-simulator`);
+    setLive(false);
     onSave(rec);
     announce(`${RESULT_LINE[rec.result]} ${rec.recap.split('\n')[1] ?? ''}`);
   };
 
   /* Once today's result is saved, the battle gives way to the result card. */
-  const card = played ? <Result rec={played} onClose={() => setPlaying(false)} /> : null;
+  const card = played && !live ? <Result rec={played} onClose={() => setPlaying(false)} /> : null;
 
   const overlay = playing ? (
     <div className="wk-overlay is-battle">
@@ -57,7 +66,7 @@ export function Daily({ s, onSave, announce }: Props) {
             onLock={() => {}}
             onCancel={() => setPlaying(false)}
             announce={announce}
-            exhibition={{ rival, rounds: ROUNDS, seed: date, onDone: finish }}
+            exhibition={{ rival, rounds: ROUNDS, seed: date, onLock: lock, onDone: finish }}
           />
         )}
       </div>

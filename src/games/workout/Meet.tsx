@@ -26,6 +26,8 @@ type Props = {
     rival: Rival;
     rounds: number;
     seed: string;
+    /** The first judged lift: from then on today's try is spent, even on a reload. */
+    onLock?: () => void;
     onDone: (r: { marks: RoundMark[]; cred: Cred }) => void;
   };
 };
@@ -195,7 +197,8 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
     if (youMade) made.current.push(weights[tier]);
     if (!locked.current) {
       locked.current = true;
-      if (!exhibition) onLock();
+      if (exhibition) exhibition.onLock?.();
+      else onLock();
     }
     setLights({ you: whites, foe: -1 });
     setPhase('judged');
