@@ -1140,49 +1140,7 @@
 
 .wk-back-out { margin-top: var(--sp-3); min-height: 44px; }
 
-.wk-meter-wrap { display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); width: 100%; max-width: 520px; }
-.wk-meter {
-  position: relative;
-  width: 100%;
-  height: 28px;
-  border-radius: var(--r-pill);
-  background: rgba(0, 0, 0, 0.35);
-  border: 1px solid var(--border-strong);
-  overflow: hidden;
-}
-.wk-zone { position: absolute; top: 0; bottom: 0; background: var(--wk-green); }
-.wk-needle {
-  position: absolute;
-  top: -2px;
-  bottom: -2px;
-  width: 4px;
-  margin-left: -2px;
-  border-radius: 2px;
-  background: #fff;
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5);
-}
-.wk-press { max-width: 320px; font-size: 1.05rem; }
-
 .wk-podium-card { display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); width: 100%; max-width: 420px; margin: auto 0; }
-.wk-place { margin: 0; color: var(--text-light); font-family: var(--font-display); font-size: clamp(2rem, 8cqi, 2.8rem); font-weight: 700; line-height: 1; }
-.wk-podium { display: flex; align-items: flex-end; gap: 4px; }
-.wk-step {
-  display: grid;
-  place-items: start center;
-  width: 64px;
-  padding-top: 6px;
-  border-radius: 6px 6px 0 0;
-  background: var(--surface-hover);
-  color: var(--text-muted);
-  font-weight: 700;
-}
-.wk-step-1 { height: 72px; }
-.wk-step-2 { height: 52px; }
-.wk-step-3 { height: 38px; }
-.wk-step.is-you { background: var(--accent-fill); color: var(--on-accent); box-shadow: 0 0 24px var(--accent-soft); }
-.wk-medals-won { margin: 0; color: var(--accent-strong); font-size: 1.25rem; font-weight: 700; }
-.wk-medals-won span { display: block; margin-top: 2px; color: var(--text-muted); font-size: 0.8125rem; font-weight: 500; line-height: 1.4; }
-.wk-perk { margin: 0; padding: 0.35rem 0.8rem; border: 1px solid var(--accent-soft); border-radius: var(--r-pill); color: var(--text-light); font-size: 0.8125rem; }
 
 .wk-medal {
   display: grid;
@@ -1197,133 +1155,199 @@
   font-weight: 750;
 }
 
-/* ---------- Meet: the battle ----------
-   The whole stage: the rival top right, CHAD bottom left, cred cards
-   opposite each, and a text box along the bottom that narrates and holds
-   the buttons. Each rival is one of the lifter drawings, mirrored and tinted:
-   Meet.tsx sets --bt-evil (filter) and --bt-ink (name colour) per rival. */
+/* ---------- Meet: the battle (restyled 2026-12-09 to the HUD's look) ----------
+   Rows: a 48 px chalkboard meet bar, the arena (rival top right with his card
+   top left, CHAD bottom left with his card bottom right), a slot where the
+   lift meter floats 12 px above the deck, and the command deck: paper
+   narration left, the action pad right. Same type, tokens and tactile
+   buttons as the main HUD (Bungee, Space Grotesk, 2.5 px ink, 0 4px 0 drops).
+   Meet.tsx sets --bt-evil (filter) and --bt-ink (his colour) per rival. */
 .wk-battle {
   --bt-evil: hue-rotate(160deg) saturate(1.6) brightness(0.72) contrast(1.25) drop-shadow(0 0 12px rgba(229, 72, 77, 0.75));
+  --bt-ink: #ff6b70;
+  --bt-cyan: #38bdf8;
+  --bt-hot: #ffd24a;
   position: relative;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-rows: 48px minmax(0, 1fr) 58px auto;
   height: 100%;
   min-height: 0;
+  padding-bottom: 14px;
   overflow: hidden;
-  /* Meet lighting: the hall is dimmed, with a vignette, so the spotlights read. */
+  /* The hall: dimmed, a warm pool on CHAD's side, his colour on the rival's. */
   background:
     radial-gradient(ellipse 85% 75% at 50% 42%, transparent 35%, rgba(8, 5, 4, 0.55) 100%),
-    linear-gradient(rgba(12, 7, 6, 0.4), rgba(12, 7, 6, 0.4)),
-    radial-gradient(ellipse 50% 40% at 72% 30%, rgba(229, 72, 77, 0.22), transparent 70%),
-    radial-gradient(ellipse 55% 45% at 28% 68%, color-mix(in srgb, var(--wk-gold) 22%, transparent), transparent 70%),
-    linear-gradient(var(--canvas-top), var(--canvas-bottom));
-  color: var(--wk-ink);
+    radial-gradient(ellipse 45% 40% at 70% 30%, color-mix(in srgb, var(--bt-ink) 14%, transparent), transparent 70%),
+    radial-gradient(ellipse 50% 45% at 30% 68%, color-mix(in srgb, var(--wk-gold) 14%, transparent), transparent 70%),
+    linear-gradient(#1b1917, #121110);
+  color: var(--wk-cream);
+  font-family: var(--wk-label);
 }
-.wk-bt-field {
-  flex: 1;
-  min-height: 0;
+
+/* The meet bar: STATE MEET + round + stipulation | the lift chip | Keep training. */
+.wk-bt-top {
+  position: relative;
+  z-index: 4;
+  grid-row: 1;
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  grid-template-rows: minmax(0, 1fr) minmax(0, 1.15fr);
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  justify-items: center;
-  gap: var(--sp-2);
-  padding: var(--wk-pad) var(--wk-pad) 0;
+  gap: 12px;
+  padding: 0 12px;
+  background: var(--wk-board);
+  border-bottom: 2.5px solid var(--wk-line);
+  box-shadow: 0 3px 0 rgba(20, 18, 16, 0.45);
+  color: var(--wk-paper);
 }
-.wk-bt-fighter {
+.wk-bt-top-l { grid-column: 1; min-width: 0; display: flex; align-items: center; gap: 8px; }
+.wk-bt-title {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--wk-cream);
+  font-family: var(--wk-display);
+  font-size: 1rem;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.wk-bt-round {
+  flex: none;
+  padding: 1px 9px;
+  border: 2px solid var(--wk-gold);
+  border-radius: 999px;
+  color: var(--wk-gold);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.wk-bt-stipb {
+  flex: none;
+  padding: 2px 8px;
+  border: 2px solid var(--wk-line);
+  border-radius: 4px;
+  background: var(--wk-red);
+  box-shadow: 2px 2px 0 var(--wk-line);
+  color: #fff;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  rotate: -3deg;
+}
+.wk-bt-chip {
+  grid-column: 2;
+  margin: 0;
+  padding: 4px 14px 3px;
+  border: 2.5px solid var(--wk-line);
+  border-radius: 999px;
+  background: var(--wk-cream);
+  box-shadow: 0 3px 0 var(--wk-line);
+  color: var(--wk-ink);
+  font-family: var(--wk-display);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.wk-battle .wk-back-out { grid-column: 3; justify-self: end; margin: 0; cursor: pointer; font: inherit; font-size: 0.875rem; font-weight: 700; }
+
+/* ---------- The arena ---------- */
+.wk-bt-arena {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  width: 100%;
-  height: 100%;
+  grid-row: 2;
+  justify-self: center;
+  width: min(980px, 100%);
   min-height: 0;
+  container: arena / size;
 }
-/* The sprite fills what's left of its cell above the lights, keeping its shape. */
-.wk-bt-pad {
-  position: relative;
-  flex: 1 1 0;
-  min-height: 0;
-  width: 100%;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
+/* A dim back wall with faint rack silhouettes, full width behind the arena. */
+.wk-bt-wall {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 100vw;
+  height: 56%;
+  translate: -50% 0;
+  background: linear-gradient(rgba(10, 9, 8, 0.55), rgba(26, 23, 20, 0.7));
+  border-bottom: 3px solid rgba(10, 9, 8, 0.8);
+  box-shadow: 0 1px 0 rgba(245, 241, 232, 0.06);
+  pointer-events: none;
 }
-.wk-bt-pad::before {
-  content: '';
+.wk-bt-wall svg {
   position: absolute;
   left: 50%;
   bottom: 0;
-  width: min(100%, var(--pad-w, 320px));
-  height: 22%;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--wk-paper) 12%, transparent);
-  box-shadow: inset 0 -6px 0 color-mix(in srgb, var(--wk-ink) 35%, transparent), 0 0 0 2px color-mix(in srgb, var(--wk-paper) 10%, transparent);
-  transform: translateX(-50%);
+  width: min(980px, 100%);
+  height: 100%;
+  translate: -50% 0;
+  fill: rgba(245, 241, 232, 0.05);
 }
-.wk-bt-sprite { position: relative; display: block; height: 100%; width: auto; max-width: 100%; object-fit: contain; object-position: bottom; }
-.wk-bt-fighter.is-foe .wk-bt-pad { --pad-w: 300px; }
-.wk-bt-fighter.is-foe .wk-bt-sprite { max-height: 260px; }
-.wk-bt-fighter.is-you .wk-bt-sprite { max-height: 330px; }
-.wk-bt-sprite.is-evil,
-.wk-vs-half img.is-evil { transform: scaleX(-1); filter: var(--bt-evil); }
+.wk-bt-field { position: absolute; inset: 0; }
 
-/* An overhead spotlight cone on each fighter: a blurred conic wedge, screened
-   onto the dimmed hall behind the sprite. CHAD's is warm white; the rival's
-   takes a little of his colour. */
-.wk-bt-fighter { --spot: rgba(255, 238, 208, 0.85); }
-.wk-bt-fighter.is-foe { --spot: color-mix(in srgb, var(--bt-ink, #ff6b70) 40%, rgba(255, 255, 255, 0.85)); }
+/* Fighters: placed in the arena, sized by its height (+25% on the old desktop size). */
+.wk-bt-fighter {
+  --spot: rgba(255, 238, 208, 0.85);
+  position: absolute;
+  z-index: 1;
+  aspect-ratio: 540 / 441;
+}
+.wk-bt-fighter.is-foe {
+  --spot: color-mix(in srgb, var(--bt-ink) 40%, rgba(255, 255, 255, 0.85));
+  top: 3cqh;
+  right: 3%;
+  height: min(52cqh, 46cqw / 1.2245);
+}
+.wk-bt-fighter.is-you {
+  bottom: 6cqh;
+  left: 3%;
+  height: min(62cqh, 50cqw / 1.2245);
+}
+.wk-bt-pad { position: relative; width: 100%; height: 100%; }
+.wk-bt-pad > .wk-bt-sprite.wk-look { position: relative; display: block; width: 100%; height: 100%; }
+/* A flat wooden lifting platform under each bench: rubber sides, a wood centre, an ink outline. */
+.wk-bt-plat {
+  position: absolute;
+  left: 50%;
+  bottom: -5%;
+  width: 112%;
+  height: 46%;
+  border: 2.5px solid var(--wk-line);
+  border-radius: 3px;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 22px, rgba(60, 36, 12, 0.18) 22px 24px),
+    linear-gradient(90deg, #3a3530 0 21%, var(--wk-line) 21% 21.6%, #c99b62 21.6% 78.4%, var(--wk-line) 78.4% 79%, #3a3530 79%);
+  box-shadow: 0 7px 0 #0c0b0a;
+  transform: translateX(-50%) perspective(420px) rotateX(64deg);
+  transform-origin: 50% 100%;
+}
+/* An overhead spotlight cone on each fighter, screened onto the dim hall. */
 .wk-bt-fighter::before {
   content: '';
   position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
+  left: -18%;
+  right: -18%;
+  top: -40%;
   bottom: 0;
   background: conic-gradient(from 155deg at 50% 0%, transparent 0deg, var(--spot) 13deg, var(--spot) 37deg, transparent 50deg, transparent);
   -webkit-mask-image: linear-gradient(rgba(0, 0, 0, 0.5), #000 50%, rgba(0, 0, 0, 0.55) 82%, transparent);
   mask-image: linear-gradient(rgba(0, 0, 0, 0.5), #000 50%, rgba(0, 0, 0, 0.55) 82%, transparent);
   filter: blur(8px);
   mix-blend-mode: screen;
-  opacity: 0.85;
+  opacity: 0.7;
   pointer-events: none;
 }
-/* Rim light: a tight offset silhouette on the top edge plus a soft glow. */
+/* Rim light: CHAD's warm white, breathing while the needle sweeps. */
 .wk-bt-fighter.is-you .wk-bt-sprite { filter: drop-shadow(-2px -3px 0 rgba(255, 236, 204, 0.8)) drop-shadow(0 0 8px rgba(255, 224, 170, 0.4)); }
-.wk-bt-fighter.is-foe .wk-bt-sprite.is-evil {
-  filter: var(--bt-evil) drop-shadow(-2px -3px 0 color-mix(in srgb, var(--bt-ink, #ff6b70) 85%, transparent)) drop-shadow(0 -2px 8px var(--bt-ink, #ff6b70));
-}
-/* CHAD's rim breathes while the needle sweeps. */
 .wk-battle[data-phase='lift'] .wk-bt-fighter.is-you .wk-bt-sprite { animation: wk-rim 0.7s ease-in-out infinite alternate; }
 @keyframes wk-rim {
   to { filter: drop-shadow(-3px -4px 0 rgba(255, 246, 226, 1)) drop-shadow(0 0 18px rgba(255, 224, 170, 0.85)); }
 }
-.wk-bt-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
-.wk-bt-lights { gap: 5px; }
-.wk-bt-lights .wk-light { width: 14px; height: 14px; border-color: color-mix(in srgb, var(--wk-ink) 35%, transparent); background: color-mix(in srgb, var(--wk-ink) 12%, transparent); }
-.wk-bt-lights .wk-light.is-white { border-color: var(--wk-ink); background: #fff; box-shadow: none; }
-.wk-bt-lights .wk-light.is-red { border-color: var(--wk-ink); background: var(--wk-red); box-shadow: none; }
-
-.wk-bt-throw {
-  position: absolute;
-  top: 30%;
-  left: 50%;
-  padding: 0.35rem 0.8rem;
-  border: 3px solid var(--wk-ink);
-  border-radius: 12px;
-  background: var(--wk-paper);
-  color: var(--wk-ink);
-  font-family: var(--font-display);
-  font-size: clamp(1.1rem, 3.2cqh, 1.7rem);
-  font-style: italic;
-  font-weight: 800;
-  white-space: nowrap;
-  box-shadow: 0 4px 0 var(--wk-ink);
-  transform: translateX(-50%);
-  animation: wk-bt-pop 0.28s var(--ease) both;
-}
-@keyframes wk-bt-pop { from { opacity: 0; transform: translateX(-50%) scale(0.5); } }
-
 .wk-bt-fighter.is-hit .wk-bt-pad { animation: wk-bt-hit 0.6s steps(1) both, wk-bt-shake 0.4s var(--ease) both; }
 @keyframes wk-bt-hit {
   0%, 30%, 60% { opacity: 0.15; }
@@ -1335,237 +1359,817 @@
   60% { transform: translateX(-5px); }
   80% { transform: translateX(3px); }
 }
+/* The knocked-out fighter's light goes down. */
+.wk-bt-fighter.is-ko .wk-bt-pad { opacity: 0.4; transform: translateY(4px); transition: opacity 240ms ease-out, transform 240ms ease-out; }
+.wk-battle[data-phase='grind'] .wk-bt-fighter.is-you .wk-bt-sprite { animation: wk-grind-jit 0.08s linear infinite alternate; }
+@keyframes wk-grind-jit { from { transform: translate(-3px, 1px); } to { transform: translate(3px, -1px) rotate(0.6deg); } }
 
+/* ---------- Fighter cards: chalkboard plates ---------- */
 .wk-bt-card {
+  --stripe: var(--wk-gold);
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  width: 280px;
+  height: 96px;
+  padding: 10px 12px 7px;
+  border: 2.5px solid var(--wk-line);
+  border-radius: 8px;
+  background: var(--wk-board);
+  box-shadow: inset 0 4px 0 var(--stripe), 0 4px 0 var(--wk-line);
+  color: var(--wk-cream);
+}
+.wk-bt-card.is-foe { --stripe: var(--bt-ink); top: 12px; left: 12px; }
+.wk-bt-card.is-you { right: 12px; bottom: 12px; }
+.wk-bt-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.wk-bt-name {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-family: var(--wk-display);
+  font-size: 1.15rem;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wk-bt-card.is-foe .wk-bt-name { color: var(--bt-ink); }
+.wk-bt-tag {
+  flex: none;
+  padding: 1px 6px;
+  border: 2px solid var(--wk-line);
+  border-radius: 4px;
+  background: var(--wk-amber);
+  color: var(--wk-line);
+  font-size: 0.5625rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  rotate: -4deg;
+}
+/* Judge bulbs, recessed in a dark socket strip. */
+.wk-bt-lights,
+.wk-ledger-bulbs {
+  flex: none;
+  display: inline-flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 999px;
+  background: #121110;
+  box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(245, 241, 232, 0.12);
+}
+.wk-bt-lights { margin-left: auto; }
+.wk-bulb {
+  width: 19px;
+  height: 19px;
+  border: 2px solid var(--wk-line);
+  border-radius: 50%;
+  background: #3a3630;
+  box-shadow: inset 0 3px 3px rgba(0, 0, 0, 0.55);
+}
+.wk-bulb.is-white,
+.wk-bulb.is-red { animation: wk-bulb-on 140ms ease-out both; }
+.wk-bulb.is-white { background: #fffbf2; box-shadow: 0 0 0 2px var(--wk-gold), 0 0 10px rgba(255, 251, 242, 0.75); }
+.wk-bulb.is-red { background: var(--wk-red); box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.3), 0 0 10px rgba(229, 72, 77, 0.7); }
+@keyframes wk-bulb-on { from { opacity: 0.3; transform: scale(1.35); } }
+/* The Cred bar: 16 px, 10 ticks, a pale damage ghost that holds then drains. */
+.wk-bt-bar { display: block; }
+.wk-bt-track {
+  position: relative;
+  display: block;
+  height: 16px;
+  border: 2.5px solid var(--wk-line);
+  border-radius: 4px;
+  background: #3d3934;
+  box-shadow: 0 0 0 1.5px rgba(245, 241, 232, 0.25);
+  overflow: hidden;
+}
+.wk-bt-track::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 2px), rgba(20, 18, 16, 0.6) calc(10% - 2px) 10%);
+  pointer-events: none;
+}
+.wk-bt-ghost,
+.wk-bt-fill { position: absolute; top: 0; bottom: 0; left: 0; }
+.wk-bt-ghost { background: #fffbf2; opacity: 0.85; transition: width 420ms ease-in 220ms; }
+.wk-bt-fill { transition: width 120ms ease-out, background-color 200ms ease-out; }
+.wk-bt-fill.is-high { background: var(--wk-green); }
+.wk-bt-fill.is-mid { background: var(--wk-amber); }
+.wk-bt-fill.is-low { background: var(--wk-buy); animation: wk-low 0.8s ease-in-out infinite alternate; }
+@keyframes wk-low { to { background-color: #ff5c7f; } }
+.wk-bt-num { display: flex; align-items: baseline; gap: 4px; margin: 0; font-variant-numeric: tabular-nums; line-height: 1; }
+.wk-bt-label { margin-right: auto; color: var(--text-faint); font-size: 0.625rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
+.wk-bt-num b { font-family: var(--wk-display); font-size: 0.95rem; font-weight: 400; }
+.wk-bt-num span:last-child { color: var(--text-faint); font-size: 0.75rem; font-weight: 600; }
+/* A hit: the card shakes 180 ms and its border flashes crimson. A gain: a green ring. */
+.wk-bt-card.is-hit { animation: wk-card-shake 180ms linear, wk-card-flash 360ms steps(1); }
+@keyframes wk-card-shake {
+  25% { translate: -5px 0; }
+  50% { translate: 4px 0; }
+  75% { translate: -2px 0; }
+}
+@keyframes wk-card-flash { 0%, 50% { border-color: var(--wk-buy); } }
+.wk-bt-card.is-heal { box-shadow: inset 0 4px 0 var(--stripe), 0 4px 0 var(--wk-line), 0 0 0 3px var(--wk-green); transition: box-shadow 200ms ease-out; }
+/* KO: after a 450 ms hit-stop the loser's card flashes red and tilts. */
+.wk-bt-card.is-ko { border-color: var(--wk-buy); rotate: -3deg; animation: wk-ko-flash 300ms steps(1); transition: rotate 160ms ease-out; }
+@keyframes wk-ko-flash {
+  0%, 66% { background: var(--wk-buy); }
+  33% { background: var(--wk-board); }
+}
+/* Cred pops: Bungee floats over the card for 550 ms. */
+.wk-bt-pop {
+  position: absolute;
+  left: 50%;
+  top: -10px;
+  z-index: 2;
+  color: var(--wk-buy);
+  font-family: var(--wk-display);
+  font-size: 1.7rem;
+  line-height: 1;
+  white-space: nowrap;
+  -webkit-text-stroke: 3px var(--wk-line);
+  paint-order: stroke fill;
+  pointer-events: none;
+  translate: -50% 0;
+  animation: wk-cred-pop 550ms ease-out both;
+}
+.wk-bt-pop.is-gain { color: var(--wk-green); }
+.wk-bt-pop.is-ammo { color: var(--bt-cyan); font-size: 1.15rem; top: -30px; }
+@keyframes wk-cred-pop {
+  0% { opacity: 0; transform: translateY(8px) scale(0.8); }
+  20% { opacity: 1; transform: translateY(-6px) scale(1.1); }
+  70% { opacity: 1; transform: translateY(-20px) scale(1); }
+  100% { opacity: 0; transform: translateY(-32px); }
+}
+
+/* Grinder lockout: a white flash and a stamp over CHAD. */
+.wk-bt-lockout {
+  position: absolute;
+  left: 50%;
+  top: 8%;
+  z-index: 2;
+  color: var(--bt-hot);
+  font-family: var(--wk-display);
+  font-size: 1.5rem;
+  line-height: 1.05;
+  text-align: center;
+  white-space: nowrap;
+  -webkit-text-stroke: 3px var(--wk-line);
+  paint-order: stroke fill;
+  translate: -50% 0;
+  rotate: -4deg;
+  animation: wk-stamp-in 220ms cubic-bezier(0.2, 0.9, 0.3, 1.3) both;
+}
+.wk-bt-lockout small { display: block; color: var(--wk-cream); font-size: 0.875rem; }
+@keyframes wk-stamp-in { from { opacity: 0; transform: scale(1.6); } }
+.wk-bt-flash { position: absolute; inset: -50vh -50vw; z-index: 6; background: #fff; pointer-events: none; animation: wk-white 180ms ease-out both; }
+@keyframes wk-white { from { opacity: 0.85; } to { opacity: 0; } }
+
+/* The rock-paper-scissors clash banner, centre stage while the throws show. */
+.wk-clash {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  translate: -50% -50%;
+}
+.wk-clash-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 112px;
+  padding: 8px 12px 10px;
+  border: 2.5px solid var(--wk-line);
+  border-radius: 8px;
+  background: var(--wk-cream);
+  box-shadow: 0 4px 0 var(--wk-line);
+  color: var(--wk-ink);
+  font-family: var(--wk-display);
+  font-size: 1.15rem;
+  text-transform: uppercase;
+}
+.wk-clash-tile small { color: var(--wk-muted-ink); font-family: var(--wk-label); font-size: 0.625rem; font-weight: 700; letter-spacing: 0.1em; }
+.wk-clash-tile.is-you { rotate: -4deg; animation: wk-clash-l 160ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.wk-clash-tile.is-foe { rotate: 4deg; animation: wk-clash-r 160ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.wk-clash-tile.is-foe small { color: color-mix(in srgb, var(--bt-ink) 55%, var(--wk-ink)); }
+@keyframes wk-clash-l { from { opacity: 0; transform: translateX(-60px); } }
+@keyframes wk-clash-r { from { opacity: 0; transform: translateX(60px); } }
+.wk-clash.is-win .wk-clash-tile.is-you,
+.wk-clash.is-lose .wk-clash-tile.is-foe { background: var(--wk-gold); }
+.wk-clash.is-win .wk-clash-tile.is-foe,
+.wk-clash.is-lose .wk-clash-tile.is-you { opacity: 0.6; }
+.wk-clash-vs { color: var(--wk-cream); font-family: var(--wk-display); font-size: 1.1rem; font-weight: 400; -webkit-text-stroke: 3px var(--wk-line); paint-order: stroke fill; }
+.wk-clash-stamp {
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  margin-top: 8px;
+  padding: 3px 12px;
+  border: 2.5px solid var(--wk-line);
+  border-radius: 4px;
+  background: var(--wk-cream);
+  box-shadow: 0 3px 0 var(--wk-line);
+  color: var(--wk-ink);
+  font-family: var(--wk-display);
+  font-size: 0.95rem;
+  font-style: normal;
+  text-transform: uppercase;
+  white-space: nowrap;
+  translate: -50% 0;
+  rotate: -5deg;
+  animation: wk-stamp-in 180ms 140ms cubic-bezier(0.2, 0.9, 0.3, 1.3) both;
+}
+.wk-clash.is-win .wk-clash-stamp { background: var(--wk-gold); }
+.wk-clash.is-lose .wk-clash-stamp { background: var(--wk-buy); color: #fff; }
+
+/* ---------- The lift meter: floats 12 px above the deck ---------- */
+.wk-bt-meterslot { grid-row: 3; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 12px; min-height: 0; }
+.wk-meter { position: relative; width: min(680px, 72%); height: 36px; animation: wk-fade 160ms ease-out both; }
+.wk-meter::before {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border: 3px solid var(--wk-line);
+  border-radius: 9px;
+  box-shadow: 0 4px 0 var(--wk-line), 0 0 0 2px rgba(245, 241, 232, 0.22);
+  pointer-events: none;
+}
+.wk-meter.is-grind::before { box-shadow: 0 4px 0 var(--wk-line), 0 0 0 3px var(--wk-amber); }
+.wk-meter-track { position: absolute; inset: 0; border-radius: 6px; background: #3d3934; overflow: hidden; }
+.wk-zone { position: absolute; top: 0; bottom: 0; background: var(--wk-green); box-shadow: inset 2px 0 0 rgba(20, 18, 16, 0.5), inset -2px 0 0 rgba(20, 18, 16, 0.5); }
+/* The sticking-point band: one white light, hatched amber either side of the green. */
+.wk-amber { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(135deg, var(--wk-amber) 0 5px, #c77c06 5px 9px); }
+.wk-meter-ticks {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), rgba(20, 18, 16, 0.65) calc(10% - 1px) 10%) center / 100% 44% no-repeat;
+  pointer-events: none;
+}
+/* Blind Spot: a chalkboard blackout over the middle 40% (the green still shows through). */
+.wk-meter-blind {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 30%;
+  width: 40%;
+  display: grid;
+  place-items: center;
+  background: repeating-linear-gradient(135deg, rgba(31, 29, 26, 0.7) 0 6px, rgba(31, 29, 26, 0.5) 6px 12px);
+  border-inline: 2px dashed rgba(245, 241, 232, 0.3);
+}
+.wk-meter-blind span { color: rgba(245, 241, 232, 0.3); font-family: var(--wk-display); font-size: 1.3rem; line-height: 1; }
+.wk-needle {
+  position: absolute;
+  z-index: 1;
+  top: -7px;
+  bottom: -7px;
+  width: 5px;
+  margin-left: -2.5px;
+  border-radius: 2px;
+  background: #fff;
+  box-shadow: 0 0 0 2px var(--wk-line);
+}
+
+/* ---------- The command deck ---------- */
+.wk-bt-box {
+  grid-row: 4;
+  justify-self: center;
+  display: grid;
+  grid-template-columns: 44% minmax(0, 1fr);
+  gap: 12px;
+  width: min(980px, 94%);
+  height: 152px;
+  padding: 10px;
+  border: 2.5px solid var(--wk-line);
+  border-radius: 12px;
+  background: var(--wk-board);
+  box-shadow: inset 0 0 0 2px rgba(245, 241, 232, 0.08), 0 4px 0 var(--wk-line);
+  outline: none;
+}
+.wk-bt-box[data-phase='rules'] { height: auto; min-height: 152px; }
+.wk-bt-say {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  width: min(100%, 280px);
-  padding: 0.6rem 0.85rem 0.55rem;
-  border: 3px solid var(--wk-ink);
-  border-radius: 12px;
-  background: var(--wk-paper);
-  box-shadow: 0 5px 0 var(--wk-ink);
-  transition: box-shadow 0.3s var(--ease);
+  min-height: 0;
+  padding: 10px 14px;
+  overflow-y: auto;
+  border: 2.5px solid var(--wk-line);
+  border-radius: 8px;
+  background: var(--wk-cream);
+  color: var(--wk-ink);
+  scrollbar-width: thin;
 }
-.wk-bt-card.is-foe { align-self: start; justify-self: start; }
-.wk-bt-card.is-you { align-self: center; justify-self: end; }
-.wk-bt-card.is-heal { box-shadow: 0 5px 0 var(--wk-ink), 0 0 0 4px var(--wk-green); }
-.wk-bt-name {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: clamp(1.05rem, 3cqh, 1.45rem);
-  font-style: italic;
-  font-weight: 800;
-  letter-spacing: 0.03em;
-  line-height: 1;
-}
-.wk-bt-card.is-foe .wk-bt-name { color: #8a1d22; }
-.wk-bt-bar { display: flex; align-items: center; gap: 6px; }
-.wk-bt-bar-label { font-size: 0.625rem; font-weight: 800; letter-spacing: 0.08em; color: var(--wk-gold-deep); }
-.wk-bt-track {
-  flex: 1;
-  height: 10px;
-  border: 2px solid var(--wk-ink);
-  border-radius: var(--r-pill);
-  background: color-mix(in srgb, var(--wk-ink) 70%, transparent);
-  overflow: hidden;
-}
-.wk-bt-fill {
-  display: block;
-  height: 100%;
-  border-radius: var(--r-pill);
-  transition: width 0.8s var(--ease), background-color 0.3s var(--ease);
-}
-.wk-bt-fill.is-high { background: var(--wk-green); }
-.wk-bt-fill.is-mid { background: var(--wk-gold); }
-.wk-bt-fill.is-low { background: var(--wk-red); }
-.wk-bt-num { margin: 0; align-self: flex-end; font-size: 0.875rem; font-weight: 750; font-variant-numeric: tabular-nums; line-height: 1; }
-.wk-bt-num span { font-weight: 500; opacity: 0.6; }
+.wk-bt-say > :first-child { margin-top: auto; }
+.wk-bt-say > :last-child { margin-bottom: auto; }
+.wk-bt-msg { margin: 0; font-size: 0.95rem; font-weight: 600; line-height: 1.35; }
+.wk-bt-box.is-talk .wk-bt-msg { font-size: 1.05rem; }
+.wk-bt-rule { margin: 0; color: var(--wk-muted-ink); font-size: 0.75rem; font-weight: 600; line-height: 1.35; }
+.wk-bt-act { display: flex; align-items: center; min-width: 0; min-height: 0; }
+.wk-bt-actions { display: grid; gap: 10px; width: 100%; }
+.wk-bt-three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.wk-bt-four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 
-/* The text box. */
-.wk-bt-box {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--sp-2);
-  margin: var(--sp-2) var(--wk-pad) var(--wk-pad);
-  padding: var(--sp-3) var(--sp-4);
-  border: 4px solid var(--wk-ink);
-  border-radius: 14px;
-  background: var(--wk-paper);
-  box-shadow: inset 0 0 0 3px var(--wk-paper), inset 0 0 0 5px var(--wk-gold);
-  outline: none;
-  /* As tall as its tallest phase (the weight pick), so the fighters above
-     don't resize between phases. */
-  min-height: 16rem;
-}
-.wk-bt-round { margin: 0; color: var(--wk-gold-deep); font-size: 0.6875rem; font-weight: 750; letter-spacing: 0.1em; text-transform: uppercase; }
-.wk-bt-msg { flex: 1; margin: 0; min-height: 2.6em; font-size: clamp(0.95rem, 2.4cqh, 1.15rem); font-weight: 600; line-height: 1.3; }
-.wk-bt-box.is-talk .wk-bt-msg { font-size: clamp(1.1rem, 3cqh, 1.4rem); }
-.wk-bt-stakes {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px var(--sp-2);
-  margin: 0;
-  padding-top: var(--sp-2);
-  border-top: 2px dashed color-mix(in srgb, var(--wk-ink) 20%, transparent);
-  font-size: 0.8125rem;
-  line-height: 1.4;
-}
-.wk-bt-stakes strong { font-size: 0.9375rem; font-variant-numeric: tabular-nums; }
-.wk-bt-stakes span { opacity: 0.75; }
-.wk-bt-actions { display: grid; gap: var(--sp-2); }
-.wk-bt-three { grid-template-columns: repeat(3, 1fr); }
+/* Tactile buttons, as in the HUD: 2.5 px ink, a 4 px drop the press takes up. */
 .wk-bt-btn {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 1px;
-  min-height: 48px;
-  padding: 0.5rem 0.4rem;
-  border: 3px solid var(--wk-ink);
-  border-radius: 10px;
-  background: #fff;
+  gap: 2px;
+  min-width: 0;
+  min-height: 72px;
+  padding: 6px;
+  border: 2.5px solid var(--wk-line);
+  border-radius: 8px;
+  background: var(--wk-cream);
+  box-shadow: 0 4px 0 var(--wk-line);
   color: var(--wk-ink);
   font: inherit;
-  font-size: 1rem;
-  font-weight: 750;
-  box-shadow: 0 4px 0 var(--wk-ink);
+  font-family: var(--wk-display);
+  font-size: 1.05rem;
+  text-transform: uppercase;
   cursor: pointer;
-  transition: transform 0.1s var(--ease), box-shadow 0.1s var(--ease), background var(--dur) var(--ease);
+  transition: transform 80ms ease-out, box-shadow 80ms ease-out, background-color 0.15s ease;
 }
-.wk-bt-btn:hover { background: color-mix(in srgb, var(--wk-gold) 22%, #fff); }
-.wk-bt-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--wk-ink); }
-.wk-bt-btn:focus-visible { outline: 3px solid var(--wk-gold-deep); outline-offset: 2px; }
-.wk-bt-weight strong { font-size: 1rem; }
-.wk-bt-weight span { font-size: 0.875rem; font-weight: 600; font-variant-numeric: tabular-nums; }
-.wk-bt-weight em { font-size: 0.6875rem; font-style: normal; font-weight: 600; opacity: 0.65; }
-.wk-bt-hand { grid-column: 1 / -1; min-height: 44px; background: #3a1418; color: var(--wk-paper); }
-.wk-bt-hand:hover { background: #5a1d22; }
-.wk-bt-rule { margin: 0; font-size: 0.75rem; line-height: 1.4; opacity: 0.75; }
-.wk-bt-box .wk-meter-wrap { max-width: none; justify-items: center; }
-.wk-bt-box .wk-meter { background: color-mix(in srgb, var(--wk-ink) 75%, transparent); border: 2px solid var(--wk-ink); }
-.wk-bt-box .wk-back-out { margin: 0; align-self: center; color: var(--wk-ink); }
-.wk-bt-verdict { color: var(--text-light); font-size: 1rem; font-weight: 600; }
+.wk-bt-btn:hover { background: #fff3d6; }
+.wk-bt-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--wk-line); }
+.wk-bt-btn:focus-visible { outline: 3px solid var(--wk-gold); outline-offset: 2px; }
+.wk-bt-btn:disabled { border-color: rgba(20, 18, 16, 0.5); background: #d8d0c2; box-shadow: none; color: var(--wk-muted-ink); transform: none; cursor: default; }
+.wk-bt-weight strong { font-size: 0.95rem; font-weight: 400; white-space: nowrap; }
+.wk-bt-weight span { font-family: var(--wk-label); font-size: 0.8125rem; font-variant-numeric: tabular-nums; font-weight: 700; }
+.wk-bt-hand { background: var(--wk-board-2); color: var(--wk-cream); font-family: var(--wk-label); font-size: 0.8125rem; font-weight: 700; line-height: 1.2; text-align: center; }
+.wk-bt-hand:hover { background: #3d3934; }
+.wk-bt-rules { grid-template-columns: 1fr 1fr; gap: 8px; }
+.wk-bt-stip { align-items: flex-start; min-height: 56px; padding: 6px 10px; font-family: var(--wk-label); text-align: left; text-transform: none; }
+.wk-bt-stip strong { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 6px; width: 100%; font-family: var(--wk-display); font-size: 0.875rem; font-weight: 400; text-transform: uppercase; }
+.wk-bt-stip em { color: var(--wk-gold-deep); font-family: var(--wk-label); font-size: 0.75rem; font-style: normal; font-weight: 700; }
+.wk-bt-stip span { font-size: 0.75rem; font-weight: 600; opacity: 0.8; }
+.wk-bt-std { grid-column: 1 / -1; min-height: 44px; }
 
-/* The VS screen: two halves on a diagonal, names and VS slam in. */
+/* PRESS! (crimson, the weight under it) and the Salts pill. */
+.wk-press-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: stretch; gap: 12px; }
+.wk-root .wk-battle .btn.wk-press {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  width: 100%;
+  max-width: none;
+  height: 76px;
+  min-height: 0;
+  padding: 0 12px;
+  font-family: var(--wk-display);
+  font-weight: 400;
+  line-height: 1;
+}
+.wk-press-main { font-size: 1.6rem; letter-spacing: 0.02em; text-transform: uppercase; }
+.wk-press-sub { font-family: var(--wk-label); font-size: 0.8125rem; font-variant-numeric: tabular-nums; font-weight: 700; letter-spacing: 0.06em; opacity: 0.92; text-transform: uppercase; }
+.wk-root .wk-battle .btn.wk-press.is-good:disabled { border-color: var(--wk-line); background: var(--wk-green); color: var(--wk-line); }
+.wk-root .wk-battle .btn.wk-press.is-miss:disabled { border-color: var(--wk-line); background: #3d3934; color: var(--wk-cream); }
+.wk-salts {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 124px;
+  padding: 0 16px;
+  border: 2.5px solid var(--wk-line);
+  border-radius: 999px;
+  background: var(--bt-cyan);
+  box-shadow: 0 4px 0 var(--wk-line);
+  color: var(--wk-line);
+  font: inherit;
+  font-family: var(--wk-display);
+  font-size: 1rem;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: transform 80ms ease-out, box-shadow 80ms ease-out;
+}
+.wk-salts small { font-family: var(--wk-label); font-size: 0.875rem; font-weight: 700; }
+.wk-salts:hover:not(:disabled) { background: #7dd3fc; }
+.wk-salts:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 var(--wk-line); }
+.wk-salts:focus-visible { outline: 3px solid var(--wk-gold); outline-offset: 2px; }
+.wk-salts.is-used { background: #5c5650; box-shadow: none; color: rgba(245, 241, 232, 0.65); transform: translateY(3px); cursor: default; }
+.wk-salts.is-used span { text-decoration: line-through 3px var(--wk-buy); }
+
+/* GRIND!: full width, the fill goes amber to gold past 75%, the clock drains along the top. */
+.wk-battle[data-phase='grind'] .wk-press-row { grid-template-columns: 1fr; }
+.wk-root .wk-battle .btn.btn-solid.wk-grind,
+.wk-root .wk-battle .btn.btn-solid.wk-grind:hover { position: relative; overflow: hidden; background: var(--wk-board-2); color: var(--wk-cream); touch-action: manipulation; }
+.wk-grind-fill { position: absolute; inset: 0; background: var(--wk-amber); transform-origin: left; transition: transform 60ms linear, background-color 120ms ease-out; }
+.wk-grind-fill.is-hot { background: var(--bt-hot); }
+.wk-grind-clock { position: absolute; top: 0; left: 0; right: 0; height: 6px; background: var(--wk-buy); box-shadow: 0 2px 0 var(--wk-line); transform-origin: left; animation: wk-grind-clock linear forwards; }
+@keyframes wk-grind-clock { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+.wk-grind-text {
+  position: relative;
+  font-size: 1.8rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  -webkit-text-stroke: 3px var(--wk-line);
+  paint-order: stroke fill;
+}
+.wk-grind-text small { font-size: 1.1rem; }
+
+/* Talk phases: the right column carries a callout or the round ledger. */
+.wk-callout { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 100%; text-align: center; }
+.wk-callout span { color: var(--text-muted); font-size: 0.8125rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.wk-callout span i { color: var(--text-faint); font-style: normal; }
+.wk-callout b { color: var(--wk-gold); font-family: var(--wk-display); font-size: 1.6rem; font-weight: 400; line-height: 1.05; text-transform: uppercase; animation: wk-stamp-in 180ms cubic-bezier(0.2, 0.9, 0.3, 1.3) both; }
+.wk-callout small { color: var(--text-faint); font-size: 0.75rem; font-weight: 700; text-transform: uppercase; }
+.wk-ledger { display: grid; gap: 8px; width: 100%; }
+.wk-ledger-row {
+  display: grid;
+  grid-template-columns: minmax(0, 6rem) auto minmax(0, 1fr) 3.6rem;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border: 2px solid rgba(245, 241, 232, 0.14);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.28);
+}
+.wk-ledger-name { overflow: hidden; font-family: var(--wk-display); font-size: 0.9rem; text-overflow: ellipsis; white-space: nowrap; }
+.wk-ledger-row.is-foe .wk-ledger-name { color: var(--bt-ink); }
+.wk-ledger-call { color: var(--text-muted); font-size: 0.8125rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; }
+.wk-ledger-delta { justify-self: end; color: var(--text-faint); font-family: var(--wk-display); font-size: 1.2rem; font-variant-numeric: tabular-nums; font-weight: 400; animation: wk-stamp-in 160ms ease-out both; }
+.wk-ledger-delta.is-loss { color: var(--wk-buy); }
+.wk-ledger-delta.is-gain { color: var(--wk-green); }
+
+/* ---------- The VS screen: a fight card ---------- */
 .wk-vs {
   position: absolute;
   inset: 0;
-  z-index: 3;
+  z-index: 10;
   display: block;
   width: 100%;
   padding: 0;
   border: 0;
-  background: var(--wk-ink);
+  background: var(--wk-line);
   color: inherit;
   font: inherit;
   cursor: pointer;
   overflow: hidden;
-  animation: wk-vs-flash 0.5s 0.35s var(--ease) both;
+  animation: wk-vs-shake 120ms 380ms linear both;
 }
 .wk-vs:focus-visible { outline: 3px solid var(--wk-gold); outline-offset: -6px; }
-@keyframes wk-vs-flash {
-  0% { box-shadow: inset 0 0 0 100vmax rgba(255, 255, 255, 0); }
-  10% { box-shadow: inset 0 0 0 100vmax rgba(255, 255, 255, 0.55); }
-  100% { box-shadow: inset 0 0 0 100vmax rgba(255, 255, 255, 0); }
+@keyframes wk-vs-shake {
+  25% { transform: translate(-4px, 2px); }
+  50% { transform: translate(4px, -2px); }
+  75% { transform: translate(-3px, -1px); }
 }
-.wk-vs-half {
-  position: absolute;
-  inset: 0;
-  display: block;
-}
+.wk-vs-half { position: absolute; inset: 0; display: block; }
 .wk-vs-half.is-you {
-  background: linear-gradient(135deg, var(--wk-gold), var(--wk-gold-deep));
-  clip-path: polygon(0 0, 60% 0, 40% 100%, 0 100%);
-  animation: wk-vs-in-l 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.1) both;
+  background:
+    radial-gradient(ellipse 60% 60% at 25% 70%, color-mix(in srgb, var(--wk-gold) 18%, transparent), transparent 70%),
+    var(--wk-board);
+  clip-path: polygon(0 0, 58% 0, 42% 100%, 0 100%);
+  animation: wk-vs-in-l 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 .wk-vs-half.is-foe {
-  background: linear-gradient(135deg, #5a0f14, #22070a);
-  clip-path: polygon(60% 0, 100% 0, 100% 100%, 40% 100%);
-  animation: wk-vs-in-r 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.1) both;
+  background:
+    radial-gradient(ellipse 60% 60% at 75% 30%, color-mix(in srgb, var(--bt-ink) 30%, transparent), transparent 70%),
+    color-mix(in srgb, var(--bt-ink) 16%, #141210);
+  clip-path: polygon(58% 0, 100% 0, 100% 100%, 42% 100%);
+  animation: wk-vs-in-r 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 @keyframes wk-vs-in-l { from { transform: translateX(-100%); } }
 @keyframes wk-vs-in-r { from { transform: translateX(100%); } }
 .wk-vs-half :is(img, .wk-look) { position: absolute; width: min(44cqw, 52cqh * 1.22); height: auto; }
 .wk-vs-half.is-you :is(img, .wk-look) { left: 2cqw; bottom: 4cqh; }
 .wk-vs-half.is-foe :is(img, .wk-look) { right: 2cqw; top: 6cqh; }
-.wk-vs-half strong {
-  position: absolute;
-  font-family: var(--font-display);
-  font-size: clamp(2.6rem, 12cqmin, 6.5rem);
-  font-style: italic;
-  font-weight: 800;
+.wk-vs-name { position: absolute; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.wk-vs-half.is-you .wk-vs-name { left: 5cqw; top: 12cqh; }
+.wk-vs-half.is-foe .wk-vs-name { right: 5cqw; bottom: 12cqh; align-items: flex-end; }
+.wk-vs-name strong {
+  font-family: var(--wk-display);
+  font-size: clamp(2.6rem, 11cqmin, 5.75rem);
+  font-weight: 400;
   letter-spacing: 0.02em;
   line-height: 1;
-  -webkit-text-stroke: 3px var(--wk-ink);
+  white-space: nowrap;
+  -webkit-text-stroke: 3px var(--wk-line);
   paint-order: stroke fill;
-  text-shadow: 0 6px 0 var(--wk-ink);
-  animation: wk-vs-name 0.4s 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+  text-shadow: 0 5px 0 var(--wk-line);
 }
-.wk-vs-half.is-you strong { left: 5cqw; top: 10cqh; color: var(--wk-paper); }
-.wk-vs-half.is-foe strong { right: 5cqw; bottom: 12cqh; color: var(--bt-ink, #ff6b70); white-space: nowrap; }
-@keyframes wk-vs-name { from { opacity: 0; transform: scale(2.2); } }
+.wk-vs-half.is-you strong { color: var(--wk-cream); }
+.wk-vs-half.is-foe strong { color: var(--bt-ink); }
+/* His quirk on a notched paper ribbon. */
+.wk-vs-quirk {
+  padding: 5px 22px;
+  background: var(--wk-cream);
+  color: var(--wk-ink);
+  font-size: 0.875rem;
+  font-style: normal;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 50%, 100% 100%, 0 100%, 10px 50%);
+  rotate: -3deg;
+  animation: wk-fade 200ms 420ms ease-out both;
+}
+/* The diagonal slash: gold, it flashes white for 90 ms when VS lands. */
+.wk-vs-seam {
+  position: absolute;
+  inset: 0;
+  background: var(--wk-gold);
+  clip-path: polygon(57.3% 0, 58.7% 0, 42.7% 100%, 41.3% 100%);
+  animation: wk-vs-seam 90ms 380ms steps(1) both;
+}
+@keyframes wk-vs-seam {
+  0% { background: #fff; }
+}
 .wk-vs-mark {
   position: absolute;
   left: 50%;
   top: 50%;
-  color: var(--wk-paper);
-  font-family: var(--font-display);
-  font-size: clamp(3.5rem, 18cqmin, 9rem);
-  font-style: italic;
-  font-weight: 800;
+  display: grid;
+  place-items: center;
+  width: clamp(84px, 17cqmin, 150px);
+  aspect-ratio: 1;
+  border: 3px solid var(--wk-cream);
+  border-radius: 14px;
+  background: var(--wk-buy);
+  box-shadow: 0 0 0 3px var(--wk-line), 0 7px 0 3px var(--wk-line);
+  color: var(--wk-cream);
+  font-family: var(--wk-display);
+  font-size: clamp(2.2rem, 8cqmin, 4.2rem);
   line-height: 1;
-  -webkit-text-stroke: 4px var(--wk-ink);
+  -webkit-text-stroke: 3px var(--wk-line);
   paint-order: stroke fill;
-  text-shadow: 0 8px 0 var(--wk-ink);
   transform: translate(-50%, -50%) rotate(-8deg);
-  animation: wk-vs-mark 0.45s 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.3) both;
+  animation: wk-vs-mark 140ms 240ms cubic-bezier(0.3, 0, 0.7, 1) both;
 }
-@keyframes wk-vs-mark { from { opacity: 0; transform: translate(-50%, -50%) rotate(-8deg) scale(3.5); } }
+@keyframes wk-vs-mark { from { opacity: 0; transform: translate(-50%, -50%) rotate(-8deg) scale(2.4); } }
 .wk-vs-meet,
 .wk-vs-skip {
   position: absolute;
   left: 50%;
-  padding: 0.3rem 0.8rem;
-  border-radius: var(--r-pill);
-  background: var(--wk-ink);
-  color: var(--wk-paper);
-  font-size: 0.75rem;
-  font-weight: 750;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   white-space: nowrap;
   transform: translateX(-50%);
-  animation: wk-fade 0.3s 0.7s var(--ease) both;
+  animation: wk-fade 300ms 500ms ease-out both;
 }
-.wk-vs-meet { top: var(--wk-pad); }
-.wk-vs-skip { bottom: var(--wk-pad); opacity: 0.85; }
+.wk-vs-meet {
+  top: var(--wk-pad);
+  padding: 5px 14px 4px;
+  border: 2.5px solid var(--wk-line);
+  border-radius: 999px;
+  background: var(--wk-board);
+  box-shadow: 0 3px 0 var(--wk-line);
+  color: var(--wk-cream);
+  font-family: var(--wk-display);
+  font-size: 0.875rem;
+  text-transform: uppercase;
+}
+.wk-vs-meet b { padding: 1px 8px; border: 2px solid var(--wk-line); border-radius: 4px; background: var(--wk-red); color: #fff; font-family: var(--wk-label); font-size: 0.6875rem; font-weight: 700; rotate: -3deg; }
+.wk-vs-skip { bottom: var(--wk-pad); color: var(--text-muted); font-size: 0.75rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
 
-/* Portrait stages: the diagonal runs across, the twin on top. */
-@container (max-aspect-ratio: 1 / 1) {
-  .wk-vs-half.is-you { clip-path: polygon(0 56%, 100% 44%, 100% 100%, 0 100%); }
-  .wk-vs-half.is-foe { clip-path: polygon(0 0, 100% 0, 100% 44%, 0 56%); }
-  .wk-vs-half :is(img, .wk-look) { width: min(64cqw, 30cqh * 1.22); }
-  .wk-vs-half.is-foe :is(img, .wk-look) { right: 3cqw; top: 9cqh; }
-  .wk-vs-half.is-you :is(img, .wk-look) { left: 3cqw; bottom: 9cqh; }
-  .wk-vs-half.is-foe strong { right: 6cqw; top: 37cqh; bottom: auto; }
-  .wk-vs-half.is-you strong { left: 6cqw; top: 56cqh; }
+/* ---------- The result: a paper scorecard ---------- */
+.wk-result {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  overflow-y: auto;
+  background: rgba(14, 12, 10, 0.66);
+  animation: wk-fade 200ms ease-out both;
 }
+.wk-result .wk-score {
+  position: relative;
+  gap: 10px;
+  width: 460px;
+  max-width: 100%;
+  margin: auto 0;
+  padding: 0 0 16px;
+  border: 2.5px solid var(--wk-line);
+  border-radius: 12px;
+  background: var(--wk-cream);
+  box-shadow: 0 6px 0 var(--wk-line);
+  color: var(--wk-ink);
+  text-align: center;
+  animation: wk-score-up 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes wk-score-up { from { opacity: 0; transform: translateY(48px); } }
+.wk-score-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  align-self: stretch;
+  padding: 10px 16px;
+  border-bottom: 2.5px solid var(--wk-line);
+  border-radius: 9px 9px 0 0;
+  background: var(--wk-board);
+  color: var(--wk-cream);
+  font-family: var(--wk-display);
+  font-size: 0.875rem;
+  text-transform: uppercase;
+}
+.wk-score-head b { color: var(--wk-gold); font-weight: 400; }
+.wk-score-sticker {
+  position: absolute;
+  top: 48px;
+  right: -8px;
+  padding: 5px 12px 4px;
+  border: 2.5px solid var(--wk-line);
+  border-radius: 4px;
+  background: var(--wk-gold);
+  box-shadow: 2px 3px 0 var(--wk-line);
+  color: var(--wk-line);
+  font-family: var(--wk-display);
+  font-size: 0.8125rem;
+  text-transform: uppercase;
+  rotate: 9deg;
+}
+.wk-score .wk-place {
+  margin: 6px 0 0;
+  color: var(--wk-ink);
+  font-family: var(--wk-display);
+  font-size: 2.4rem;
+  font-weight: 400;
+  line-height: 1;
+  text-transform: uppercase;
+}
+.wk-score .wk-place.is-p1 { color: var(--wk-gold); -webkit-text-stroke: 3px var(--wk-line); paint-order: stroke fill; text-shadow: 0 4px 0 var(--wk-line); }
+.wk-score .wk-place.is-p0 { color: var(--wk-buy); }
+.wk-score-verdict { margin: 0; color: var(--wk-muted-ink); font-size: 0.9375rem; font-weight: 600; }
+/* The podium: ink-outlined steps, CHAD standing on his. */
+.wk-score .wk-podium { display: flex; align-items: flex-end; justify-content: center; height: 176px; }
+.wk-score .wk-step {
+  position: relative;
+  display: grid;
+  place-items: start center;
+  width: 84px;
+  margin-left: -2.5px;
+  padding-top: 6px;
+  border: 2.5px solid var(--wk-line);
+  border-radius: 4px 4px 0 0;
+  color: var(--wk-line);
+}
+.wk-score .wk-step b { font-family: var(--wk-display); font-size: 1.3rem; font-weight: 400; }
+.wk-score .wk-step-1 { height: 68px; background: var(--wk-gold); }
+.wk-score .wk-step-2 { height: 52px; background: #cfd3d8; }
+.wk-score .wk-step-3 { height: 40px; background: #d08a4f; }
+.wk-step-chad { position: absolute; bottom: calc(100% + 2px); left: 50%; width: 124px; translate: -50% 0; }
+.wk-step-chad.is-floor { position: relative; bottom: auto; left: auto; width: 96px; margin-left: 10px; translate: none; opacity: 0.55; filter: grayscale(0.7); rotate: 6deg; }
+.wk-score .wk-podium.is-out { height: auto; padding-top: 8px; }
+.wk-score .wk-podium.is-out .wk-step { opacity: 0.7; }
+.wk-score .wk-medals-won {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  padding: 6px 16px 5px;
+  border: 2.5px solid var(--wk-line);
+  border-radius: 999px;
+  background: var(--wk-board);
+  box-shadow: 0 3px 0 var(--wk-line);
+  color: var(--wk-cream);
+  font-size: 1rem;
+}
+.wk-score .wk-medals-won b { display: inline-block; color: var(--wk-gold); font-family: var(--wk-display); font-weight: 400; text-transform: uppercase; animation: wk-medal-pop 220ms 280ms ease-out both; }
+.wk-score .wk-medals-won span { display: inline; margin: 0; color: var(--wk-cream); font-size: 0.8125rem; font-weight: 700; text-transform: uppercase; }
+@keyframes wk-medal-pop { from { transform: scale(1.3); } }
+.wk-score-lines { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 0; padding: 0 18px; list-style: none; color: var(--wk-ink); font-size: 0.875rem; font-weight: 600; }
+.wk-score-lines b { font-variant-numeric: tabular-nums; }
+.wk-score-lines .is-stip,
+.wk-score-lines .is-perk { padding: 2px 10px; border: 2px solid var(--wk-line); border-radius: 4px; background: #fff3d6; }
+.wk-score-lines .is-stip { background: color-mix(in srgb, var(--wk-red) 18%, var(--wk-cream)); }
+.wk-score-foot { margin: 0; color: var(--wk-muted-ink); font-size: 0.75rem; font-weight: 600; }
+.wk-root .wk-score .btn.btn-solid { width: calc(100% - 32px); min-height: 52px; font-family: var(--wk-display); font-size: 1.05rem; font-weight: 400; text-transform: uppercase; }
 
 /* The battle takes the whole stage, not a card. */
 .wk-overlay.is-battle { padding: 0; background: rgba(20, 14, 12, 0.8); }
 .wk-overlay.is-battle .wk-overlay-card { width: 100%; height: 100%; max-height: none; border: 0; border-radius: 0; }
 .wk-overlay.is-battle .wk-meet { height: 100%; justify-content: center; }
 
-@container (max-width: 699px) {
-  .wk-bt-field { gap: 4px; }
-  .wk-bt-card { padding: 0.45rem 0.6rem 0.45rem; }
-  .wk-bt-box { padding: var(--sp-3); margin-top: 4px; min-height: 18.6rem; }
+/* ---------- Portrait stages: the VS diagonal runs across, the rival on top ---------- */
+@container wk (max-aspect-ratio: 1 / 1) {
+  .wk-vs-half.is-you { clip-path: polygon(0 56%, 100% 44%, 100% 100%, 0 100%); }
+  .wk-vs-half.is-foe { clip-path: polygon(0 0, 100% 0, 100% 44%, 0 56%); }
+  .wk-vs-seam { clip-path: polygon(0 55.3%, 100% 43.3%, 100% 44.7%, 0 56.7%); }
+  .wk-vs-half :is(img, .wk-look) { width: min(64cqw, 30cqh * 1.22); }
+  .wk-vs-half.is-foe :is(img, .wk-look) { right: 3cqw; top: 9cqh; }
+  .wk-vs-half.is-you :is(img, .wk-look) { left: 3cqw; bottom: 9cqh; }
+  .wk-vs-half.is-foe .wk-vs-name { right: 6cqw; top: 31cqh; bottom: auto; }
+  .wk-vs-half.is-you .wk-vs-name { left: 6cqw; top: 58cqh; }
+}
+
+/* ---------- Phones: the Pokémon corners, a 188 px deck ---------- */
+@container wk (max-width: 699px) {
+  .wk-battle { grid-template-rows: 44px minmax(0, 1fr) 56px auto; padding-bottom: 10px; }
+  .wk-bt-top { grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; padding: 0 8px; }
+  .wk-bt-title { font-size: 0.875rem; }
+  .wk-bt-chip { padding: 3px 10px 2px; font-family: var(--wk-label); font-size: 0.75rem; font-weight: 700; }
+  .wk-bt-top:has(.wk-bt-chip) :is(.wk-bt-title, .wk-bt-stipb) { display: none; }
+  .wk-battle .wk-back-out { height: 32px; padding: 0 10px 0 8px; font-size: 0.8125rem; }
+
+  .wk-bt-card { gap: 4px; width: 205px; height: 76px; padding: 7px 9px 5px; }
+  .wk-bt-card.is-foe { top: 8px; left: 10px; }
+  .wk-bt-card.is-you { right: 10px; bottom: calc(41cqh + 8px); }
+  .wk-bt-name { font-size: 0.9375rem; }
+  .wk-bulb { width: 18px; height: 18px; }
+  .wk-bt-lights { gap: 3px; padding: 2px; }
+  .wk-bt-track { height: 14px; }
+  .wk-bt-num b { font-size: 0.8125rem; }
+  .wk-bt-pop { font-size: 1.4rem; }
+  .wk-bt-fighter.is-foe { top: 92px; right: 2cqw; height: clamp(110px, 59cqh - 180px, 34cqh); max-width: 62cqw; }
+  .wk-bt-fighter.is-you { left: 1cqw; bottom: 5cqh; height: min(36cqh, 74cqw / 1.2245); }
+  .wk-bt-lockout { font-size: 1.2rem; }
+  .wk-clash { top: 31%; gap: 6px; }
+  .wk-clash-tile { min-width: 92px; padding: 6px 8px 8px; font-size: 0.95rem; }
+
+  .wk-bt-meterslot { padding-bottom: 12px; }
+  .wk-meter { width: 94%; height: 34px; }
+
+  .wk-bt-box { grid-template-columns: minmax(0, 1fr); grid-template-rows: 74px minmax(0, 1fr); gap: 8px; width: calc(100% - 16px); height: 188px; padding: 8px; }
+  .wk-bt-box[data-phase='rules'] { grid-template-rows: auto auto; min-height: 188px; }
+  .wk-bt-say { padding: 6px 10px; }
+  .wk-bt-msg,
+  .wk-bt-box.is-talk .wk-bt-msg { font-size: 0.875rem; line-height: 1.3; }
   .wk-bt-rule { font-size: 0.6875rem; }
+  .wk-bt-act { align-items: stretch; padding-bottom: 4px; }
+  .wk-bt-actions { gap: 8px; }
+  .wk-bt-three:not(.wk-bt-rules),
+  .wk-press-row { height: 100%; }
+  .wk-bt-btn { min-height: 0; padding: 4px; font-size: 0.9375rem; }
+  .wk-bt-four { gap: 6px; }
+  .wk-bt-weight strong { font-size: 0.75rem; }
+  .wk-bt-weight span { font-size: 0.6875rem; }
+  .wk-bt-hand { font-size: 0.6875rem; }
+  .wk-bt-rules { grid-template-columns: 1fr; gap: 6px; }
+  .wk-bt-stip { min-height: 0; padding: 4px 8px; }
+  .wk-press-row { grid-template-columns: 72fr 28fr; gap: 8px; }
+  .wk-root .wk-battle .btn.wk-press { height: 100%; }
+  .wk-press-main { font-size: 1.35rem; }
+  .wk-salts { min-width: 0; padding: 0 6px; font-size: 0.875rem; }
+  .wk-salts small { font-size: 0.75rem; }
+  .wk-callout b { font-size: 1.25rem; }
+  .wk-ledger { gap: 5px; }
+  .wk-ledger-row { grid-template-columns: minmax(0, 5rem) auto minmax(0, 1fr) 3rem; gap: 8px; padding: 3px 8px; }
+  .wk-ledger-name { font-size: 0.8125rem; }
+  .wk-ledger-row .wk-bulb { width: 16px; height: 16px; }
+  .wk-ledger-call { font-size: 0.6875rem; }
+  .wk-ledger-delta { font-size: 1rem; }
+
+  .wk-result .wk-score { width: 100%; }
+  .wk-score-sticker { right: -4px; }
+  .wk-score .wk-place { font-size: 2rem; }
+}
+
+/* Short stages (a landscape phone): a slimmer deck and meter row. */
+@container wk (max-height: 560px) {
+  .wk-battle { grid-template-rows: 40px minmax(0, 1fr) 50px auto; padding-bottom: 8px; }
+  .wk-bt-box { height: 124px; padding: 8px; }
+  .wk-root .wk-battle .btn.wk-press { height: 62px; }
+  .wk-bt-btn { min-height: 56px; }
+}
+
+/* Reduce Motion: every shake, scale and slide becomes a fade or a colour flash. */
+@media (prefers-reduced-motion: reduce) {
+  .wk-battle[data-phase='lift'] .wk-bt-fighter.is-you .wk-bt-sprite,
+  .wk-battle[data-phase='grind'] .wk-bt-fighter.is-you .wk-bt-sprite { animation: none; }
+  .wk-bt-fighter.is-hit .wk-bt-pad { animation: wk-bt-hit 0.6s steps(1) both; }
+  .wk-bt-fighter.is-ko .wk-bt-pad { transform: none; }
+  .wk-bt-card.is-hit { animation: wk-card-flash 360ms steps(1); }
+  .wk-bt-card.is-ko { rotate: none; }
+  .wk-bt-ghost { transition: none; }
+  .wk-bt-btn:active,
+  .wk-salts:active:not(:disabled),
+  .wk-salts.is-used { transform: none; }
+  .wk-grind-fill { transition: none; }
+  .wk-bt-fill.is-low { animation: none; }
+  @keyframes wk-bulb-on { from { opacity: 0.2; } }
+  @keyframes wk-cred-pop {
+    0% { opacity: 0; }
+    15%, 75% { opacity: 1; }
+    100% { opacity: 0; }
+  }
+  @keyframes wk-stamp-in { from { opacity: 0; } }
+  @keyframes wk-clash-l { from { opacity: 0; } }
+  @keyframes wk-clash-r { from { opacity: 0; } }
+  @keyframes wk-vs-shake { to { transform: none; } }
+  @keyframes wk-vs-in-l { from { opacity: 0; } }
+  @keyframes wk-vs-in-r { from { opacity: 0; } }
+  @keyframes wk-vs-mark { from { opacity: 0; } }
+  @keyframes wk-score-up { from { opacity: 0; } }
+  @keyframes wk-medal-pop { from { color: #fff; } }
 }
 
 /* ---------- Overlays: the meet and "while you were away" ---------- */
@@ -1819,14 +2423,6 @@
     to { opacity: 0; }
   }
   @keyframes wk-light-on { from { opacity: 0; } }
-  @keyframes wk-bt-pop { from { opacity: 0; } }
-  @keyframes wk-bt-shake { to { transform: none; } }
-  @keyframes wk-vs-in-l { from { opacity: 0; } }
-  @keyframes wk-vs-in-r { from { opacity: 0; } }
-  @keyframes wk-vs-name { from { opacity: 0; } }
-  @keyframes wk-vs-mark { from { opacity: 0; } }
-  @keyframes wk-vs-flash { to { box-shadow: none; } }
-  .wk-bt-btn:active { transform: none; }
   @keyframes wk-in { from { opacity: 0; } }
   @keyframes wk-up { from { opacity: 0; } }
   .wk-tv-static,
@@ -1835,7 +2431,6 @@
   .wk-fx { display: none; }
   .wk-ground { transition: none; }
   .wk-bot::before { animation: none; }
-  .wk-battle[data-phase='lift'] .wk-bt-fighter.is-you .wk-bt-sprite { animation: none; }
   .wk-card.is-ready:active,
   .wk-tile:active { transform: none; }
 }
@@ -1954,51 +2549,6 @@
 /* The swatch is his shirt colour with his boots cropped out of the full-size layer. */
 .wk-locker-swatch { position: relative; width: 34px; height: 34px; flex: none; overflow: hidden; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25); }
 .wk-locker-swatch img { position: absolute; width: 422%; max-width: none; left: -129%; top: -122%; }
-
-/* ---------- Grinder, Smelling Salts, stipulations (2026-12-09) ---------- */
-/* The sticking-point band: one white light, flanking the green. */
-.wk-amber { position: absolute; top: 0; bottom: 0; background: var(--wk-gold); opacity: 0.85; }
-.wk-press-row { display: flex; align-items: stretch; justify-content: center; gap: var(--sp-2); width: 100%; }
-.wk-press-row .wk-press { flex: 1; min-width: 0; }
-.wk-salts {
-  flex: none;
-  min-height: 44px;
-  padding: 0 0.9rem;
-  border: 3px solid var(--wk-ink);
-  border-radius: var(--r-pill);
-  background: #fff;
-  color: var(--wk-ink);
-  font: inherit;
-  font-size: 0.8125rem;
-  font-weight: 750;
-  cursor: pointer;
-}
-.wk-salts:hover:not(:disabled) { background: color-mix(in srgb, var(--wk-gold) 22%, #fff); }
-.wk-salts:focus-visible { outline: 3px solid var(--wk-gold-deep); outline-offset: 2px; }
-.wk-salts:disabled { opacity: 0.55; cursor: default; }
-
-/* GRIND!: the press button with a fill bar and a draining clock. */
-.wk-grind { position: relative; overflow: hidden; touch-action: manipulation; }
-.wk-grind-fill { position: absolute; inset: 0; background: var(--wk-gold); transform-origin: left; transition: transform 60ms linear; }
-.wk-grind-text { position: relative; font-size: 1.25rem; font-weight: 800; letter-spacing: 0.04em; color: var(--wk-ink); font-variant-numeric: tabular-nums; }
-.wk-grind-clock { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; background: var(--wk-red); transform-origin: left; animation: wk-grind-clock linear forwards; }
-@keyframes wk-grind-clock { from { transform: scaleX(1); } to { transform: scaleX(0); } }
-.wk-battle[data-phase='grind'] .wk-bt-fighter.is-you .wk-bt-sprite { animation: wk-grind-jit 0.08s linear infinite alternate; }
-@keyframes wk-grind-jit { from { transform: translate(-3px, 1px); } to { transform: translate(3px, -1px) rotate(0.6deg); } }
-
-/* The rules phase. */
-.wk-bt-rules { grid-template-columns: 1fr 1fr; gap: var(--sp-2); }
-.wk-bt-stip { align-items: flex-start; text-align: left; padding: 0.4rem 0.6rem; min-height: 56px; }
-.wk-bt-stip strong { display: flex; flex-wrap: wrap; justify-content: space-between; width: 100%; gap: 0 6px; font-size: 0.9375rem; }
-.wk-bt-stip em { font-style: normal; font-size: 0.75rem; color: var(--wk-gold-deep); }
-.wk-bt-stip span { font-size: 0.75rem; font-weight: 600; opacity: 0.8; }
-.wk-bt-std { grid-column: 1 / -1; min-height: 44px; }
-.wk-bt-btn:disabled { opacity: 0.4; cursor: default; box-shadow: none; transform: none; }
-
-@media (prefers-reduced-motion: reduce) {
-  .wk-battle[data-phase='grind'] .wk-bt-fighter.is-you .wk-bt-sprite { animation: none; }
-  .wk-grind-fill { transition: none; }
-}
 
 /* Robot tiers 4 to 6 (Hydraulic Colossus, Forge Engine, Orbital Spotter) have no
    drawing of their own yet: they reuse the Titan Frame art at its scale and are

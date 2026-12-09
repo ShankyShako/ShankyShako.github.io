@@ -193,6 +193,41 @@ export const sfx = {
     if (!c) return;
     [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(c, { f, t: i * 0.11, dur: 0.3, type: 'triangle', gain: 0.14 }));
   },
+  /* ---------- Meet battle cues (2026-12-09 restyle) ---------- */
+  /** One judge bulb lighting, staggered 0 / 130 / 260 ms: white is a 660 Hz blip, red a 220 Hz buzz. */
+  judge(white: boolean, i: number) {
+    const c = ac();
+    if (c) tone(c, { f: white ? 660 : 220, t: i * 0.13, dur: white ? 0.1 : 0.14, type: white ? 'sine' : 'sawtooth', gain: white ? 0.14 : 0.06 });
+  },
+  /** Cred lost: a slide from 320 down to 140 Hz. */
+  credLoss() {
+    const c = ac();
+    if (!c) return;
+    tone(c, { f: 320, to: 140, dur: 0.22, type: 'triangle', gain: 0.2 });
+    tone(c, { f: 160, to: 70, dur: 0.22, gain: 0.12 });
+  },
+  /** Cred won back: a two-note chime, G5 then B5. */
+  credGain() {
+    const c = ac();
+    if (!c) return;
+    tone(c, { f: 783.99, dur: 0.12, type: 'triangle', gain: 0.12 });
+    tone(c, { f: 987.77, t: 0.09, dur: 0.18, type: 'triangle', gain: 0.12 });
+  },
+  /** One GRIND! mash: a short click a semitone higher each press. */
+  mash(n: number) {
+    const c = ac();
+    if (!c) return;
+    const f = 174.61 * 2 ** (Math.min(n, 24) / 12);
+    tone(c, { f, to: f * 0.8, dur: 0.05, type: 'square', gain: 0.06 });
+  },
+  /** The result: C5-E5-G5-C6 for 1st, a three-note chime for 2nd or 3rd, G3-E3-C3 for no place. */
+  place(place: number) {
+    const c = ac();
+    if (!c) return;
+    if (place === 1) [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(c, { f, t: i * 0.12, dur: i === 3 ? 0.45 : 0.22, type: 'triangle', gain: 0.15 }));
+    else if (place > 1) [659.25, 783.99, 987.77].forEach((f, i) => tone(c, { f, t: i * 0.1, dur: 0.24, type: 'triangle', gain: 0.12 }));
+    else [196, 164.81, 130.81].forEach((f, i) => tone(c, { f, t: i * 0.16, dur: 0.26, type: 'triangle', gain: 0.14 }));
+  },
 };
 
 /** Resumes the context on a user gesture (browsers start it suspended). */

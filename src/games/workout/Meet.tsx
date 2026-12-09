@@ -3,7 +3,7 @@ import type { CSSProperties } from 'react';
 import type { MeetResult, State, StipId } from './engine';
 import { battleResult, judgeLights, meetName, PERKS, pressMeter, tapesUnlocked } from './engine';
 import type { Side, Throw, Tier } from './battle';
-import { AMBER, AMMONIA_CRED, applyCred, egoTier, foeLift, foePick, GRIND_MS, GRIND_MS_GRIP, GRIND_NEED, SALTS_SWEEP, SALTS_ZONE, startCredFor, STIPS, stipsFor, uglyCred, foeThrow, handsPick, randomThrow, PLAYER, resolve, sweepFor, zoneWidthFor, rivalFor, rps, START_CRED, THROWS, TIERS, tierWeights } from './battle';
+import { AMBER, AMMONIA_CRED, applyCred, UGLY_COST, egoTier, foeLift, foePick, GRIND_MS, GRIND_MS_GRIP, GRIND_NEED, SALTS_SWEEP, SALTS_ZONE, startCredFor, STIPS, stipsFor, uglyCred, foeThrow, handsPick, randomThrow, PLAYER, resolve, sweepFor, zoneWidthFor, rivalFor, rps, START_CRED, THROWS, TIERS, tierWeights } from './battle';
 import { sfx } from './audio';
 import { ChadSprite, RivalSprite } from './RivalSprite';
 import type { Rival } from './battle';
@@ -39,6 +39,9 @@ const THROW_NAME: Record<Throw, string> = { rock: 'Rock', paper: 'Paper', scisso
 const INTRO_MS = 1900;
 /* Phases with no buttons: the narration gets the box. */
 const TALK: Phase[] = ['reveal', 'foePick', 'foeLift', 'outcome'];
+/* A Cred pop over a fighter card: a loss, a gain, or the Ammonia Rush. */
+type Pop = { id: number; side: Side; text: string; kind: 'loss' | 'gain' | 'ammo'; delay: number };
+const reducedMotion = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 /* Phases that show the weight and who carries the risk. */
 const STAKES: Phase[] = ['foePick', 'lift', 'grind', 'judged', 'foeLift', 'outcome'];
 
@@ -60,6 +63,13 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
   const [msg, setMsg] = useState(offered.length ? 'Open circuit: standard rules, or take a stipulation for bonus medals at 1st or 2nd.' : '');
   const [zone, setZone] = useState({ c: 0.5, width: 0.3, sweepS: 1 });
   const [result, setResult] = useState<MeetResult | null>(null);
+  /* Presentation only: Cred pops, the round ledger, the grind lockout banner
+     and the KO flash. None of these feed back into the rules. */
+  const [pops, setPops] = useState<Pop[]>([]);
+  const [ledger, setLedger] = useState<Cred | null>(null);
+  const [lockFx, setLockFx] = useState<number | null>(null);
+  const [ko, setKo] = useState<Side | null>(null);
+  const popId = useRef(0);
 
   const credRef = useRef(cred);
   credRef.current = cred;
@@ -158,6 +168,9 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
     setThrows({});
     setLights({ you: -1, foe: -1 });
     setFx(null);
+    setPops([]);
+    setLedger(null);
+    setLockFx(null);
     setPhase('throw');
     say(
       n === 1
@@ -289,6 +302,12 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
     if (!g.on) return;
     g.n++;
     setGrindN(g.n);
+    if (sound) sfx.mash(g.n);
+    /* Each mash punches the button (scale 1.05); under Reduce Motion a colour flash. */
+    press.current?.animate(
+      reducedMotion() ? [{ filter: 'brightness(1.25)' }, { filter: 'none' }] : [{ transform: 'scale(1.05)' }, { transform: 'scale(1)' }],
+      { duration: 110, easing: 'ease-out' },
+    );
     if (g.n >= g.need) endGrind(true);
   };
 
@@ -300,6 +319,7 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
     grindStop.current();
     grindStop.current = () => {};
     if (sound) sfx.grindEnd(ok);
+    if (ok) setLockFx(Math.min(UGLY_COST, Math.max(0, credRef.current.you - 1)));
     ugly.current = ok;
     judge(ok ? 2 : 1, ok);
   };
@@ -310,7 +330,7 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
     if (youMade) made.current.push(weights[tier]);
     setLights({ you: whites, foe: -1 });
     setPhase('judged');
-    if (sound) [0, 1, 2].forEach((i) => sfx.light(i < whites, i));
+    if (sound) [0, 1, 2].forEach((i) => sfx.judge(i < whites, i));
     say(
       grinded
         ? `Locked out! An ugly rep: ${whites} of 3 white lights, and it costs you 5 cred. Now ${FOE}.`
@@ -321,7 +341,7 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
       const foe = foeLift(tier, foeMeet, draw('lift', 1), draw('lift', 2), rival.quirk);
       setLights({ you: whites, foe: foe.whites });
       setPhase('foeLift');
-      if (sound) [0, 1, 2].forEach((i) => sfx.light(i < foe.whites, i));
+      if (sound) [0, 1, 2].forEach((i) => sfx.judge(i < foe.whites, i));
       say(`${FOE}: ${foe.made ? 'good lift' : 'no lift'}, ${foe.whites} of 3 white lights.`);
       later(1300, () => settle(youMade, foe.made));
     });
@@ -345,18 +365,35 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
       next.you = healed;
     }
     saltsLift.current = false;
+    const prev = credRef.current;
     setCred(next);
     setPhase('outcome');
+    const net = { you: next.you - prev.you, foe: next.foe - prev.foe };
+    setLedger(net);
     const loser: Side | null = d.you < 0 ? 'you' : d.foe < 0 ? 'foe' : null;
+    /* The pops: the loss now, a win-back half a second later (as the heal), Ammonia after. */
+    const list: Pop[] = [];
+    const pop = (side: Side, n: number, delay: number, kind?: Pop['kind'], label = '') => {
+      if (n !== 0) list.push({ id: ++popId.current, side, text: `${label}${n > 0 ? '+' : '−'}${Math.abs(n)}`, kind: kind ?? (n > 0 ? 'gain' : 'loss'), delay });
+    };
+    (['you', 'foe'] as Side[]).forEach((side) => {
+      const n = side === 'you' ? net.you - ammoGain : net.foe;
+      pop(side, n, n > 0 && loser ? 500 : 0);
+    });
+    if (ammoGain > 0) pop('you', ammoGain, 800, 'ammo', 'AMMONIA ');
+    setPops(list);
     if (loser) {
       setFx({ side: loser, kind: 'hit', n: round });
-      if (sound) sfx.hit();
+      if (sound) sfx.credLoss();
       const healer: Side = loser === 'you' ? 'foe' : 'you';
       if (d[healer] > 0) later(500, () => {
         setFx({ side: healer, kind: 'heal', n: round });
-        if (sound) sfx.heal();
+        if (sound) sfx.credGain();
       });
-    }
+    } else if (ammoGain > 0 && sound) later(800, () => sfx.credGain());
+    /* A knockout: a 450 ms hit-stop, then the loser's card flashes red and tilts. */
+    const out: Side | null = next.you <= 0 ? 'you' : next.foe <= 0 ? 'foe' : null;
+    if (out) later(450, () => setKo(out));
     say(outcomeLine(FOE, youMade, foeMade, by, d) + (uglyLoss > 0 ? ` The ugly rep costs you ${uglyLoss} cred.` : '') + (ammoGain > 0 ? ` Ammonia rush: +${ammoGain} cred.` : ''));
     marks.current.push(markFor(youMade, foeMade));
     later(2000, () => {
@@ -376,7 +413,7 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
       const res = battleResult(s, won, next.you, made.current, startCred, stip ? { id: stip, mult: STIPS[stip].mult } : undefined);
       setResult(res);
       setPhase('done');
-      if (sound) (won ? sfx.podium : sfx.hit)();
+      if (sound) sfx.place(res.place);
       announce(
         `${won ? `You beat ${FOE} with ${next.you} cred left` : `${FOE} took all your cred`}. ${PLACE[res.place]} at the ${meetName(s.meet)}. ${res.medals} medal${res.medals === 1 ? '' : 's'} won.`,
       );
@@ -398,173 +435,218 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
 
   if (exhibition && phase === 'done') return <div className="wk-meet" ref={root} />;
 
-  if (phase === 'done' && result) {
-    const won = cred.foe <= 0;
-    return (
-      <div className="wk-meet" ref={root}>
-        <div className="wk-podium-card">
-          <p className="wk-meet-kicker">{meetName(s.meet)} · result</p>
-          <p className="wk-place">{PLACE[result.place]}</p>
-          <p className="wk-meet-note wk-bt-verdict">
-            {won ? `Beat ${FOE} with ${cred.you} cred left.` : `${FOE} took all your cred.`}
-          </p>
-          <div className="wk-podium" aria-hidden="true">
-            {[2, 1, 3].map((p) => (
-              <span key={p} className={`wk-step wk-step-${p}${result.place === p ? ' is-you' : ''}`}>{p}</span>
-            ))}
-          </div>
-          <p className="wk-medals-won">
-            +{result.medals} medal{result.medals === 1 ? '' : 's'}
-            <span>Each adds +10% to all Gains, for good.</span>
-          </p>
-          {result.stip && <p className="wk-perk">Won under {STIPS[result.stip].name}: medals ×{STIPS[result.stip].mult}</p>}
-          {result.best > 0 && <p className="wk-meet-note">Best lift {result.best} lb against a {max} lb max.</p>}
-          {result.place === 0 && <p className="wk-meet-note">Showing up still earns a medal. Train up for the next meet.</p>}
-          {result.perk && <p className="wk-perk">New perk: {PERKS[result.perk]}</p>}
-          {tapesUnlocked({ ...s, meet: s.meet + 1 }) > tapesUnlocked(s) && <p className="wk-perk">New tape on the gym TV</p>}
-          <p className="wk-meet-note">Gains, equipment, robots and technique start over. Medals and perks stay.</p>
-          <button type="button" className="btn btn-solid wk-big" onClick={() => onDone(result)}>
-            Start the next run
-          </button>
-        </div>
-      </div>
-    );
-  }
+  const done = phase === 'done' && !!result;
+  const nameOf = (side: Side) => (side === 'you' ? PLAYER : FOE);
+  const bulbs = (n: number, key: string) =>
+    [0, 1, 2].map((i) => (
+      <span
+        key={`${key}-${n < 0 ? 'off' : 'on'}-${i}`}
+        className={`wk-bulb${n < 0 ? '' : i < n ? ' is-white' : ' is-red'}`}
+        style={{ animationDelay: `${i * 130}ms` }}
+      />
+    ));
 
   const fighter = (side: Side) => (
     <div
       key={fx && fx.side === side ? `${side}-${fx.kind}-${fx.n}` : side}
-      className={`wk-bt-fighter is-${side}${fx && fx.side === side ? ` is-${fx.kind}` : ''}`}
+      className={`wk-bt-fighter is-${side}${fx && fx.side === side ? ` is-${fx.kind}` : ''}${ko === side ? ' is-ko' : ''}`}
     >
       <div className="wk-bt-pad">
+        <span className="wk-bt-plat" aria-hidden="true" />
         {side === 'foe' ? <RivalSprite rival={spriteRival} s={s} className="wk-bt-sprite" /> : <ChadSprite s={s} frame={1} className="wk-bt-sprite" />}
       </div>
-      {throws[side] && phase === 'reveal' && <span className="wk-bt-throw">{THROW_NAME[throws[side]!]}!</span>}
+      {side === 'you' && phase === 'judged' && lockFx !== null && (
+        <span className="wk-bt-lockout" aria-hidden="true">
+          LOCKED OUT! <small>(−{lockFx} CRED)</small>
+        </span>
+      )}
     </div>
   );
 
   const card = (side: Side) => {
     const c = cred[side];
-    const level = c > startCred / 2 ? 'is-high' : c > startCred / 5 ? 'is-mid' : 'is-low';
+    const pct = (c / startCred) * 100;
+    const level = pct > 60 ? 'is-high' : pct > 30 ? 'is-mid' : 'is-low';
+    const hit = fx && fx.side === side && fx.kind === 'hit';
+    const heal = fx && fx.side === side && fx.kind === 'heal';
     return (
-      <div className={`wk-bt-card is-${side}${fx && fx.side === side && fx.kind === 'heal' ? ' is-heal' : ''}`}>
+      <div className={`wk-bt-card is-${side}${hit ? ' is-hit' : ''}${heal ? ' is-heal' : ''}${ko === side ? ' is-ko' : ''}`}>
         <div className="wk-bt-head">
-          <p className="wk-bt-name">{side === 'you' ? PLAYER : FOE}</p>
+          <p className="wk-bt-name">{nameOf(side)}</p>
+          {STAKES.includes(phase) && picker.current === side && <span className="wk-bt-tag">Pick</span>}
           <div
-            className="wk-lights wk-bt-lights"
+            className="wk-bt-lights"
             role="img"
             aria-label={lights[side] < 0 ? 'Judge lights off' : `${lights[side]} white, ${3 - lights[side]} red`}
           >
-            {[0, 1, 2].map((i) => (
-              <span
-                key={`${round}-${lights[side] < 0 ? 'off' : 'on'}-${i}`}
-                className={`wk-light${lights[side] < 0 ? '' : i < lights[side] ? ' is-white' : ' is-red'}`}
-                style={{ animationDelay: `${i * 160}ms` }}
-              />
-            ))}
+            {bulbs(lights[side], `${round}-${side}`)}
           </div>
         </div>
-        <div className="wk-bt-bar" role="meter" aria-label={`${side === 'you' ? PLAYER : FOE} cred`} aria-valuemin={0} aria-valuemax={startCred} aria-valuenow={c}>
-          <span className="wk-bt-bar-label">CRED</span>
+        <div className="wk-bt-bar" role="meter" aria-label={`${nameOf(side)} cred`} aria-valuemin={0} aria-valuemax={startCred} aria-valuenow={c}>
           <span className="wk-bt-track">
-            <span className={`wk-bt-fill ${level}`} style={{ width: `${(c / startCred) * 100}%` }} />
+            <span className="wk-bt-ghost" style={{ width: `${pct}%` }} />
+            <span className={`wk-bt-fill ${level}`} style={{ width: `${pct}%` }} />
           </span>
         </div>
         <p className="wk-bt-num">
-          {c}
+          <span className="wk-bt-label">Cred</span>
+          <b>{c}</b>
           <span> / {startCred}</span>
         </p>
+        {pops
+          .filter((p) => p.side === side)
+          .map((p) => (
+            <span key={p.id} className={`wk-bt-pop is-${p.kind}`} style={{ animationDelay: `${p.delay}ms` }} aria-hidden="true">
+              {p.text}
+            </span>
+          ))}
       </div>
     );
   };
 
+  /* The round ledger: each side's lights, the call and (at the outcome) the Cred change. */
+  const ledgerRow = (side: Side) => {
+    const n = lights[side];
+    const d = ledger ? ledger[side] : null;
+    return (
+      <div className={`wk-ledger-row is-${side}`}>
+        <span className="wk-ledger-name">{nameOf(side)}</span>
+        <span className="wk-ledger-bulbs" aria-hidden="true">
+          {bulbs(n, `l-${round}-${side}`)}
+        </span>
+        <span className="wk-ledger-call">{n < 0 ? 'Up next' : n >= 2 ? 'Good lift' : 'No lift'}</span>
+        {d !== null && <b className={`wk-ledger-delta${d < 0 ? ' is-loss' : d > 0 ? ' is-gain' : ''}`}>{d === 0 ? '±0' : `${d > 0 ? '+' : '−'}${Math.abs(d)}`}</b>}
+      </div>
+    );
+  };
+
+  const youWin = throws.you && throws.foe ? rps(throws.you, throws.foe) : null;
+  const canLeave = !locked.current && (phase === 'throw' || phase === 'rules');
+  const stakeLine =
+    picker.current === 'you'
+      ? `Your pick: miss and lose ${Math.round(TIERS[tier].stake * 1.5)}; make it while he misses for +${Math.round(TIERS[tier].stake / 2)}.`
+      : `${FOE}'s pick: he loses ${Math.round(TIERS[tier].stake * 1.5)} if he misses.`;
+
   return (
-    <div className="wk-battle" ref={root} data-phase={phase} style={{ '--bt-evil': rival.filter, '--bt-ink': rival.ink } as CSSProperties}>
+    <div
+      className={`wk-battle${done ? ' is-done' : ''}`}
+      ref={root}
+      data-phase={phase}
+      style={{ '--bt-evil': rival.filter, '--bt-ink': rival.ink } as CSSProperties}
+    >
       {phase === 'intro' && (
         <button type="button" className="wk-vs" onClick={skipIntro} aria-label={`${PLAYER} versus ${FOE}. Start the battle.`}>
           <span className="wk-vs-half is-you" aria-hidden="true">
             <ChadSprite s={s} frame={1} />
-            <strong>{PLAYER}</strong>
+            <span className="wk-vs-name">
+              <strong>{PLAYER}</strong>
+            </span>
           </span>
           <span className="wk-vs-half is-foe" aria-hidden="true">
             <RivalSprite rival={spriteRival} s={s} />
-            <strong>{FOE}</strong>
+            <span className="wk-vs-name">
+              <strong>{FOE}</strong>
+              <em className="wk-vs-quirk">{rival.hint}</em>
+            </span>
           </span>
-          <span className="wk-vs-mark" aria-hidden="true">VS</span>
-          <span className="wk-vs-meet" aria-hidden="true">{title}</span>
-          <span className="wk-vs-skip" aria-hidden="true">Tap to start</span>
+          <span className="wk-vs-seam" aria-hidden="true" />
+          <span className="wk-vs-mark" aria-hidden="true">
+            VS
+          </span>
+          <span className="wk-vs-meet" aria-hidden="true">
+            {title}
+            {stip && <b>{STIPS[stip].name}</b>}
+          </span>
+          <span className="wk-vs-skip" aria-hidden="true">
+            Tap to start
+          </span>
         </button>
       )}
 
-      <div className="wk-bt-field">
-        {card('foe')}
-        {fighter('foe')}
-        {fighter('you')}
-        {card('you')}
+      <header className="wk-bt-top" aria-hidden={done || undefined}>
+        <div className="wk-bt-top-l">
+          <strong className="wk-bt-title">{title}</strong>
+          <span className="wk-bt-round">
+            {phase === 'rules' ? 'Rules' : <>Round {round}{exhibition ? `/${exhibition.rounds}` : ''}</>}
+          </span>
+          {stip && phase !== 'rules' && <span className="wk-bt-stipb">{STIPS[stip].name}</span>}
+        </div>
+        {STAKES.includes(phase) && (
+          <p className="wk-bt-chip" title={stakeLine}>
+            {TIERS[tier].name} · {weights[tier]} lb · {picker.current === 'you' ? 'Your' : `${FOE}'s`} pick
+            <span className="visually-hidden"> {stakeLine}</span>
+          </p>
+        )}
+        {canLeave && (
+          <button type="button" className="wk-exit wk-back-out" onClick={onCancel}>
+            <span aria-hidden="true">←</span> Keep training
+          </button>
+        )}
+      </header>
+
+      <div className="wk-bt-arena" aria-hidden={done || undefined}>
+        <div className="wk-bt-wall" aria-hidden="true">
+          <svg viewBox="0 0 980 220" preserveAspectRatio="xMidYMax slice" focusable="false">
+            {/* A power rack with a bar on the hooks. */}
+            <g>
+              <rect x="70" y="20" width="12" height="200" />
+              <rect x="218" y="20" width="12" height="200" />
+              <rect x="64" y="14" width="172" height="10" />
+              <rect x="40" y="96" width="220" height="6" />
+              <rect x="30" y="74" width="14" height="50" rx="3" />
+              <rect x="256" y="74" width="14" height="50" rx="3" />
+            </g>
+            {/* A dumbbell rack. */}
+            <g>
+              <rect x="380" y="150" width="230" height="8" />
+              <rect x="390" y="158" width="8" height="62" />
+              <rect x="592" y="158" width="8" height="62" />
+              {[400, 440, 480, 520, 560].map((x) => (
+                <g key={x}>
+                  <rect x={x} y="132" width="10" height="18" rx="2" />
+                  <rect x={x + 10} y="138" width="12" height="6" />
+                  <rect x={x + 22} y="132" width="10" height="18" rx="2" />
+                </g>
+              ))}
+            </g>
+            {/* A plate tree and a second rack. */}
+            <g>
+              <rect x="742" y="60" width="8" height="160" />
+              <circle cx="746" cy="96" r="26" />
+              <circle cx="746" cy="150" r="32" />
+              <rect x="840" y="30" width="12" height="190" />
+              <rect x="950" y="30" width="12" height="190" />
+              <rect x="834" y="24" width="134" height="10" />
+            </g>
+          </svg>
+        </div>
+        <div className="wk-bt-field">
+          {card('foe')}
+          {fighter('foe')}
+          {fighter('you')}
+          {card('you')}
+          {phase === 'reveal' && throws.you && throws.foe && (
+            <div className={`wk-clash is-${youWin === 'tie' ? 'tie' : youWin === 'you' ? 'win' : 'lose'}`} aria-hidden="true">
+              <span className="wk-clash-tile is-you">
+                <small>{PLAYER}</small>
+                {THROW_NAME[throws.you]}
+              </span>
+              <b className="wk-clash-vs">VS</b>
+              <span className="wk-clash-tile is-foe">
+                <small>{FOE}</small>
+                {THROW_NAME[throws.foe]}
+              </span>
+              <em className="wk-clash-stamp">{youWin === 'tie' ? 'Tie!' : youWin === 'you' ? 'You win!' : `${FOE} wins!`}</em>
+            </div>
+          )}
+          {phase === 'judged' && lockFx !== null && <span className="wk-bt-flash" aria-hidden="true" />}
+        </div>
       </div>
 
-      <div className={`wk-bt-box${TALK.includes(phase) ? ' is-talk' : ''}`} tabIndex={-1}>
-        <p className="wk-bt-round">
-          {title} · {phase === 'rules' ? 'Rules' : `Round ${round}`}{exhibition ? ` of ${exhibition.rounds}` : ''}
-          {stip && phase !== 'rules' ? ` · ${STIPS[stip].name}` : ''}
-        </p>
-        <p className="wk-bt-msg">{msg}</p>
-
-        {phase === 'rules' && (
-          <div className="wk-bt-actions wk-bt-rules">
-            {offered.map((id) => (
-              <button key={id} type="button" className="wk-bt-btn wk-bt-stip" onClick={() => pickRules(id)}>
-                <strong>
-                  {STIPS[id].name} <em>{STIPS[id].bonus}</em>
-                </strong>
-                <span>{STIPS[id].rule}</span>
-              </button>
-            ))}
-            <button type="button" className="wk-bt-btn wk-bt-std" onClick={() => pickRules(null)}>
-              Standard rules
-            </button>
-          </div>
-        )}
-
-        {phase === 'throw' && (
-          <div className="wk-bt-actions wk-bt-three">
-            {THROWS.map((t) => (
-              <button key={t} type="button" className="wk-bt-btn" onClick={() => throwHand(t)}>
-                {THROW_NAME[t]}
-              </button>
-            ))}
-          </div>
-        )}
-
-        {phase === 'choose' && (
-          <>
-            <div className="wk-bt-actions wk-bt-three">
-              {TIERS.map((t, i) => (
-                <button
-                  key={t.name}
-                  type="button"
-                  className="wk-bt-btn wk-bt-weight"
-                  disabled={stip === 'ego' && i === 0}
-                  onClick={() => beginLift(i as Tier, 'you')}
-                >
-                  <strong>{t.name}</strong>
-                  <span>{weights[i]} lb</span>
-                  <em>stake {t.stake}</em>
-                </button>
-              ))}
-              <button type="button" className="wk-bt-btn wk-bt-hand" onClick={() => foeChooses(true)}>
-                Let {FOE} pick
-              </button>
-            </div>
-            <p className="wk-bt-rule">
-              The picker takes the risk: miss your own pick and you lose 1.5× the stake. Make it while he misses and you win back half.
-            </p>
-          </>
-        )}
-
+      <div className="wk-bt-meterslot" aria-hidden="true">
         {(phase === 'lift' || phase === 'grind' || phase === 'judged') && (
-          <div className="wk-bt-actions wk-meter-wrap">
-            <div className="wk-meter" aria-hidden="true">
+          <div className={`wk-meter${phase === 'grind' ? ' is-grind' : ''}`}>
+            <div className="wk-meter-track">
               {!raw && (
                 <>
                   <div className="wk-amber" style={{ left: `${(zone.c - zone.width / 2 - AMBER) * 100}%`, width: `${AMBER * 100}%` }} />
@@ -572,84 +654,228 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
                 </>
               )}
               <div className="wk-zone" style={{ left: `${(zone.c - zone.width / 2) * 100}%`, width: `${zone.width * 100}%` }} />
-              <div className="wk-needle" ref={needle} style={{ left: `${pos.current * 100}%` }} />
+              {stip === 'blind' && (
+                <div className="wk-meter-blind">
+                  <span>?</span>
+                </div>
+              )}
+              <span className="wk-meter-ticks" />
             </div>
-            {phase === 'grind' ? (
-              <div className="wk-press-row">
-                <button
-                  ref={press}
-                  type="button"
-                  className="btn btn-solid wk-big wk-press wk-grind"
-                  aria-label={`Grind! ${grindN} of ${grindRef.current.need} presses. Press repeatedly.`}
-                  onPointerDown={(e) => {
-                    if (e.button === 0) grindPress();
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === ' ' || e.key === 'Enter') {
-                      e.preventDefault();
-                      lastKey.current = performance.now();
-                      if (!e.repeat) grindPress();
-                    }
-                  }}
-                  onClick={(e) => {
-                    /* Pointer and key presses are counted above; this is assistive tech. */
-                    if (e.detail === 0 && performance.now() - lastKey.current > 500) grindPress();
-                  }}
-                >
-                  <span className="wk-grind-fill" style={{ transform: `scaleX(${Math.min(1, grindN / grindRef.current.need)})` }} />
-                  <span className="wk-grind-text">GRIND! {grindN}/{grindRef.current.need}</span>
-                  <span className="wk-grind-clock" style={{ animationDuration: `${grindMs}ms` }} />
-                </button>
-              </div>
-            ) : (
-              <div className="wk-press-row">
-                <button
-                  ref={press}
-                  type="button"
-                  className="btn btn-solid wk-big wk-press"
-                  disabled={phase !== 'lift'}
-                  onPointerDown={(e) => {
-                    if (e.button === 0) stop();
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === ' ' || e.key === 'Enter') {
-                      e.preventDefault();
-                      stop();
-                    }
-                  }}
-                  onClick={stop}
-                >
-                  {phase === 'lift' ? `Press ${weights[tier]} lb` : lights.you >= 2 ? 'Good lift!' : 'No lift'}
-                </button>
-                {phase === 'lift' && !raw && (
-                  <button type="button" className="wk-salts" disabled={saltsUsed >= saltsMax} onClick={sniffSalts}>
-                    {saltsUsed >= saltsMax ? 'Salts used' : `Salts ×${saltsMax - saltsUsed}`}
-                  </button>
-                )}
-              </div>
-            )}
+            <div className="wk-needle" ref={needle} style={{ left: `${pos.current * 100}%` }} />
           </div>
         )}
-
-        {STAKES.includes(phase) && (
-          <p className="wk-bt-stakes">
-            <strong>
-              {TIERS[tier].name} · {weights[tier]} lb
-            </strong>
-            <span>
-              {picker.current === 'you'
-                ? `Your pick: miss and lose ${Math.round(TIERS[tier].stake * 1.5)}; make it while he misses for +${Math.round(TIERS[tier].stake / 2)}.`
-                : `${FOE}'s pick: he loses ${Math.round(TIERS[tier].stake * 1.5)} if he misses.`}
-            </span>
-          </p>
-        )}
-
-        {!locked.current && (phase === 'throw' || phase === 'rules') && (
-          <button type="button" className="btn btn-quiet wk-back-out" onClick={onCancel}>
-            Not yet, keep training
-          </button>
-        )}
       </div>
+
+      <div className={`wk-bt-box${TALK.includes(phase) ? ' is-talk' : ''}`} tabIndex={-1} data-phase={phase} aria-hidden={done || undefined}>
+        <div className="wk-bt-say">
+          <p className="wk-bt-msg">{msg}</p>
+          {phase === 'choose' && (
+            <p className="wk-bt-rule">The picker takes the risk: miss your own pick and lose 1.5× the stake. Make it while he misses and win back half.</p>
+          )}
+        </div>
+
+        <div className="wk-bt-act">
+          {phase === 'rules' && (
+            <div className="wk-bt-actions wk-bt-rules">
+              {offered.map((id) => (
+                <button key={id} type="button" className="wk-bt-btn wk-bt-stip" onClick={() => pickRules(id)}>
+                  <strong>
+                    {STIPS[id].name} <em>{STIPS[id].bonus}</em>
+                  </strong>
+                  <span>{STIPS[id].rule}</span>
+                </button>
+              ))}
+              <button type="button" className="wk-bt-btn wk-bt-std" onClick={() => pickRules(null)}>
+                Standard rules
+              </button>
+            </div>
+          )}
+
+          {phase === 'throw' && (
+            <div className="wk-bt-actions wk-bt-three">
+              {THROWS.map((t) => (
+                <button key={t} type="button" className="wk-bt-btn wk-bt-throwbtn" onClick={() => throwHand(t)}>
+                  {THROW_NAME[t]}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {phase === 'choose' && (
+            <div className="wk-bt-actions wk-bt-three wk-bt-four">
+              {TIERS.map((t, i) => (
+                <button
+                  key={t.name}
+                  type="button"
+                  className="wk-bt-btn wk-bt-weight"
+                  disabled={stip === 'ego' && i === 0}
+                  onClick={() => beginLift(i as Tier, 'you')}
+                  aria-label={`${t.name}, ${weights[i]} lb, stake ${t.stake}`}
+                >
+                  <strong>
+                    {t.name} · {t.stake}
+                  </strong>
+                  <span>{weights[i]} lb</span>
+                </button>
+              ))}
+              <button type="button" className="wk-bt-btn wk-bt-hand" onClick={() => foeChooses(true)}>
+                Let {FOE} pick
+              </button>
+            </div>
+          )}
+
+          {(phase === 'lift' || phase === 'judged') && (
+            <div className="wk-bt-actions wk-press-row">
+              <button
+                ref={press}
+                type="button"
+                className={`btn btn-solid wk-big wk-press${phase === 'judged' ? (lights.you >= 2 ? ' is-good' : ' is-miss') : ''}`}
+                disabled={phase !== 'lift'}
+                aria-label={phase === 'lift' ? `Press ${weights[tier]} lb` : undefined}
+                onPointerDown={(e) => {
+                  if (e.button === 0) stop();
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === ' ' || e.key === 'Enter') {
+                    e.preventDefault();
+                    stop();
+                  }
+                }}
+                onClick={stop}
+              >
+                {phase === 'lift' ? (
+                  <>
+                    <span className="wk-press-main">Press!</span>
+                    <span className="wk-press-sub">{weights[tier]} lb</span>
+                  </>
+                ) : (
+                  <span className="wk-press-main">{lights.you >= 2 ? 'Good lift!' : 'No lift'}</span>
+                )}
+              </button>
+              {phase === 'lift' && !raw && (
+                <button
+                  type="button"
+                  className={`wk-salts${saltsUsed >= saltsMax ? ' is-used' : ''}`}
+                  disabled={saltsUsed >= saltsMax}
+                  onClick={sniffSalts}
+                  aria-label={saltsUsed >= saltsMax ? 'Salts used' : `Smelling salts, ${saltsMax - saltsUsed} left`}
+                >
+                  <span>Salts</span>
+                  {saltsUsed < saltsMax && <small>×{saltsMax - saltsUsed}</small>}
+                </button>
+              )}
+            </div>
+          )}
+
+          {phase === 'grind' && (
+            <div className="wk-bt-actions wk-press-row">
+              <button
+                ref={press}
+                type="button"
+                className="btn btn-solid wk-big wk-press wk-grind"
+                aria-label={`Grind! ${grindN} of ${grindRef.current.need} presses. Press repeatedly.`}
+                onPointerDown={(e) => {
+                  if (e.button === 0) grindPress();
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === ' ' || e.key === 'Enter') {
+                    e.preventDefault();
+                    lastKey.current = performance.now();
+                    if (!e.repeat) grindPress();
+                  }
+                }}
+                onClick={(e) => {
+                  /* Pointer and key presses are counted above; this is assistive tech. */
+                  if (e.detail === 0 && performance.now() - lastKey.current > 500) grindPress();
+                }}
+              >
+                <span
+                  className={`wk-grind-fill${grindN / grindRef.current.need > 0.75 ? ' is-hot' : ''}`}
+                  style={{ transform: `scaleX(${Math.min(1, grindN / grindRef.current.need)})` }}
+                />
+                <span className="wk-grind-clock" style={{ animationDuration: `${grindMs}ms` }} />
+                <span className="wk-grind-text">
+                  Grind! <small>{grindN}/{grindRef.current.need}</small>
+                </span>
+              </button>
+            </div>
+          )}
+
+          {phase === 'reveal' && throws.you && throws.foe && (
+            <div className="wk-callout">
+              <span>
+                {THROW_NAME[throws.you]} <i>vs</i> {THROW_NAME[throws.foe]}
+              </span>
+              <b>{youWin === 'tie' ? 'Tie' : youWin === 'you' ? 'Your pick' : `${FOE} wins it`}</b>
+            </div>
+          )}
+
+          {phase === 'foePick' && (
+            <div className="wk-callout">
+              <span>{FOE} picks</span>
+              <b>
+                {TIERS[tier].name} · {weights[tier]} lb
+              </b>
+              <small>Stake {TIERS[tier].stake}</small>
+            </div>
+          )}
+
+          {(phase === 'foeLift' || phase === 'outcome') && (
+            <div className="wk-ledger">
+              {ledgerRow('you')}
+              {ledgerRow('foe')}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {done && result && (
+        <div className="wk-result">
+          <div className="wk-podium-card wk-score">
+            <div className="wk-score-head">
+              <span>{meetName(s.meet)}</span>
+              <b>Result</b>
+            </div>
+            {tapesUnlocked({ ...s, meet: s.meet + 1 }) > tapesUnlocked(s) && <span className="wk-score-sticker">New tape</span>}
+            <p className={`wk-place is-p${result.place}`}>{PLACE[result.place]}</p>
+            <p className="wk-score-verdict">{cred.foe <= 0 ? `Beat ${FOE} with ${cred.you} cred left.` : `${FOE} took all your cred.`}</p>
+            <div className={`wk-podium${result.place === 0 ? ' is-out' : ''}`} aria-hidden="true">
+              {[2, 1, 3].map((p) => (
+                <span key={p} className={`wk-step wk-step-${p}${result.place === p ? ' is-you' : ''}`}>
+                  {result.place === p && <ChadSprite s={s} frame={1} className="wk-step-chad" />}
+                  <b>{p}</b>
+                </span>
+              ))}
+              {result.place === 0 && <ChadSprite s={s} frame={1} className="wk-step-chad is-floor" />}
+            </div>
+            <p className="wk-medals-won">
+              <b>
+                +{result.medals} medal{result.medals === 1 ? '' : 's'}
+              </b>
+              <span>(+{result.medals * 10}% Gains)</span>
+            </p>
+            {(result.stip || result.best > 0 || result.perk) && (
+              <ul className="wk-score-lines">
+                {result.stip && (
+                  <li className="is-stip">
+                    Won under {STIPS[result.stip].name}: medals ×{STIPS[result.stip].mult}
+                  </li>
+                )}
+                {result.best > 0 && (
+                  <li>
+                    Best lift <b>{result.best} lb</b> on a {max} lb max
+                  </li>
+                )}
+                {result.perk && <li className="is-perk">New perk: {PERKS[result.perk]}</li>}
+              </ul>
+            )}
+            <p className="wk-score-foot">Gains reset; medals &amp; perks stay</p>
+            <button type="button" className="btn btn-solid wk-big" onClick={() => onDone(result)}>
+              Start the next run
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
