@@ -1,0 +1,14 @@
+/* Hand-drawn crops for the Meet medal and the Robots tile (art/icons/). */
+.wk-medal { position: relative; background: none; box-shadow: none; }
+.wk-medal img { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; background: none; border-radius: 0; object-fit: contain; }
+.wk-medal b { position: relative; font-weight: inherit; text-shadow: 0 0 3px #fff, 0 0 2px #fff; }
+.wk-tile-icon img.wk-head-icon { width: 44px; height: 44px; padding: 0; background: none; border-radius: 0; }
+
+/* The compact tab bar hides tile icons; keep these two as small leading icons. */
+@container (max-width: 699px) {
+  .wk-tile { grid-template-columns: auto minmax(0, 1fr); justify-items: start; gap: 6px; padding: 4px 6px; text-align: left; }
+  .wk-tile-icon { display: grid; width: 28px; height: 28px; }
+  .wk-tile-icon .wk-medal { width: 28px; height: 28px; font-size: 0.6875rem; }
+  .wk-tile-icon img.wk-head-icon { width: 28px; height: 28px; }
+  .wk-tile-icon svg { width: 28px; height: 28px; }
+}

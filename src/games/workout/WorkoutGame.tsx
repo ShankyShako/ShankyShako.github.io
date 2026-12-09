@@ -78,6 +78,10 @@ import type { Stage } from './field';
 import { createFx } from './fx';
 import type { Fx } from './fx';
 import './workout.css';
+import './icons.css';
+
+const icon = import.meta.glob('./art/icons/*.webp', { eager: true, import: 'default' }) as Record<string, string>;
+const iconSet = (n: string) => ({ src: icon[`./art/icons/${n}.webp`], srcSet: `${icon[`./art/icons/${n}@2x.webp`]} 2x` });
 
 /* The owner's 2021 drawings, cropped and shrunk by
    assets-src/games/tools/workout_sprites.py. */
@@ -717,7 +721,7 @@ export default function WorkoutGame() {
       label: 'Robots',
       sub: robotCount(s) ? `${robotCount(s)} · +${fmtRate(robotRate(s))}/s` : `First one ${robotCost(0, 0)}`,
       dot: canRobot,
-      icon: <img src={sprite(s.robots[0] >= MODEL_S_AT ? 'srobot-1' : 'robot-1')} alt="" draggable={false} />,
+      icon: <img className="wk-head-icon" {...iconSet('robot-head')} alt="" draggable={false} />,
     },
     {
       id: 'tree',
@@ -737,7 +741,7 @@ export default function WorkoutGame() {
       label: 'Meet',
       sub: open ? 'Ready to enter' : `${Math.floor(progress * 100)}% there`,
       dot: open,
-      icon: <span className="wk-medal">{s.medals}</span>,
+      icon: <span className="wk-medal"><img {...iconSet('medal')} alt="" draggable={false} /><b>{s.medals}</b></span>,
     },
   ];
   const TITLES: Record<Tab, string> = { robots: 'Robots', tree: 'Skill Tree', meet: meetName(s.meet) };
