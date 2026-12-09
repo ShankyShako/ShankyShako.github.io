@@ -32,7 +32,7 @@ export type Rival = {
 export const RIVALS: Rival[] = [
   { name: 'SAD TAD', tag: 'Cries between sets.', body: 'weakling', ink: '#7fb4ff', quirk: 'shaky', hint: 'Never goes Max.',
     filter: 'saturate(0.35) hue-rotate(190deg) brightness(0.95) drop-shadow(0 0 12px rgba(110, 160, 255, 0.7))' },
-  { name: 'DAD', tag: 'Benches in his work boots. Knows a guy.', body: 'normal', ink: '#e8e8f0', quirk: 'copycat', hint: 'Copies your last throw.',
+  { name: 'DAD', tag: 'Mows the lawn in those sneakers. Knows a guy.', body: 'normal', ink: '#e8e8f0', quirk: 'copycat', hint: 'Copies your last throw.',
     filter: 'saturate(0.85) drop-shadow(0 0 12px rgba(220, 225, 240, 0.7))' },
   { name: 'BRAD', tag: 'Films every rep.', body: 'normal', ink: '#ffa24d', quirk: 'ego', hint: 'Always goes Max.',
     filter: 'sepia(0.5) saturate(2.2) hue-rotate(-12deg) drop-shadow(0 0 12px rgba(255, 150, 60, 0.75))' },
