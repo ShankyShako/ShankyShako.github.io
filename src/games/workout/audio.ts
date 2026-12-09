@@ -2,8 +2,6 @@
    context is made on the first sound after the player turns sound on (that
    click is the user gesture browsers want). */
 
-import { BEAT_MS } from './engine';
-
 let ctx: AudioContext | null = null;
 
 function ac(): AudioContext | null {
@@ -105,6 +103,23 @@ export const sfx = {
     if (!c) return;
     [659.25, 830.61, 987.77].forEach((f, i) => tone(c, { f, t: i * 0.06, dur: 0.14, type: 'triangle', gain: 0.1 }));
   },
+  /** A robot vented: a short hiss and a rising ding. */
+  vent() {
+    const c = ac();
+    if (!c) return;
+    tone(c, { f: 2400, to: 900, dur: 0.22, type: 'sawtooth', gain: 0.04 });
+    tone(c, { f: 660, t: 0.05, dur: 0.1, type: 'triangle', gain: 0.12 });
+    tone(c, { f: 990, t: 0.13, dur: 0.16, type: 'triangle', gain: 0.12 });
+  },
+  /** The Drop Set starts (true) or ends (false). */
+  drop(on: boolean) {
+    const c = ac();
+    if (!c) return;
+    if (on) {
+      tone(c, { f: 110, to: 440, dur: 0.35, type: 'sawtooth', gain: 0.1 });
+      tone(c, { f: 55, dur: 0.4, gain: 0.3 });
+    } else tone(c, { f: 440, to: 110, dur: 0.3, type: 'sawtooth', gain: 0.08 });
+  },
   podium() {
     const c = ac();
     if (!c) return;
@@ -179,8 +194,29 @@ function bass(c: AudioContext, out: AudioNode, at: number, f: number, dur: numbe
 /* A minor groove over a 4-bar loop: roots in Hz for each bar. */
 const ROOTS = [55, 55, 65.41, 49];
 
-function beat(c: AudioContext, out: AudioNode, at: number, k: number, streak: number) {
-  const half = BEAT_MS / 2000;
+/** The Drop Set's extra layer: a sub-bass pulse on every beat plus an
+    offbeat octave stab, so the faster groove feels heavier. */
+function dropLayer(c: AudioContext, out: AudioNode, at: number, k: number, half: number) {
+  const f = ROOTS[Math.floor((((k % 16) + 16) % 16) / 4)];
+  tone2(c, out, at, f, half * 1.6, 0.34);
+  bass(c, out, at + half, f * 4, half * 0.5);
+}
+
+function tone2(c: AudioContext, out: AudioNode, at: number, f: number, dur: number, gain: number) {
+  const o = c.createOscillator();
+  const g = c.createGain();
+  o.type = 'sine';
+  o.frequency.value = f;
+  g.gain.setValueAtTime(0.0001, at);
+  g.gain.exponentialRampToValueAtTime(gain, at + 0.012);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+  o.connect(g).connect(out);
+  o.start(at);
+  o.stop(at + dur + 0.02);
+}
+
+function beat(c: AudioContext, out: AudioNode, at: number, k: number, streak: number, period: number, drop: boolean) {
+  const half = period / 2000;
   const inBar = ((k % 4) + 4) % 4;
   kick(c, out, at);
   if (streak >= 3 && inBar % 2 === 1) hit(c, out, at, 0.16, 0.35, 'bandpass', 1500);
@@ -193,28 +229,40 @@ function beat(c: AudioContext, out: AudioNode, at: number, k: number, streak: nu
     bass(c, out, at, root, half * 0.9);
     bass(c, out, at + half, inBar === 3 ? root * 1.5 : root * 2, half * 0.8);
   }
+  if (drop) dropLayer(c, out, at, k, half);
 }
+
+/** The beat clock the music follows: it can change (a Drop Set re-anchors it
+    with a faster period), so the loop asks for it every tick. `id` changes
+    whenever the clock was re-anchored. */
+export type BeatClock = { t0: number; period: number; id: number; drop: boolean };
 
 let timer = 0;
 let master: GainNode | null = null;
 
 export const music = {
-  /** Starts the loop on the beat clock that began at `t0` (performance.now()). */
-  start(t0: number, streak: () => number) {
+  /** Starts the loop on the beat clock (times are performance.now()). */
+  start(clock: () => BeatClock, streak: () => number) {
     const c = ac();
     if (!c || timer) return;
     master = c.createGain();
     master.gain.value = 0.32;
     master.connect(c.destination);
     const out = master;
-    let k = Math.ceil((performance.now() - t0) / BEAT_MS);
+    let cur = clock();
+    let k = Math.ceil((performance.now() - cur.t0) / cur.period);
     timer = window.setInterval(() => {
       const now = performance.now();
+      const ck = clock();
+      if (ck.id !== cur.id) {
+        cur = ck;
+        k = Math.ceil((now - cur.t0) / cur.period);
+      }
       /* Scheduled early by the output latency, so the kick is heard on the beat. */
       const lat = (c.outputLatency || 0) + (c.baseLatency || 0);
-      while (t0 + k * BEAT_MS < now + 250) {
-        const at = c.currentTime + (t0 + k * BEAT_MS - now) / 1000 - lat;
-        if (c.state === 'running' && at >= c.currentTime - 0.005) beat(c, out, Math.max(at, c.currentTime), k, streak());
+      while (cur.t0 + k * cur.period < now + 250) {
+        const at = c.currentTime + (cur.t0 + k * cur.period - now) / 1000 - lat;
+        if (c.state === 'running' && at >= c.currentTime - 0.005) beat(c, out, Math.max(at, c.currentTime), k, streak(), cur.period, cur.drop);
         k++;
       }
     }, 50);

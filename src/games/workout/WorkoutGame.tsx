@@ -13,6 +13,7 @@ import {
   FORFEIT,
   fresh,
   hasGold,
+  GOOD_MS,
   judgeTap,
   maxLb,
   medalMult,
@@ -46,6 +47,25 @@ import {
   treeReady,
 } from './engine';
 import { music, sfx, shutdown, wake } from './audio';
+import type { BeatClock } from './audio';
+import {
+  ACTIVE_MS,
+  burstActive,
+  burstMult,
+  DROP_MS,
+  DROP_PERFECT_MULT,
+  DROP_WINDOW,
+  dropPeriodMs,
+  heatDelayMs,
+  HEAT_COOL_MS,
+  makeBurst,
+  pickHot,
+  pumpAfter,
+  pumpFull,
+  VENT_MULT,
+  VENT_MULT_ALL,
+} from './fever';
+import type { Burst } from './fever';
 import { Meet } from './Meet';
 import { rivalFor } from './battle';
 import { GymBackdrop } from './GymBackdrop';
@@ -95,6 +115,7 @@ const reduced = () => typeof window !== 'undefined' && window.matchMedia('(prefe
 
 type Floater = { id: number; text: string; kind: 'perfect' | 'good' | 'off' | 'robot'; x: number };
 type Tab = 'robots' | 'tree' | 'meet';
+type Hot = { idx: number; tier: number; until: number };
 
 export default function WorkoutGame() {
   const [s, setS] = useState<State>(load);
@@ -114,9 +135,25 @@ export default function WorkoutGame() {
   const [meet, setMeet] = useState<{ max: number } | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const [said, setSaid] = useState('');
+  const [hot, setHotState] = useState<Hot | null>(null);
+  const [burst, setBurstState] = useState<{ b: Burst; idx: number } | null>(null);
+  const [dropOn, setDropOn] = useState(false);
   const [, tick] = useState(0);
 
-  const t0 = useRef(performance.now());
+  /* The beat clock. A Drop Set swaps it for a faster one (new `id`), and the
+     music and the ring follow. Not saved. */
+  const clock = useRef<BeatClock>({ t0: performance.now(), period: BEAT_MS, id: 0, drop: false });
+  const pending = useRef<{ at: number; next: Omit<BeatClock, 'id'>; oldBeat: number } | null>(null);
+  const pump = useRef(0);
+  const dropStart = useRef(0);
+  const dropEnd = useRef(0);
+  const lastStrobe = useRef(0);
+  const hotRef = useRef<Hot | null>(null);
+  const burstRef = useRef<Burst | null>(null);
+  const botsRef = useRef<{ tier: number }[]>([]);
+  const nextHeat = useRef(performance.now() + heatDelayMs(Math.random()));
+  const pumpBar = useRef<HTMLSpanElement>(null);
+  const strobe = useRef<HTMLDivElement>(null);
   const lastBeat = useRef(-1);
   const busy = useRef(false);
   const buffered = useRef<number | null>(null);
@@ -140,6 +177,36 @@ export default function WorkoutGame() {
 
   const announce = useCallback((msg: string) => setSaid((p) => (p === msg ? `${msg} ` : msg)), []);
 
+  /* ---------- Overheating robots and the Drop Set (fever.ts) ---------- */
+
+  const setHot = useCallback((h: Hot | null) => {
+    hotRef.current = h;
+    setHotState(h);
+  }, []);
+
+  /** Swap the beat clock for `next`, anchored on a beat of the old clock, once
+      taps for that beat are all in. */
+  const retime = useCallback((anchor: number, next: Omit<BeatClock, 'id' | 't0'>) => {
+    const old = clock.current;
+    pending.current = {
+      at: anchor + GOOD_MS + 20,
+      next: { ...next, t0: anchor },
+      oldBeat: Math.round((anchor - old.t0) / old.period),
+    };
+  }, []);
+
+  /** Back to the plain beat at once, with no Drop Set and no hot robot. */
+  const cancelFever = useCallback(() => {
+    pending.current = null;
+    pump.current = 0;
+    dropStart.current = 0;
+    dropEnd.current = 0;
+    if (clock.current.drop) clock.current = { t0: performance.now(), period: BEAT_MS, id: clock.current.id + 1, drop: false };
+    lastBeat.current = -1e9;
+    setDropOn(false);
+    setHot(null);
+  }, [setHot]);
+
   const float = useCallback((text: string, kind: Floater['kind']) => {
     const id = ++ids.current;
     const x = kind === 'robot' ? 0 : Math.round((Math.random() - 0.5) * 40);
@@ -152,10 +219,27 @@ export default function WorkoutGame() {
   const doRep = useCallback(
     (t: number) => {
       const cur = sRef.current;
-      const j = judgeTap(t, t0.current, lastBeat.current, cur);
+      const ck = clock.current;
+      const j = judgeTap(t, ck.t0, lastBeat.current, cur, ck.period, ck.drop ? DROP_WINDOW : 1);
       lastBeat.current = j.beat;
-      const r = rep(cur, j.judge);
+      const r = rep(cur, j.judge, ck.drop ? DROP_PERFECT_MULT : 1);
       commit(r.s);
+      /* The Pump meter: only fills outside a Drop Set. */
+      if (!ck.drop && dropEnd.current <= performance.now()) {
+        pump.current = pumpAfter(pump.current, j.judge);
+        if (pumpFull(pump.current)) {
+          pump.current = 0;
+          const now = performance.now();
+          let anchor = ck.t0 + (j.beat + 1) * ck.period;
+          while (anchor < now) anchor += ck.period;
+          dropStart.current = anchor;
+          dropEnd.current = anchor + DROP_MS;
+          retime(anchor, { period: dropPeriodMs(BEAT_MS), drop: true });
+          setDropOn(true);
+          announce('Drop Set! The beat is faster and Perfect reps pay double for 10 seconds.');
+          if (cur.sound) sfx.drop(true);
+        }
+      }
       recent.current.push({ t: performance.now(), g: r.gain });
 
       const id = ++ids.current;
@@ -192,7 +276,7 @@ export default function WorkoutGame() {
         }, REP_MS),
       ];
     },
-    [commit, float],
+    [commit, float, retime, announce],
   );
 
   const onTap = (t: number) => {
@@ -222,19 +306,72 @@ export default function WorkoutGame() {
   useEffect(() => {
     let raf = 0;
     const loop = (now: number) => {
-      const ph = (((now - t0.current) % BEAT_MS) + BEAT_MS) % BEAT_MS / BEAT_MS;
+      /* A queued beat-clock swap (Drop Set start or end). */
+      const pd = pending.current;
+      if (pd && now >= pd.at) {
+        pending.current = null;
+        clock.current = { ...pd.next, id: clock.current.id + 1 };
+        lastBeat.current = lastBeat.current === pd.oldBeat ? 0 : -1e9;
+      }
+      const ck = clock.current;
+      const ph = (((now - ck.t0) % ck.period) + ck.period) % ck.period / ck.period;
       if (ring.current) {
         ring.current.style.transform = `scale(${1 + 1.25 * (1 - ph)})`;
         ring.current.style.opacity = String(Math.min(1, ph * 3.5));
       }
       root.current?.classList.toggle('is-idle', now - lastTap.current > 3000);
 
+      /* Fever and heat stop for a meet or the away card. */
+      const paused = meetRef.current || sRef.current.away !== null;
+      if (paused && (ck.drop || pending.current || dropEnd.current || hotRef.current)) cancelFever();
+      if (!paused) {
+        /* The Pump bar: the meter, or the Drop Set draining. */
+        const inDrop = now >= dropStart.current && now < dropEnd.current;
+        if (pumpBar.current) {
+          const w = now < dropStart.current ? 1 : inDrop ? (dropEnd.current - now) / DROP_MS : pump.current;
+          pumpBar.current.style.width = `${Math.max(0, Math.min(1, w)) * 100}%`;
+        }
+        if (dropEnd.current && now >= dropEnd.current) {
+          dropEnd.current = 0;
+          dropStart.current = 0;
+          setDropOn(false);
+          const next = ck.t0 + Math.ceil((now - ck.t0) / ck.period) * ck.period;
+          retime(next, { period: BEAT_MS, drop: false });
+          announce('Drop Set over. The beat is back to normal.');
+          if (sRef.current.sound) sfx.drop(false);
+        }
+        /* A faint flash on every Drop Set beat. */
+        if (ck.drop && !reduced()) {
+          const bi = Math.floor((now - ck.t0) / ck.period);
+          if (bi !== lastStrobe.current) {
+            lastStrobe.current = bi;
+            strobe.current?.animate([{ opacity: 0.22 }, { opacity: 0 }], { duration: 260, easing: 'ease-out' });
+          }
+        }
+        /* Overheat: one robot every 45 to 60 s while the player is active. */
+        const h = hotRef.current;
+        if (h) {
+          if (now >= h.until || botsRef.current[h.idx]?.tier !== h.tier) {
+            setHot(null);
+            announce('The robot cooled off.');
+          }
+        } else if (now >= nextHeat.current) {
+          nextHeat.current = now + heatDelayMs(Math.random());
+          const n = botsRef.current.length;
+          if (n > 0 && robotCount(sRef.current) > 0 && now - lastTap.current < ACTIVE_MS) {
+            const idx = pickHot(n, Math.random());
+            setHot({ idx, tier: botsRef.current[idx].tier, until: now + HEAT_COOL_MS });
+            announce('A robot is overheating. Vent it for a Gains burst.');
+          }
+        }
+      }
+
       if (!meetRef.current && now >= nextPay.current) {
         const cycles = Math.min(12, Math.floor((now - nextPay.current) / (ROBOT_CYCLE_S * 1000)) + 1);
         nextPay.current += cycles * ROBOT_CYCLE_S * 1000;
         const cur = sRef.current;
         if (robotCount(cur) > 0) {
-          const g = robotPayout(cur) * cycles;
+          const g = robotPayout(cur, (tier) => burstMult(burstRef.current, tier, now)) * cycles;
           commit({ ...cur, gains: cur.gains + g, runGains: cur.runGains + g });
           float(`+${fmt(g)}`, 'robot');
         }
@@ -247,7 +384,7 @@ export default function WorkoutGame() {
       cancelAnimationFrame(raf);
       window.clearInterval(sec);
     };
-  }, [commit, float]);
+  }, [commit, float, cancelFever, retime, announce, setHot]);
 
   /* ---------- Saving and offline time ---------- */
 
@@ -288,6 +425,18 @@ export default function WorkoutGame() {
     };
   }, [commit]);
 
+  /* Dev-only hook for the browser tests: read the beat clock, force an overheat. */
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    (window as unknown as { __wk?: unknown }).__wk = {
+      clock: () => clock.current,
+      heatNow: () => {
+        nextHeat.current = 0;
+      },
+      pump: () => pump.current,
+    };
+  }, []);
+
   /* Leaving the page: drop pending rep timers and free the audio context. */
   useEffect(
     () => () => {
@@ -302,7 +451,7 @@ export default function WorkoutGame() {
   const musicOn = s.music;
   useEffect(() => {
     if (!musicOn) return;
-    const start = () => music.start(t0.current, () => sRef.current.streak);
+    const start = () => music.start(() => clock.current, () => sRef.current.streak);
     if (gestured.current) start();
     else {
       const first = () => {
@@ -344,6 +493,19 @@ export default function WorkoutGame() {
     window.setTimeout(() => gym.current?.focus({ preventScroll: true }), 0);
   };
 
+  const vent = () => {
+    const h = hotRef.current;
+    if (!h) return;
+    const cur = sRef.current;
+    const b = makeBurst(h.tier, cur.robots[0] >= MODEL_S_AT, performance.now());
+    burstRef.current = b;
+    setBurstState({ b, idx: h.idx });
+    setHot(null);
+    wake();
+    if (cur.sound) sfx.vent();
+    announce(b.all ? `Vented. All robots earn ×${VENT_MULT_ALL} for 15 seconds.` : `Vented. ${ROBOTS[b.tier].name}s earn ×${VENT_MULT} for 15 seconds.`);
+  };
+
   const buyFirstRobot = () => buy(buyRobot(sRef.current, 0), 'Bought a Robo-Helper. You have 1.');
 
   const collect = () => {
@@ -361,6 +523,7 @@ export default function WorkoutGame() {
     commit(next, true);
     setMeet(null);
     setPanel(null);
+    burstRef.current = null;
     lastBeat.current = -1;
     nextPay.current = performance.now() + ROBOT_CYCLE_S * 1000;
     announce(`New run. ${next.medals} medals: +${Math.round((medalMult(next) - 1) * 100)}% to all Gains.`);
@@ -378,6 +541,7 @@ export default function WorkoutGame() {
     const keep = sRef.current;
     commit({ ...fresh(), sound: keep.sound, music: keep.music }, true);
     setConfirmReset(false);
+    burstRef.current = null;
     setMeet(null);
     setPanel(null);
     announce('Save erased. Starting fresh.');
@@ -468,13 +632,18 @@ export default function WorkoutGame() {
   const now = performance.now();
   recent.current = recent.current.filter((r) => now - r.t < 5000);
   const tapRate = recent.current.reduce((a, r) => a + r.g, 0) / 5;
-  const perSec = tapRate + robotRate(s);
+  const liveBurst = burst && burstActive(burst.b, now) ? burst : null;
+  const robRate = liveBurst ? robotPayout(s, (tier) => burstMult(liveBurst.b, tier, now)) / ROBOT_CYCLE_S : robotRate(s);
+  const perSec = tapRate + robRate;
   const req = meetReq(s.meet);
   const open = meetOpen(s);
   const progress = Math.min(1, s.runGains / req);
   const bonus = streakBonus(s);
   const capBonus = streakCap(s) * 0.1;
   const bots = stage ? layoutBots(s.robots, stage) : [];
+  botsRef.current = bots;
+  const hotBot = hot ? bots[hot.idx] : undefined;
+  const burstBot = liveBurst ? bots[liveBurst.idx] ?? bots[0] : undefined;
   const hasRobots = robotCount(s) > 0;
 
   const ready = treeReady(s);
@@ -519,7 +688,7 @@ export default function WorkoutGame() {
   };
 
   return (
-    <div ref={root} className={`wk-root${panel ? ' has-panel' : ''}${fs ? ' is-fs' : ''}`} onKeyDown={onRootKey}>
+    <div ref={root} className={`wk-root${panel ? ' has-panel' : ''}${fs ? ' is-fs' : ''}${dropOn ? ' is-drop' : ''}`} onKeyDown={onRootKey}>
       {/* The scene: the whole stage is the tap target. UI sits above it. */}
       <div className="wk-scene" ref={scene} onPointerDown={onPointer}>
         <GymBackdrop />
@@ -575,7 +744,7 @@ export default function WorkoutGame() {
             {bots.map((b, i) => (
               <span
                 key={i}
-                className={`wk-bot is-t${b.tier}`}
+                className={`wk-bot is-t${b.tier}${hot?.idx === i ? ' is-hot' : ''}`}
                 style={{ left: b.x, bottom: b.bottom, height: b.height, zIndex: b.z, ['--delay' as string]: `${-i * 0.62}s` }}
               >
                 <img className="wk-bot-up" src={robotSrc(s, 1, b.tier)} alt="" draggable={false} />
@@ -592,6 +761,27 @@ export default function WorkoutGame() {
             ))}
           </div>
         )}
+        {hotBot && (
+          <button
+            type="button"
+            className="wk-vent"
+            aria-label="Vent the overheating robot"
+            style={{ left: hotBot.x, bottom: hotBot.bottom, height: hotBot.height, zIndex: 50 }}
+            onPointerDown={(e) => e.stopPropagation()}
+            onKeyDown={(e) => e.stopPropagation()}
+            onClick={vent}
+          >
+            <i className="wk-steam" />
+            <i className="wk-steam" />
+            <i className="wk-steam" />
+          </button>
+        )}
+        {liveBurst && burstBot && (
+          <span className="wk-burst" aria-hidden="true" style={{ left: burstBot.x, bottom: burstBot.bottom + burstBot.height + 4, zIndex: 51 }}>
+            ×{liveBurst.b.all ? VENT_MULT_ALL : VENT_MULT} · {Math.max(1, Math.ceil((liveBurst.b.until - now) / 1000))}s
+          </span>
+        )}
+        {dropOn && <div className="wk-strobe" ref={strobe} aria-hidden="true" />}
         {s.reps === 0 && <p className="wk-hint">Tap anywhere when the shrinking ring meets the gold one</p>}
       </div>
 
@@ -619,6 +809,20 @@ export default function WorkoutGame() {
         >
           Streak {s.streak} · +{Math.round(bonus * 100)}%
         </span>
+        <div
+          className={`wk-pump${dropOn ? ' is-drop' : ''}`}
+          role="progressbar"
+          aria-label="Pump meter"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={dropOn ? 100 : Math.round(pump.current * 100)}
+          aria-valuetext={dropOn ? 'Drop Set on' : undefined}
+        >
+          <span className="wk-pump-label">{dropOn ? 'Drop Set' : 'Pump'}</span>
+          <span className="wk-pump-bar">
+            <span ref={pumpBar} />
+          </span>
+        </div>
         <div className="wk-progress">
           <div className="wk-progress-text">
             <strong>{meetName(s.meet)}</strong>

@@ -141,9 +141,11 @@ const robotBase = (s: State) => s.robots.reduce((a, n, t) => a + n * ROBOTS[t].o
 export const medalMult = (s: State) => 1 + MEDAL_BONUS * s.medals;
 
 /** Gains one robot cycle pays, with the streak mirror if learned. */
-export function robotPayout(s: State) {
+export function robotPayout(s: State, boost: (tier: number) => number = () => 1) {
   const mirror = s.tech.includes('mirror') ? 0.25 * streakBonus(s) : 0;
-  return Math.max(1, Math.round(robotBase(s) * medalMult(s) * (1 + mirror)));
+  /* `boost` is a per-tier multiplier (a vented robot's burst, see fever.ts). */
+  const base = s.robots.reduce((a, n, t) => a + n * ROBOTS[t].out * boost(t), 0);
+  return Math.max(1, Math.round(base * medalMult(s) * (1 + mirror)));
 }
 export const robotRate = (s: State) => robotPayout(s) / ROBOT_CYCLE_S;
 
@@ -167,17 +169,26 @@ export const streakBonus = (s: State, streak = s.streak) => Math.min(streak, str
 
 /** Judges a tap at time `t` against the beat clock that started at `t0`.
     Each beat can be hit once: a second tap on a beat already hit is off-beat. */
-export function judgeTap(t: number, t0: number, lastBeat: number, s: State): { judge: Judge; beat: number } {
-  const k = Math.round((t - t0) / BEAT_MS);
-  const off = Math.abs(t - t0 - k * BEAT_MS);
-  if (k === lastBeat || off > GOOD_MS) return { judge: 'off', beat: lastBeat };
-  return { judge: off <= perfectWindow(s) ? 'perfect' : 'good', beat: k };
+export function judgeTap(
+  t: number,
+  t0: number,
+  lastBeat: number,
+  s: State,
+  /* A Drop Set runs a faster beat with tighter windows (fever.ts). */
+  period = BEAT_MS,
+  windowScale = 1,
+): { judge: Judge; beat: number } {
+  const k = Math.round((t - t0) / period);
+  const off = Math.abs(t - t0 - k * period);
+  if (k === lastBeat || off > GOOD_MS * windowScale) return { judge: 'off', beat: lastBeat };
+  return { judge: off <= perfectWindow(s) * windowScale ? 'perfect' : 'good', beat: k };
 }
 
 export const judgeMult = (s: State, j: Judge) => (j === 'perfect' ? perfectMult(s) : j === 'good' ? GOOD_MULT : OFF_MULT);
 
-/** Applies one rep. `broke` is the streak that just ended (0 if none). */
-export function rep(s: State, j: Judge): { s: State; gain: number; broke: number } {
+/** Applies one rep. `broke` is the streak that just ended (0 if none).
+    `perfectBoost` multiplies a Perfect's pay only (the Drop Set's ×2). */
+export function rep(s: State, j: Judge, perfectBoost = 1): { s: State; gain: number; broke: number } {
   let streak = s.streak;
   let broke = 0;
   if (j === 'perfect') streak += 1;
@@ -185,7 +196,8 @@ export function rep(s: State, j: Judge): { s: State; gain: number; broke: number
     broke = streak;
     streak = 0;
   }
-  const gain = Math.max(1, Math.round(repBase(s) * judgeMult(s, j) * (1 + streakBonus(s, streak)) * medalMult(s)));
+  const boost = j === 'perfect' ? perfectBoost : 1;
+  const gain = Math.max(1, Math.round(repBase(s) * judgeMult(s, j) * boost * (1 + streakBonus(s, streak)) * medalMult(s)));
   return {
     s: { ...s, streak, gains: s.gains + gain, runGains: s.runGains + gain, reps: s.reps + 1 },
     gain,
