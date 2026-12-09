@@ -53,6 +53,9 @@ export type State = {
   /** Set once a meet's first attempt is judged. A reload mid-meet forfeits
       it (no lift) instead of letting the meet be re-rolled. */
   inMeet: boolean;
+  /** Rival looks won at meets (rival names), and the one CHAD wears. */
+  skins?: string[];
+  skin?: string;
 };
 
 export const fresh = (): State => ({
@@ -97,6 +100,8 @@ export function restore(raw: unknown): State {
   s.music = r.music === true;
   s.lastSeen = num(r.lastSeen, Date.now());
   s.inMeet = r.inMeet === true;
+  if (Array.isArray(r.skins)) s.skins = r.skins.filter((x): x is string => typeof x === 'string').slice(0, 32);
+  if (typeof r.skin === 'string') s.skin = r.skin;
   const a = r.away as Record<string, unknown> | null;
   if (a && typeof a === 'object') s.away = { seconds: num(a.seconds, 0), reps: num(a.reps, 0), gains: num(a.gains, 0) };
   return s;

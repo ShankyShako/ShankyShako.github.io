@@ -51,7 +51,7 @@
 }
 .wk-lifter:focus-visible { box-shadow: 0 0 0 3px var(--wk-gold-deep); }
 .wk-shake { position: absolute; inset: 0; }
-.wk-shake > img {
+.wk-shake > :is(img, .wk-look) {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -60,9 +60,9 @@
   pointer-events: none;
   filter: drop-shadow(0 18px 14px rgba(30, 50, 20, 0.28));
 }
-.wk-shake > img.is-on { opacity: 1; }
+.wk-shake > :is(img, .wk-look).is-on { opacity: 1; }
 /* Squash and stretch (WorkoutGame sets the scale per rep) gives from the floor. */
-.wk-shake > img { transform-origin: 50% 100%; }
+.wk-shake > :is(img, .wk-look) { transform-origin: 50% 100%; }
 
 /* A soft ground shadow under the bench; it tightens a touch while the bar is up. */
 .wk-ground {
@@ -1261,9 +1261,9 @@
 }
 @keyframes wk-vs-in-l { from { transform: translateX(-100%); } }
 @keyframes wk-vs-in-r { from { transform: translateX(100%); } }
-.wk-vs-half img { position: absolute; width: min(44cqw, 52cqh * 1.22); height: auto; }
-.wk-vs-half.is-you img { left: 2cqw; bottom: 4cqh; }
-.wk-vs-half.is-foe img { right: 2cqw; top: 6cqh; }
+.wk-vs-half :is(img, .wk-look) { position: absolute; width: min(44cqw, 52cqh * 1.22); height: auto; }
+.wk-vs-half.is-you :is(img, .wk-look) { left: 2cqw; bottom: 4cqh; }
+.wk-vs-half.is-foe :is(img, .wk-look) { right: 2cqw; top: 6cqh; }
 .wk-vs-half strong {
   position: absolute;
   font-family: var(--font-display);
@@ -1320,9 +1320,9 @@
 @container (max-aspect-ratio: 1 / 1) {
   .wk-vs-half.is-you { clip-path: polygon(0 56%, 100% 44%, 100% 100%, 0 100%); }
   .wk-vs-half.is-foe { clip-path: polygon(0 0, 100% 0, 100% 44%, 0 56%); }
-  .wk-vs-half img { width: min(64cqw, 30cqh * 1.22); }
-  .wk-vs-half.is-foe img { right: 3cqw; top: 9cqh; }
-  .wk-vs-half.is-you img { left: 3cqw; bottom: 9cqh; }
+  .wk-vs-half :is(img, .wk-look) { width: min(64cqw, 30cqh * 1.22); }
+  .wk-vs-half.is-foe :is(img, .wk-look) { right: 3cqw; top: 9cqh; }
+  .wk-vs-half.is-you :is(img, .wk-look) { left: 3cqw; bottom: 9cqh; }
   .wk-vs-half.is-foe strong { right: 6cqw; top: 37cqh; bottom: auto; }
   .wk-vs-half.is-you strong { left: 6cqw; top: 56cqh; }
 }
@@ -1614,3 +1614,42 @@
   .wk-steam { animation: none; opacity: 0.8; transform: translateY(-12px); }
   .wk-strobe { display: none; }
 }
+
+/* ---------- Rival looks and the Locker ----------
+   A lifter drawn as stacked layers (RivalSprite.tsx, rivalArt.ts): the
+   sprite, tinted shirt / shorts / plates, the rival's own boots. The SVG
+   keeps the sprite's shape wherever an <img> used to sit. */
+.wk-look { display: block; aspect-ratio: 540 / 441; overflow: visible; }
+.wk-bt-sprite.wk-look { width: auto; }
+/* The rival's glow and rim light, in his colour; skin is never filtered. */
+.wk-vs-half .wk-look.is-rival { filter: drop-shadow(0 0 12px color-mix(in srgb, var(--bt-ink, #ff6b70) 70%, transparent)); }
+.wk-bt-fighter.is-foe .wk-bt-sprite.wk-look {
+  filter: drop-shadow(-2px -3px 0 color-mix(in srgb, var(--bt-ink, #ff6b70) 85%, transparent)) drop-shadow(0 -2px 8px var(--bt-ink, #ff6b70));
+}
+
+.wk-locker { display: flex; flex-direction: column; gap: var(--sp-1); }
+.wk-locker-title { margin: 0; color: var(--text-faint); font-size: 0.6875rem; font-weight: 650; letter-spacing: 0.1em; text-transform: uppercase; }
+.wk-locker-note { margin: 0; color: var(--text-faint); font-size: 0.8rem; }
+.wk-locker-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.wk-locker-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 4px 12px 4px 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+.wk-locker-item:hover { background: var(--surface-hover); color: var(--text-light); }
+.wk-locker-item.is-on { border-color: var(--accent); color: var(--text-light); background: var(--surface-hover); }
+.wk-locker-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* The swatch is his shirt colour with his boots cropped out of the full-size layer. */
+.wk-locker-swatch { position: relative; width: 34px; height: 34px; flex: none; overflow: hidden; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25); }
+.wk-locker-swatch img { position: absolute; width: 422%; max-width: none; left: -129%; top: -122%; }

@@ -68,6 +68,8 @@ import {
 import type { Burst } from './fever';
 import { Meet } from './Meet';
 import { rivalFor } from './battle';
+import { ChadSprite, Locker } from './RivalSprite';
+import { unlockSkin } from './rivalArt';
 import { GymBackdrop } from './GymBackdrop';
 import { GymTV } from './GymTV';
 import { SkillTree } from './SkillTree';
@@ -82,11 +84,6 @@ import './workout.css';
 const art = import.meta.glob('./art/*.webp', { eager: true, import: 'default' }) as Record<string, string>;
 const sprite = (name: string) => art[`./art/${name}.webp`];
 const lifterSrc = (s: State, frame: 1 | 2) => sprite(`${hasGold(s) ? 's' : ''}${bodyStage(s)}-${frame}`);
-/* The meet's rival: a body stage of the same drawing, or CHAD's own sprite for the twin. */
-const foeSrc = (s: State) => {
-  const r = rivalFor(s.meet);
-  return r.body === 'twin' ? lifterSrc(s, 1) : sprite(`${r.gold ? 's' : ''}${r.body}-1`);
-};
 /* Only Robo-Helpers become the yellow Model S; the bigger tiers stay grey. */
 const robotSrc = (s: State, frame: 1 | 2, tier = 0) => sprite(`${tier === 0 && s.robots[0] >= MODEL_S_AT ? 's' : ''}robot-${frame}`);
 
@@ -279,7 +276,7 @@ export default function WorkoutGame() {
          springs back. Only the sprites, so the timing ring stays true. */
       const give = j.judge === 'perfect' ? 0.04 : j.judge === 'good' ? 0.018 : 0;
       if (give && !reduced())
-        shake.current?.querySelectorAll('img').forEach((img) =>
+        shake.current?.querySelectorAll('img, .wk-look').forEach((img) =>
           img.animate(
             [{ scale: `${1 + give} ${1 - give}` }, { scale: `${1 - give / 4} ${1 + give / 4}`, offset: 0.55 }, { scale: '1 1' }],
             { duration: 180, easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)' },
@@ -581,14 +578,16 @@ export default function WorkoutGame() {
   };
 
   const finishMeet = (res: MeetResult) => {
-    const next = newRun(sRef.current, res);
+    /* A win puts the rival's look in the Locker. */
+    const beat = res.place > 0 ? rivalFor(sRef.current.meet).name : null;
+    const next = beat ? unlockSkin(newRun(sRef.current, res), beat) : newRun(sRef.current, res);
     commit(next, true);
     setMeet(null);
     setPanel(null);
     burstRef.current = null;
     lastBeat.current = -1;
     nextPay.current = performance.now() + ROBOT_CYCLE_S * 1000;
-    announce(`New run. ${next.medals} medals: +${Math.round((medalMult(next) - 1) * 100)}% to all Gains.`);
+    announce(`New run. ${next.medals} medals: +${Math.round((medalMult(next) - 1) * 100)}% to all Gains.${beat ? ` ${beat}'s look is in the Locker.` : ''}`);
     window.setTimeout(() => gym.current?.focus({ preventScroll: true }), 0);
   };
 
@@ -764,8 +763,8 @@ export default function WorkoutGame() {
         >
           <div className={`wk-ground${lowered ? ' is-down' : ''}`} aria-hidden="true" />
           <div className="wk-shake" ref={shake}>
-            <img src={lifterSrc(s, 1)} alt="" className={lowered ? '' : 'is-on'} draggable={false} />
-            <img src={lifterSrc(s, 2)} alt="" className={lowered ? 'is-on' : ''} draggable={false} />
+            <ChadSprite s={s} frame={1} className={lowered ? '' : 'is-on'} />
+            <ChadSprite s={s} frame={2} className={lowered ? 'is-on' : ''} />
             <div className="wk-target" aria-hidden="true">
               <div className="wk-approach" ref={ring} />
               {shock > 0 && <div key={shock} className="wk-shock" />}
@@ -993,6 +992,7 @@ export default function WorkoutGame() {
                     ))}
                   </ul>
                 )}
+                <Locker s={s} onPick={(skin) => commit({ ...sRef.current, skin }, true)} />
                 <button type="button" className="btn btn-solid wk-big" disabled={!open} onClick={enterMeet}>
                   {open ? `Enter the ${meetName(s.meet)}` : `${fmt(Math.max(0, req - s.runGains))} Gains to go`}
                 </button>
@@ -1045,8 +1045,6 @@ export default function WorkoutGame() {
             <Meet
               s={s}
               max={meet.max}
-              lifter={lifterSrc(s, 1)}
-              foeSrc={foeSrc(s)}
               onDone={finishMeet}
               onLock={() => commit({ ...sRef.current, inMeet: true }, true)}
               onCancel={() => {

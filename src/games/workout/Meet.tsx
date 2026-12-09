@@ -5,14 +5,12 @@ import { battleResult, judgeLights, meetName, PERKS, pressMeter, tapesUnlocked }
 import type { Side, Throw, Tier } from './battle';
 import { applyCred, foeLift, foePick, foeThrow, handsPick, PLAYER, resolve, sweepFor, zoneWidthFor, rivalFor, rps, START_CRED, THROWS, TIERS, tierWeights } from './battle';
 import { sfx } from './audio';
+import { ChadSprite, RivalSprite } from './RivalSprite';
 
 type Props = {
   s: State;
   /** The lifter's max when the meet was entered: it sets every weight. */
   max: number;
-  lifter: string;
-  /** The rival's sprite: one of the lifter drawings (see rivalFor). */
-  foeSrc: string;
   onDone: (res: MeetResult) => void;
   onCancel: () => void;
   /** Called when the first lift is judged: from then on the meet counts. */
@@ -32,7 +30,7 @@ const STAKES: Phase[] = ['foePick', 'lift', 'judged', 'foeLift', 'outcome'];
 
 /** The meet as a battle: CHAD against this meet's rival, round after round of
     rock-paper-scissors for the pick, then both lift it. Rules: battle.ts. */
-export function Meet({ s, max, lifter, foeSrc, onDone, onCancel, onLock, announce }: Props) {
+export function Meet({ s, max, onDone, onCancel, onLock, announce }: Props) {
   const [phase, setPhase] = useState<Phase>('intro');
   const [round, setRound] = useState(1);
   const [cred, setCred] = useState<Cred>({ you: START_CRED, foe: START_CRED });
@@ -276,7 +274,7 @@ export function Meet({ s, max, lifter, foeSrc, onDone, onCancel, onLock, announc
       className={`wk-bt-fighter is-${side}${fx && fx.side === side ? ` is-${fx.kind}` : ''}`}
     >
       <div className="wk-bt-pad">
-        <img src={side === 'foe' ? foeSrc : lifter} alt="" className={`wk-bt-sprite${side === 'foe' ? ' is-evil' : ''}`} draggable={false} />
+        {side === 'foe' ? <RivalSprite rival={rival} s={s} className="wk-bt-sprite" /> : <ChadSprite s={s} frame={1} className="wk-bt-sprite" />}
       </div>
       {throws[side] && phase === 'reveal' && <span className="wk-bt-throw">{THROW_NAME[throws[side]!]}!</span>}
     </div>
@@ -322,11 +320,11 @@ export function Meet({ s, max, lifter, foeSrc, onDone, onCancel, onLock, announc
       {phase === 'intro' && (
         <button type="button" className="wk-vs" onClick={skipIntro} aria-label={`${PLAYER} versus ${FOE}. Start the battle.`}>
           <span className="wk-vs-half is-you" aria-hidden="true">
-            <img src={lifter} alt="" draggable={false} />
+            <ChadSprite s={s} frame={1} />
             <strong>{PLAYER}</strong>
           </span>
           <span className="wk-vs-half is-foe" aria-hidden="true">
-            <img src={foeSrc} alt="" className="is-evil" draggable={false} />
+            <RivalSprite rival={rival} s={s} />
             <strong>{FOE}</strong>
           </span>
           <span className="wk-vs-mark" aria-hidden="true">VS</span>
