@@ -67,6 +67,7 @@ import {
 } from './fever';
 import type { Burst } from './fever';
 import { Meet } from './Meet';
+import { PosterButton } from './PosterButton';
 import { rivalFor } from './battle';
 import { ChadSprite, Locker } from './RivalSprite';
 import { unlockSkin } from './rivalArt';
@@ -993,6 +994,7 @@ export default function WorkoutGame() {
                   </ul>
                 )}
                 <Locker s={s} onPick={(skin) => commit({ ...sRef.current, skin }, true)} />
+                <PosterButton s={s} />
                 <button type="button" className="btn btn-solid wk-big" disabled={!open} onClick={enterMeet}>
                   {open ? `Enter the ${meetName(s.meet)}` : `${fmt(Math.max(0, req - s.runGains))} Gains to go`}
                 </button>
