@@ -39,8 +39,8 @@ export const games: Game[] = [
     alt: 'Hand-drawn lifter bench-pressing a barbell next to a boxy robot helper',
     controls: 'Click, tap, Space or Enter on the beat',
     about: [
-      'Every tap is a rep, and timing counts. Tap as the shrinking ring lands on the gold one for a Perfect rep, worth three times as much, and chain Perfects for a streak bonus. Gains buy equipment that adds to every rep, robots that lift on their own every five seconds, and one-time technique drills. Turn the music on and the kick drum lands on the same beat.',
-      'Earn enough and a meet opens: three attempts on the platform, where you stop a needle in the green. Medals from a meet stay when everything else starts over, and each one adds 10% to all Gains. Progress saves in your browser, and your robots keep lifting at half speed while you are away.',
+      'Every tap is a rep, and timing counts. Tap as the shrinking ring lands on the gold one for a Perfect rep, worth five times an off-beat one, and chain Perfects for a streak bonus. Gains buy equipment and techniques on a hex skill tree, and robots that lift on their own every five seconds. Turn the music on and the kick drum lands on the same beat.',
+      'Earn enough and a meet opens: a Pokémon-style battle against a rival, where you throw rock-paper-scissors for the pick of weight and stop a needle in the green to make the lift. Medals from a meet stay when everything else starts over, and each one adds 10% to all Gains. Progress saves in your browser, and your robots keep lifting at half speed while you are away (three-quarter speed with the Night Shift medal perk).',
       'I made it in Unity in 2021. The original only ran on Windows and forgot your progress when you closed it. This browser version keeps the original drawings.',
     ],
   },

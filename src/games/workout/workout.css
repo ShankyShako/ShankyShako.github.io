@@ -1,48 +1,101 @@
 /* ==========================================================================
    Workout Simulator. Loaded with the game chunk only.
 
-   Laid out like the 2021 original: the whole stage is the gym, the lifter
-   big in the middle of the floor, the score top left, the shop tiles down
-   the left, sound bottom right. The top-right wall stays empty for a gym TV.
-   Panels over the scene use the site's tokens, so Elmo mode restyles them;
-   the scene itself (GymBackdrop.tsx) keeps its own quiet colours.
+   The game takes over the whole window (GamePlayer fixes the stage over the
+   site). A slim HUD bar runs across the top; the scene (GymBackdrop, the
+   lifter, the robots, the gym TV) fills the rest. The shop is a dock bottom
+   left (a tab bar on phones), and each shop opens as a 400 px drawer on the
+   right (a half-sheet on phones). The scene shrinks beside the drawer rather
+   than going under it, so the lifter and the ring are never covered and the
+   set goes on while shopping.
+
+   Look: the drawings' own language. Solid paper or chalkboard fills, 2.5 px
+   ink outlines, hard offset shadows, small radii, Bungee for big numbers and
+   headers, Space Grotesk for labels. No blur, no glass. The game pins the
+   site's colour tokens to its own palette, so the site's Elmo mode doesn't
+   restyle it.
    ========================================================================== */
 .wk-root {
   --wk-paper: #f5f1e8;
+  --wk-cream: #fffbf2;
   --wk-ink: #2a1f1c;
+  --wk-line: #141210;
+  --wk-board: #1f1d1a;
+  --wk-board-2: #2e2a26;
+  --wk-muted-ink: #5c5147;
   --wk-gold: #f4b400;
   --wk-gold-deep: #b07a00;
+  --wk-amber: #f59e0b;
+  --wk-orange: #f97316;
   --wk-green: #3fb866;
   --wk-red: #e5484d;
+  --wk-buy: #e11d48;
+  --wk-display: 'Bungee', 'Arial Black', Impact, sans-serif;
+  --wk-label: 'Space Grotesk', var(--font-ui);
   --wk-pad: clamp(12px, 2cqw, 24px);
-  --wk-glass: color-mix(in srgb, var(--canvas-top) 86%, transparent);
+  --wk-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* Layout: HUD height, phone tab bar, drawer width, phone sheet height. */
+  --hud-h: 56px;
+  --tab-h: 0px;
+  --drawer-w: 400px;
+  --sheet-h: 0px;
+
+  --canvas-top: #24211d;
+  --canvas-bottom: #161412;
+  --text-light: #f5f1e8;
+  --text-muted: #d2c8b9;
+  --text-faint: #a99f90;
+  --text-soft: #d2c8b9;
+  --surface: rgba(245, 241, 232, 0.05);
+  --surface-hover: rgba(245, 241, 232, 0.1);
+  --surface-solid: rgba(245, 241, 232, 0.07);
+  --border: rgba(245, 241, 232, 0.14);
+  --border-strong: rgba(245, 241, 232, 0.3);
+  --accent: #f59e0b;
+  --accent-strong: #fbbf24;
+  --accent-soft: rgba(245, 158, 11, 0.5);
+  --accent-fill: #e11d48;
+  --accent-fill-strong: #be123c;
+  --on-accent: #ffffff;
+  --danger: #ff9a9a;
 
   position: relative;
   height: 100%;
   overflow: hidden;
-  container-type: size;
+  container: wk / size;
+  background: var(--wk-board);
   color: var(--text-light);
-  font-family: var(--font-ui);
+  font-family: var(--wk-label);
   -webkit-tap-highlight-color: transparent;
 }
 
-/* ---------- The scene ---------- */
+/* ---------- The scene ----------
+   Its own size container: the lifter, ring and robots size to the scene, so
+   they shrink with it when a drawer opens. */
 .wk-scene {
-  /* The lifter: as big as the floor allows, clear of the left column. */
-  --lw: min(100cqw - 400px, 70cqh, 780px);
+  /* The lifter's width, centre and floor line (overridden on narrow scenes). */
+  --lw: min(80cqw, 70cqh, 780px);
+  --lx: 50cqw;
+  --lb: 15cqh;
   position: absolute;
-  inset: 0;
+  top: var(--hud-h);
+  left: 0;
+  right: 0;
+  bottom: var(--tab-h);
+  overflow: hidden;
+  container: scene / size;
   cursor: pointer;
   user-select: none;
   -webkit-user-select: none;
   touch-action: manipulation;
+  transition: right 220ms var(--wk-ease), bottom 220ms var(--wk-ease);
 }
 .wk-backdrop { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 
 .wk-lifter {
   position: absolute;
-  left: max(50cqw, 380px + var(--lw) / 2);
-  bottom: 15cqh;
+  left: var(--lx);
+  bottom: var(--lb);
   width: var(--lw);
   aspect-ratio: 540 / 441;
   translate: -50% 0;
@@ -104,52 +157,62 @@
 .wk-root.is-idle .wk-target { animation: wk-pulse 2s var(--ease) infinite; }
 @keyframes wk-pulse { 50% { opacity: 0.55; } }
 
+/* The ring's answer to a tap: a gold burst on Perfect, a thinner white one
+   on Good (a miss shakes the ring red; WorkoutGame animates that). */
 .wk-shock {
   position: absolute;
   inset: -3px;
   border-radius: 50%;
-  border: 4px solid var(--wk-gold);
+  border: 5px solid var(--wk-gold);
+  box-shadow: 0 0 0 2px var(--wk-ink);
   animation: wk-shock 0.45s var(--ease) forwards;
 }
+.wk-shock.is-good { border-width: 3px; border-color: #fff; box-shadow: 0 0 0 1.5px var(--wk-ink); animation-duration: 0.35s; }
 @keyframes wk-shock {
   from { transform: scale(1); opacity: 1; }
   to { transform: scale(2.1); opacity: 0; border-width: 1px; }
 }
 
-/* PERFECT stamps over the bar, gold with an ink edge like the drawings. */
+/* PERFECT! / GOOD / MISS pops above the bar, inked like the drawings. */
 .wk-stamp {
   position: absolute;
-  left: 50%;
-  top: -6%;
+  left: 56%;
+  top: -12%;
   translate: -50% 0;
-  font-family: var(--font-display);
-  font-weight: 800;
+  font-family: var(--wk-display);
+  font-weight: 400;
   line-height: 1;
   pointer-events: none;
   white-space: nowrap;
+  -webkit-text-stroke: 5px var(--wk-line);
+  paint-order: stroke fill;
+  rotate: -6deg;
   animation: wk-stamp 0.7s var(--ease) forwards;
 }
 .wk-stamp.is-perfect {
   color: var(--wk-gold);
-  font-size: clamp(2.2rem, 9cqh, 4.2rem);
-  font-style: italic;
-  letter-spacing: 0.02em;
-  -webkit-text-stroke: 2.5px var(--wk-ink);
-  paint-order: stroke fill;
-  text-shadow: 0 4px 0 var(--wk-ink);
+  font-size: clamp(1.9rem, 9cqh, 3.8rem);
+  text-shadow: 3px 4px 0 var(--wk-line);
 }
 .wk-stamp.is-good {
-  color: var(--wk-paper);
-  font-size: clamp(1.4rem, 5cqh, 2.2rem);
-  -webkit-text-stroke: 2px var(--wk-ink);
-  paint-order: stroke fill;
+  color: var(--wk-cream);
+  font-size: clamp(1.3rem, 5.5cqh, 2.4rem);
+  -webkit-text-stroke-width: 4px;
+  text-shadow: 2px 3px 0 var(--wk-line);
+}
+.wk-stamp.is-off {
+  color: var(--wk-red);
+  font-size: clamp(1.1rem, 4.5cqh, 2rem);
+  -webkit-text-stroke-width: 4px;
+  rotate: 4deg;
+  animation-duration: 0.55s;
 }
 @keyframes wk-stamp {
-  0% { transform: scale(1.25); opacity: 0; }
+  0% { transform: scale(1.3); opacity: 0; }
   12% { opacity: 1; }
   23% { transform: scale(1); }
   70% { opacity: 1; }
-  100% { transform: scale(1); opacity: 0; }
+  100% { transform: scale(1) translateY(-6px); opacity: 0; }
 }
 
 .wk-floats { position: absolute; left: 100%; top: 22%; pointer-events: none; }
@@ -158,42 +221,46 @@
   left: var(--x, 0);
   top: 0;
   translate: -50% 0;
-  color: var(--wk-paper);
-  font-size: 1.15rem;
+  color: var(--wk-cream);
+  font-family: var(--wk-display);
+  font-size: 1.05rem;
   font-variant-numeric: tabular-nums;
-  font-weight: 800;
   white-space: nowrap;
-  -webkit-text-stroke: 1.5px var(--wk-ink);
+  -webkit-text-stroke: 3px var(--wk-line);
   paint-order: stroke fill;
   animation: wk-float 0.95s var(--ease) forwards;
 }
-.wk-float.is-off { opacity: 0.75; font-weight: 700; }
-.wk-float.is-perfect { color: var(--wk-gold); font-size: 1.6rem; }
+.wk-float.is-off { opacity: 0.75; font-size: 0.9rem; }
+.wk-float.is-perfect { color: var(--wk-gold); font-size: 1.45rem; }
 @keyframes wk-float {
   from { transform: translateY(0); opacity: 1; }
   to { transform: translateY(-56px); opacity: 0; }
 }
 
+/* First-run hint: just above the lifter, clear of the dock and the ring. */
 .wk-hint {
   position: absolute;
-  left: max(50cqw, 380px + var(--lw) / 2);
-  bottom: 4cqh;
+  left: var(--lx);
+  bottom: calc(var(--lb) + var(--lw) * 0.8167 + 2cqh);
   translate: -50% 0;
+  max-width: 92cqw;
   margin: 0;
   padding: 0.45rem 1rem;
-  border-radius: var(--r-pill);
-  background: var(--wk-ink);
-  color: var(--wk-paper);
+  border: 2.5px solid var(--wk-line);
+  border-radius: 6px;
+  background: var(--wk-cream);
+  box-shadow: 3px 3px 0 var(--wk-line);
+  color: var(--wk-ink);
   font-size: 0.875rem;
-  font-weight: 550;
-  white-space: nowrap;
+  font-weight: 700;
+  text-align: center;
   pointer-events: none;
 }
 
 /* ---------- Robots on the floor ---------- */
 .wk-robots {
   position: absolute;
-  left: max(50cqw, 380px + var(--lw) / 2);
+  left: var(--lx);
   bottom: 2cqh;
   translate: -50% 0;
   display: flex;
@@ -455,200 +522,313 @@
   .wk-tv { --tv-w: 212px; --drop: 22px; }
 }
 
-/* ---------- Panels over the scene ---------- */
-.wk-score,
-.wk-tile,
-.wk-flyout,
-.wk-tree,
-.wk-controls {
-  background: var(--wk-glass);
-  -webkit-backdrop-filter: blur(14px) saturate(140%);
-  backdrop-filter: blur(14px) saturate(140%);
-  border: 1px solid var(--border-strong);
-  box-shadow: var(--shadow-lg);
-}
-
-/* Score, top left */
-.wk-score {
+/* ---------- The HUD: one slim chalkboard bar across the top ---------- */
+.wk-hud {
   position: absolute;
-  top: var(--wk-pad);
-  left: var(--wk-pad);
-  width: 340px;
+  z-index: 6;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--hud-h);
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--sp-2);
-  padding: var(--sp-4);
-  border-radius: var(--r-lg);
+  align-items: center;
+  gap: 14px;
+  padding: 0 12px;
+  background: var(--wk-board);
+  border-bottom: 2.5px solid var(--wk-line);
+  box-shadow: 0 3px 0 rgba(20, 18, 16, 0.45);
+  color: var(--wk-paper);
 }
-.wk-score-head { display: flex; flex-direction: column; gap: 0; }
-.wk-label {
-  color: var(--text-faint);
-  font-size: 0.6875rem;
-  font-weight: 650;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+.wk-exit {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  min-width: 36px;
+  padding: 0 12px 0 10px;
+  border: 2.5px solid var(--wk-line);
+  border-radius: 999px;
+  background: var(--wk-cream);
+  box-shadow: 0 3px 0 var(--wk-line);
+  color: var(--wk-ink);
+  font-size: 0.875rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: translate 80ms ease-out, box-shadow 80ms ease-out;
 }
+.wk-exit:active { translate: 0 2px; box-shadow: 0 1px 0 var(--wk-line); }
+.wk-exit:focus-visible { outline: 3px solid var(--wk-gold); outline-offset: 2px; }
+
+.wk-gains { flex: none; display: flex; align-items: center; gap: 8px; }
+.wk-gains-row { display: inline-flex; align-items: center; gap: 6px; }
 .wk-big-num {
-  color: var(--text-light);
-  font-size: 2.5rem;
+  display: inline-block;
+  color: var(--wk-cream);
+  font-family: var(--wk-display);
+  font-size: 1.7rem;
   font-variant-numeric: tabular-nums;
-  font-weight: 700;
-  letter-spacing: -0.03em;
-  line-height: 1.05;
+  line-height: 1;
+  transform-origin: 30% 60%;
 }
-.wk-score-stats { display: flex; flex-wrap: wrap; gap: 0 var(--sp-4); color: var(--text-muted); font-size: 0.8125rem; }
-.wk-score-stats b { color: var(--text-light); font-weight: 650; font-variant-numeric: tabular-nums; }
-
-.wk-streak {
-  --glow: 0;
-  display: inline-flex;
-  align-items: center;
-  min-height: 30px;
-  padding: 0 0.8rem;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--r-pill);
-  color: var(--text-muted);
-  font-size: 0.8125rem;
-  font-variant-numeric: tabular-nums;
-  font-weight: 650;
-  white-space: nowrap;
-  transition: color var(--dur) var(--ease), border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
-}
-.wk-streak-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--sp-2); }
-/* Robot Lockstep chip: flat, sits by the streak pill. */
-.wk-lock {
-  display: inline-flex;
-  align-items: center;
-  min-height: 24px;
-  padding: 0 0.6rem;
-  border-radius: var(--r-pill);
-  background: var(--accent-fill);
-  color: var(--canvas-top);
+.wk-gains-icon { flex: none; fill: var(--wk-gold); }
+.wk-rate {
+  padding: 1px 7px;
+  border: 2px solid var(--wk-gold);
+  border-radius: 999px;
+  color: var(--wk-gold);
   font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.02em;
   font-variant-numeric: tabular-nums;
+  font-weight: 700;
   white-space: nowrap;
 }
-.wk-streak.is-on {
-  border-color: var(--accent-soft);
-  color: var(--accent-strong);
-  box-shadow: 0 0 calc(4px + 18px * var(--glow)) calc(-2px + 3px * var(--glow)) var(--accent-soft);
-  background: color-mix(in srgb, var(--accent-fill) calc(var(--glow) * 30%), transparent);
+.wk-hud-stats { flex: none; display: flex; align-items: center; gap: 12px; color: var(--text-faint); font-size: 0.8125rem; font-weight: 600; white-space: nowrap; }
+.wk-hud-stats b { color: var(--wk-cream); font-variant-numeric: tabular-nums; font-weight: 700; }
+.wk-hud-medals { display: inline-flex; align-items: center; gap: 3px; }
+.wk-hud-medals img { width: 22px; height: 22px; object-fit: contain; }
+
+.wk-hud-mid { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 14px; }
+
+/* Streak: an angled tag. Flat at 0, cream once going, amber at 5+, and a gold
+   outline while the robots are in Lockstep. */
+.wk-streak-wrap { position: relative; flex: none; display: inline-flex; }
+.wk-streak {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 5px 10px 4px;
+  border: 2.5px solid var(--wk-line);
+  border-radius: 6px;
+  background: var(--wk-board-2);
+  box-shadow: 3px 3px 0 var(--wk-line);
+  color: var(--text-faint);
+  font-family: var(--wk-display);
+  font-size: 0.8125rem;
+  line-height: 1;
+  white-space: nowrap;
+  rotate: -2deg;
+  transition: background-color 0.2s ease, color 0.2s ease, outline-color 0.2s ease;
+}
+.wk-streak b { font-weight: 400; font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.wk-streak small { font-family: var(--wk-label); font-size: 0.6875rem; font-weight: 700; }
+.wk-streak.is-on { background: var(--wk-cream); color: var(--wk-ink); }
+.wk-streak.is-hot,
+.wk-streak.is-lock { background: var(--wk-amber); color: var(--wk-line); }
+.wk-streak.is-lock { outline: 3px solid var(--wk-gold); outline-offset: 1px; }
+/* Lockstep: a small gold tag clipped under the streak tag. */
+.wk-lock {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  top: calc(100% - 2px);
+  translate: -50% 0;
+  padding: 1px 6px;
+  border: 2px solid var(--wk-line);
+  border-radius: 4px;
+  background: var(--wk-gold);
+  color: var(--wk-line);
+  font-size: 0.625rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  white-space: nowrap;
 }
 
-/* Meet progress */
-.wk-progress { display: flex; flex-direction: column; gap: 6px; width: 100%; padding-top: var(--sp-1); }
-.wk-progress-text { display: flex; flex-wrap: wrap; gap: 0 var(--sp-2); color: var(--text-muted); font-size: 0.8125rem; }
-.wk-progress-text strong { color: var(--text-light); font-weight: 650; }
-.wk-bar { height: 6px; border-radius: var(--r-pill); background: var(--surface-hover); overflow: hidden; }
-.wk-bar span { display: block; height: 100%; border-radius: inherit; background: var(--accent-fill); transition: width 0.4s var(--ease); }
-.wk-enter { min-height: 44px; margin-top: var(--sp-1); width: 100%; }
-
-/* Shop tiles, down the left */
-.wk-tiles {
+/* The Pump meter: a chunky inked bar with 15 ticks (one per Perfect). */
+.wk-pump { position: relative; display: flex; align-items: center; gap: 8px; width: min(320px, 28cqw); }
+.wk-pump-label {
+  flex: none;
+  color: var(--wk-cream);
+  font-family: var(--wk-display);
+  font-size: 0.75rem;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+.wk-pump-bar {
+  position: relative;
+  flex: 1;
+  height: 18px;
+  border: 2.5px solid var(--wk-line);
+  border-radius: 6px;
+  background: #3d3934;
+  box-shadow: 0 0 0 2px var(--wk-paper);
+  overflow: hidden;
+}
+.wk-pump-fill { position: absolute; top: 0; bottom: 0; left: 0; width: 0; background: linear-gradient(90deg, var(--wk-gold), var(--wk-orange)); }
+.wk-pump-ticks {
   position: absolute;
-  left: var(--wk-pad);
-  top: calc(var(--wk-pad) + var(--score-h, 330px));
+  inset: 0;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(100% / 15 - 2px), rgba(20, 18, 16, 0.55) calc(100% / 15 - 2px) calc(100% / 15));
+}
+.wk-pump.is-drop .wk-pump-label { color: #ffb37a; }
+.wk-pump.is-drop .wk-pump-bar { animation: wk-pump-pulse 0.5s ease-in-out infinite alternate; }
+@keyframes wk-pump-pulse {
+  from { box-shadow: 0 0 0 2px var(--wk-orange); }
+  to { box-shadow: 0 0 0 4px var(--wk-orange), 0 0 12px 2px rgba(249, 115, 22, 0.7); }
+}
+
+/* Meet progress, right of the bar; it opens the Meet drawer. */
+.wk-meetbar {
+  flex: none;
   display: flex;
   flex-direction: column;
-  gap: var(--sp-2);
+  gap: 4px;
   width: 220px;
-}
-.wk-tile {
-  position: relative;
-  display: grid;
-  grid-template-columns: 48px minmax(0, 1fr);
-  align-items: center;
-  gap: var(--sp-3);
-  min-height: 64px;
-  padding: 0.5rem 0.75rem;
-  border-radius: var(--r-md);
-  color: var(--text-light);
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-faint);
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: border-color var(--dur) var(--ease), background var(--dur) var(--ease), transform 0.16s var(--ease);
 }
-.wk-tile:hover { border-color: var(--accent-soft); }
-.wk-tile:active { transform: scale(0.98); }
-.wk-tile.is-open { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), var(--shadow-lg); }
-.wk-tile-icon { display: grid; place-items: center; width: 48px; height: 48px; }
-.wk-tile-icon img { width: 44px; height: 48px; object-fit: contain; border-radius: 8px; background: var(--wk-paper); padding: 2px; }
+.wk-meetbar:hover { background: var(--surface-hover); }
+.wk-meetbar:focus-visible { outline: 3px solid var(--wk-gold); outline-offset: 1px; }
+.wk-meetbar-text { display: flex; gap: 6px; overflow: hidden; font-size: 0.75rem; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.wk-meetbar-text strong { color: var(--wk-cream); font-weight: 700; }
+.wk-meetbar.is-open strong,
+.wk-meet-progress.is-open strong { color: var(--wk-gold); }
+.wk-bar { display: block; height: 10px; border: 2px solid var(--wk-line); border-radius: 999px; background: #3d3934; box-shadow: 0 0 0 1.5px rgba(245, 241, 232, 0.35); overflow: hidden; }
+.wk-bar span { display: block; height: 100%; background: var(--wk-gold); transition: width 0.4s var(--ease); }
+.wk-meetbar.is-open .wk-bar span { background: var(--wk-green); }
+
+/* Sound, music and full screen at the bar's right end. */
+.wk-controls { flex: none; display: flex; gap: 6px; }
+.wk-toggle {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 2px solid rgba(245, 241, 232, 0.45);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--wk-paper);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.wk-toggle:hover { border-color: var(--wk-paper); }
+.wk-toggle.is-on { border-color: var(--wk-line); background: var(--wk-cream); color: var(--wk-ink); }
+.wk-toggle svg { width: 18px; height: 18px; }
+
+/* ---------- The shop dock: tactile buttons, bottom left ---------- */
+.wk-dock {
+  position: absolute;
+  z-index: 6;
+  left: 16px;
+  bottom: 18px;
+  display: flex;
+  gap: 10px;
+}
+.wk-tile {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 50px;
+  padding: 0 14px 0 8px;
+  border: 2.5px solid var(--wk-line);
+  border-radius: 8px;
+  background: var(--wk-cream);
+  box-shadow: 0 4px 0 var(--wk-line);
+  color: var(--wk-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 80ms ease-out, box-shadow 80ms ease-out, background-color 0.15s ease;
+}
+.wk-tile:hover { background: #fff3d6; }
+.wk-tile:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--wk-line); }
+.wk-tile.is-open { background: var(--wk-gold); }
+.wk-tile-icon { flex: none; display: grid; place-items: center; width: 34px; height: 34px; }
 .wk-tile-text { display: flex; flex-direction: column; min-width: 0; }
-.wk-tile-label { font-size: 0.975rem; font-weight: 650; }
-.wk-tile-sub { overflow: hidden; color: var(--text-muted); font-size: 0.75rem; text-overflow: ellipsis; white-space: nowrap; }
+.wk-tile-label { font-size: 1rem; font-weight: 700; white-space: nowrap; }
+.wk-tile-sub { display: none; }
 .wk-dot {
   position: absolute;
-  top: 8px;
-  right: 8px;
-  width: 9px;
-  height: 9px;
+  top: -7px;
+  right: -7px;
+  width: 15px;
+  height: 15px;
+  border: 2.5px solid var(--wk-line);
   border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent);
+  background: var(--wk-buy);
 }
-.wk-tile.is-ready .wk-tile-sub { color: var(--accent-strong); }
+.wk-tree-icon { width: 30px; height: 30px; }
+.wk-tree-icon polygon { fill: var(--wk-gold); stroke: var(--wk-ink); stroke-width: 0.9; }
+.wk-tree-icon polygon:first-child { fill: var(--wk-paper); }
+.wk-tile-icon .wk-medal { width: 34px; height: 34px; font-size: 0.75rem; }
 
-/* The open tile's panel: a flyout beside the tiles */
-.wk-flyout {
+/* The Robots icon: the head of the robot drawing, cropped from the sprite
+   (253 x 300) to x 60-162, y 0-79 and clipped round the head and antennas
+   so no shoulder shows. */
+.wk-robohead {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 102 / 79;
+  overflow: hidden;
+  clip-path: polygon(0 44%, 17% 44%, 46.6% 19%, 47.8% 0, 61.3% 0, 60% 25%, 80.9% 31.7%, 83.3% 22%, 98% 19%, 98% 44%, 81.5% 55%, 81.5% 100%, 22% 100%, 22% 92%, 14.7% 79%, 0 63%);
+}
+.wk-robohead img { position: absolute; left: -58.82%; top: 0; width: 248.04%; max-width: none; height: auto; }
+
+/* ---------- Drawers: a 400 px chalkboard on the right ---------- */
+.wk-drawer {
   position: absolute;
-  /* Above the robots' field (z 2): on phones the sheet covers the turf they walk on. */
-  z-index: 3;
-  left: calc(var(--wk-pad) + 232px);
-  top: calc(var(--wk-pad) + var(--score-h, 330px));
-  bottom: var(--wk-pad);
-  width: 360px;
+  z-index: 7;
+  top: var(--hud-h);
+  right: 0;
+  bottom: 0;
+  width: var(--drawer-w);
   display: flex;
   flex-direction: column;
-  border-radius: var(--r-lg);
-  overflow: hidden;
-  animation: wk-in 0.22s var(--ease);
+  border-left: 2.5px solid var(--wk-line);
+  background: var(--wk-board);
+  box-shadow: -3px 0 0 rgba(20, 18, 16, 0.45);
+  color: var(--text-light);
+  animation: wk-drawer-in 220ms var(--wk-ease);
 }
-@keyframes wk-in { from { opacity: 0; transform: translateX(-8px); } }
+@keyframes wk-drawer-in { from { transform: translateX(100%); } }
+.wk-root.has-panel .wk-scene { right: var(--drawer-w); }
 .wk-flyout-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: var(--sp-2) var(--sp-2) 0 var(--sp-4);
+  gap: var(--sp-2);
+  padding: 12px 10px 6px 16px;
 }
-.wk-flyout-head h2 { margin: 0; color: var(--text-light); font-family: var(--font-display); font-size: 1.35rem; font-weight: 600; }
+.wk-flyout-head h2 { margin: 0; color: var(--wk-cream); font-family: var(--wk-display); font-size: 1.15rem; font-weight: 400; letter-spacing: 0.02em; }
 .wk-close {
+  flex: none;
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
-  border: 0;
-  border-radius: 50%;
+  width: 40px;
+  height: 40px;
+  border: 2px solid rgba(245, 241, 232, 0.45);
+  border-radius: 8px;
   background: transparent;
-  color: var(--text-muted);
+  color: var(--wk-paper);
   cursor: pointer;
 }
-.wk-close:hover { background: var(--surface-hover); color: var(--text-light); }
-.wk-panel { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3) var(--sp-4); overflow-y: auto; overscroll-behavior: contain; }
+.wk-close:hover { border-color: var(--wk-paper); background: var(--surface-hover); }
+.wk-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 6px 16px 16px; overflow-y: auto; overscroll-behavior: contain; }
+.wk-panel-lead { margin: 0 0 var(--sp-1); color: var(--text-muted); font-size: 0.8125rem; line-height: 1.5; }
+.wk-panel-lead strong { color: var(--text-light); }
+.wk-closed { padding: var(--sp-3); border: 2px dashed var(--border-strong); border-radius: 8px; }
 
-/* ---------- Skill tree (SkillTree.tsx): a big panel over the scene ----------
-   Gear is gold, technique is cream; both also have their own glyph. */
+/* ---------- Skill tree (SkillTree.tsx), in the drawer ----------
+   Gear is gold, technique is cream; both also have their own glyph. The map
+   fills the drawer; the selected hex's card is pinned at the bottom. */
 .wk-tree {
   --gear: var(--wk-gold);
   --tech: var(--wk-paper);
-  --hex-ground: #2a211e;
-  position: absolute;
-  z-index: 3;
-  left: calc(var(--wk-pad) + 232px);
-  top: calc(var(--wk-pad) + var(--score-h, 330px));
-  right: var(--wk-pad);
-  bottom: calc(var(--wk-pad) + 64px);
-  max-width: 940px;
-  display: flex;
-  flex-direction: column;
-  border-radius: var(--r-lg);
-  overflow: hidden;
-  animation: wk-in 0.22s var(--ease);
+  --hex-ground: #2a2622;
 }
-.wk-tree-head { align-items: flex-start; padding-top: var(--sp-3); }
-.wk-tree-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--sp-3); margin: 2px 0 0; color: var(--text-muted); font-size: 0.8125rem; }
+.wk-tree-head { align-items: flex-start; }
+.wk-tree-title { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-width: 0; }
+.wk-tree-sub { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--sp-3); margin: 0; color: var(--text-muted); font-size: 0.8125rem; }
 .wk-key { display: inline-flex; align-items: center; gap: 6px; }
 .wk-key::before {
   content: '';
@@ -660,9 +840,8 @@
 .wk-key.is-tech::before { background: var(--tech); }
 /* The permanent medal layer: a gold-bordered map and a small toggle pill. */
 .wk-tree-pill {
-  margin-top: 6px;
   padding: 3px 12px;
-  border: 1.5px solid var(--wk-gold);
+  border: 2px solid var(--wk-gold);
   border-radius: 999px;
   background: transparent;
   color: var(--wk-gold);
@@ -673,18 +852,18 @@
 }
 .wk-tree-pill[aria-pressed='true'] { background: var(--wk-gold); color: var(--wk-ink); }
 .wk-tree-pill:focus-visible { outline: 2px solid var(--text-light); outline-offset: 2px; }
-.wk-tree.is-medals .wk-tree-box { border: 2px solid var(--wk-gold); border-radius: 12px; box-shadow: inset 0 0 24px rgba(244, 180, 0, 0.12); }
+.wk-tree.is-medals .wk-tree-box { border: 2px solid var(--wk-gold); border-radius: 8px; box-shadow: inset 0 0 24px rgba(244, 180, 0, 0.12); }
 .wk-hex.is-medalnode { --c: var(--wk-gold); }
 .wk-tree-card.is-medal { --c: var(--wk-gold); }
 .wk-tree-body {
   flex: 1;
   min-height: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 290px;
-  gap: var(--sp-3);
-  padding: var(--sp-2) var(--sp-4) var(--sp-4);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 4px 12px 14px;
 }
-.wk-tree-box { display: flex; min-width: 0; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.wk-tree-box { flex: 1; display: flex; min-width: 0; min-height: 0; overflow: auto; overscroll-behavior: contain; }
 .wk-tree-map { position: relative; flex: none; margin: auto; }
 .wk-tree-grid { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
 .wk-cell { fill: rgba(255, 255, 255, 0.018); stroke: var(--border); stroke-width: 1; }
@@ -722,15 +901,15 @@
   transition: fill var(--dur) var(--ease), stroke var(--dur) var(--ease);
 }
 .wk-hex-ring { fill: none; stroke: transparent; stroke-width: 2; vector-effect: non-scaling-stroke; }
-.wk-hex.is-shown .wk-hex-ring { stroke: color-mix(in srgb, var(--text-light) 45%, transparent); }
+.wk-hex.is-shown .wk-hex-ring { stroke: color-mix(in srgb, var(--text-light) 55%, transparent); }
 .wk-hex:focus-visible .wk-hex-ring { stroke: var(--text-light); stroke-width: 3; }
-.wk-hex.is-owned .wk-hex-shape polygon:first-child { fill: var(--c); }
+.wk-hex.is-owned .wk-hex-shape polygon:first-child { fill: var(--c); stroke: var(--wk-line); stroke-width: 2.5; }
 .wk-hex.is-owned .wk-hex-ring { stroke: transparent; }
 .wk-hex.is-owned.is-shown .wk-hex-ring { stroke: color-mix(in srgb, var(--wk-ink) 55%, transparent); }
 .wk-hex.is-owned:focus-visible .wk-hex-ring { stroke: var(--wk-ink); stroke-width: 3; }
 .wk-hex.is-available .wk-hex-shape polygon:first-child { stroke-width: 2.5; }
 .wk-hex.is-afford .wk-hex-shape { filter: drop-shadow(0 0 calc(var(--hs) * 0.16) color-mix(in srgb, var(--c) 70%, transparent)); }
-.wk-hex.is-afford .wk-hex-shape polygon:first-child { fill: color-mix(in srgb, var(--c) 16%, var(--hex-ground)); }
+.wk-hex.is-afford .wk-hex-shape polygon:first-child { fill: color-mix(in srgb, var(--c) 16%, var(--hex-ground)); stroke-width: 3; }
 .wk-hex.is-locked { cursor: help; }
 .wk-hex.is-locked .wk-hex-shape polygon:first-child { fill: rgba(255, 255, 255, 0.035); stroke: var(--border-strong); stroke-dasharray: 4 4; stroke-width: 1.5; }
 @media (hover: hover) and (pointer: fine) {
@@ -748,85 +927,96 @@
   pointer-events: none;
 }
 .wk-hex-in svg { width: calc(var(--hs) * 0.44); height: calc(var(--hs) * 0.44); }
-.wk-hex-name { font-size: clamp(10px, calc(var(--hs) * 0.22), 13px); font-weight: 650; white-space: nowrap; }
+.wk-hex-name { font-size: clamp(10px, calc(var(--hs) * 0.22), 13px); font-weight: 700; white-space: nowrap; }
 .wk-hex-cost { color: var(--text-muted); font-size: clamp(10px, calc(var(--hs) * 0.21), 12.5px); font-variant-numeric: tabular-nums; font-weight: 700; }
 .wk-hex.is-afford .wk-hex-cost { color: var(--c); }
 .wk-hex.is-owned .wk-hex-in { color: var(--wk-ink); }
 .wk-hex-q { position: relative; color: var(--text-faint); font-size: calc(var(--hs) * 0.5); font-weight: 700; line-height: 1; pointer-events: none; }
 .wk-hex-lifter { position: relative; width: 84%; height: 78%; object-fit: contain; pointer-events: none; }
 
-/* The stat card: what the hovered, focused or selected hex does. */
+/* The stat card, pinned at the drawer's bottom: paper, inked. Fixed height,
+   so the map above never resizes (and moves under the pointer). */
 .wk-tree-card {
   --c: var(--gear);
-  align-self: start;
+  flex: none;
+  height: 12.5rem;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: var(--sp-4);
-  border: 1px solid var(--border);
-  border-radius: var(--r-md);
-  background: var(--surface-solid);
-  box-shadow: inset 3px 0 0 var(--c);
+  gap: 5px;
+  padding: 12px 14px;
+  border: 2.5px solid var(--wk-line);
+  border-radius: 8px;
+  background: var(--wk-cream);
+  box-shadow: 3px 3px 0 var(--wk-line);
+  color: var(--wk-ink);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .wk-tree-card.is-tech { --c: var(--tech); }
-.wk-tree-card.is-root { --c: var(--border-strong); }
-.wk-tree-kind { margin: 0; color: var(--c); font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
-.wk-tree-card.is-root .wk-tree-kind { color: var(--text-faint); }
-.wk-tree-name { margin: 0; color: var(--text-light); font-family: var(--font-display); font-size: 1.3rem; font-weight: 600; line-height: 1.15; }
-.wk-tree-stats { display: flex; flex-direction: column; gap: 4px; margin: 2px 0 0; padding: 0; list-style: none; }
-.wk-tree-stats li { color: var(--text-light); font-size: 0.875rem; font-variant-numeric: tabular-nums; line-height: 1.35; }
-.wk-tree-stats li + li { color: var(--text-muted); font-size: 0.8125rem; }
-.wk-tree-need { margin: 2px 0 0; color: var(--text-faint); font-size: 0.8125rem; }
-.wk-tree-buy { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); margin-top: var(--sp-2); }
-.wk-tree-cost { color: var(--text-light); font-size: 1.05rem; font-variant-numeric: tabular-nums; font-weight: 700; white-space: nowrap; }
+.wk-tree-card.is-root { --c: #ddd5c6; }
+.wk-tree-kind {
+  align-self: flex-start;
+  margin: 0;
+  padding: 1px 6px;
+  border: 2px solid var(--wk-line);
+  border-radius: 4px;
+  background: var(--c);
+  color: var(--wk-ink);
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.wk-tree-name { margin: 0; color: var(--wk-ink); font-family: var(--wk-display); font-size: 1.1rem; font-weight: 400; line-height: 1.15; }
+.wk-tree-line { display: none; }
+.wk-tree-stats { display: flex; flex-direction: column; gap: 3px; margin: 0; padding: 0; list-style: none; }
+.wk-tree-stats li { color: var(--wk-ink); font-size: 0.875rem; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.35; }
+.wk-tree-stats li + li { color: var(--wk-muted-ink); font-size: 0.8125rem; font-weight: 500; }
+.wk-tree-need { margin: 0; color: var(--wk-muted-ink); font-size: 0.8125rem; }
+.wk-tree-buy { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); margin-top: auto; padding-top: 4px; }
+.wk-tree-cost { color: var(--wk-ink); font-size: 1.05rem; font-variant-numeric: tabular-nums; font-weight: 700; white-space: nowrap; }
 .wk-tree-gains { color: var(--text-light); font-variant-numeric: tabular-nums; }
-.wk-tree-cost small { color: var(--text-faint); font-size: 0.75rem; font-weight: 550; }
-.wk-buy { min-height: 44px; padding-inline: 1rem; }
-.wk-buy.is-short { border-color: var(--border-strong); background: transparent; box-shadow: none; color: var(--text-muted); cursor: default; }
-.wk-tree-icon polygon { fill: var(--wk-gold); stroke: var(--wk-ink); stroke-width: 0.8; }
-.wk-tree-icon polygon:first-child { fill: var(--wk-paper); }
+.wk-tree-cost small { color: var(--wk-muted-ink); font-size: 0.75rem; font-weight: 600; }
+.wk-buy { gap: 0.3em; min-height: 44px; padding-inline: 1rem; }
+.wk-buy-cost { display: none; }
 
-/* Mid-size stages: the card goes under the map, at a fixed height so the
-   map never resizes (and moves under a finger) when the card changes. */
-@container (max-width: 1099px) {
-  .wk-tree-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 13rem; }
-  .wk-tree-card { align-self: stretch; padding: var(--sp-3); overflow-y: auto; overscroll-behavior: contain; }
+/* ---------- Tactile buttons ----------
+   Ink border and a 4 px drop that the press takes up; anything you can't
+   afford sits flat. */
+.wk-root .btn {
+  border-radius: 8px;
+  font-weight: 700;
+  transition: transform 80ms ease-out, box-shadow 80ms ease-out, background-color 0.15s ease;
 }
+.wk-root .btn:not(.btn-quiet):not(.wk-danger) {
+  border: 2.5px solid var(--wk-line);
+  background: var(--wk-cream);
+  box-shadow: 0 4px 0 var(--wk-line);
+  color: var(--wk-ink);
+}
+.wk-root .btn.btn-solid:not(.btn-quiet):not(.wk-danger) { background: var(--wk-buy); color: #fff; }
+.wk-root .btn:not(.btn-quiet):not(.wk-danger):hover { transform: none; border-color: var(--wk-line); background: #fff3d6; box-shadow: 0 4px 0 var(--wk-line); }
+.wk-root .btn.btn-solid:not(.btn-quiet):not(.wk-danger):hover { background: #f43f5e; color: #fff; }
+.wk-root .btn:not(.btn-quiet):not(.wk-danger):active { transform: translateY(3px); box-shadow: 0 1px 0 var(--wk-line); }
+.wk-root .btn:not(.btn-quiet):not(.wk-danger):disabled,
+.wk-root .btn.wk-buy.is-short:not(.btn-quiet):not(.wk-danger) {
+  border-color: rgba(20, 18, 16, 0.5);
+  background: #d8d0c2;
+  box-shadow: none;
+  color: var(--wk-muted-ink);
+  opacity: 1;
+  transform: none;
+  cursor: default;
+}
+.wk-root .btn:focus-visible { outline: 3px solid var(--wk-gold); outline-offset: 2px; }
+.wk-tree-card .wk-buy { min-width: 8.5rem; }
 
-/* Sound, bottom right */
-.wk-controls {
-  position: absolute;
-  right: var(--wk-pad);
-  bottom: var(--wk-pad);
-  display: flex;
-  gap: 4px;
-  padding: 4px;
-  border-radius: var(--r-pill);
-}
-.wk-toggle {
-  display: inline-grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border: 0;
-  border-radius: var(--r-pill);
-  background: transparent;
-  color: var(--text-faint);
-  cursor: pointer;
-  transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
-}
-.wk-toggle:hover { background: var(--surface-hover); color: var(--text-light); }
-.wk-toggle.is-on { background: var(--surface-hover); color: var(--accent); }
 .wk-toggle:focus-visible,
 .wk-tile:focus-visible,
 .wk-close:focus-visible,
-.wk-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.wk-card:focus-visible { outline: 3px solid var(--wk-gold); outline-offset: 2px; }
 
-.wk-panel { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3) var(--sp-4); }
-.wk-panel-lead { margin: 0 0 var(--sp-1); color: var(--text-muted); font-size: 0.8125rem; line-height: 1.5; }
-.wk-panel-lead strong { color: var(--text-light); }
-.wk-closed { padding: var(--sp-3); border: 1px dashed var(--border-strong); border-radius: var(--r-md); }
-
+/* ---------- Robot cards: paper buttons ---------- */
 .wk-card {
   --fill: 0%;
   position: relative;
@@ -836,80 +1026,75 @@
   gap: var(--sp-3);
   width: 100%;
   min-height: 64px;
-  padding: 0.6rem 0.75rem;
-  border: 1px solid var(--border);
-  border-radius: var(--r-md);
-  background: var(--surface-solid);
-  color: inherit;
+  padding: 0.55rem 0.75rem 0.65rem;
+  border: 2.5px solid var(--wk-line);
+  border-radius: 8px;
+  background: var(--wk-cream);
+  box-shadow: 0 4px 0 var(--wk-line);
+  color: var(--wk-ink);
   font: inherit;
   text-align: left;
   cursor: pointer;
   overflow: hidden;
-  transition: border-color var(--dur) var(--ease), background var(--dur) var(--ease), transform 0.16s var(--ease);
+  transition: transform 80ms ease-out, box-shadow 80ms ease-out, background-color 0.15s ease;
 }
-/* How close you are to affording it, as a thin bar along the bottom. */
+/* How close you are to affording it, as a bar along the bottom. */
 .wk-card::after {
   content: '';
   position: absolute;
   left: 0;
   bottom: 0;
-  height: 3px;
+  height: 4px;
   width: var(--fill);
-  background: var(--accent-soft);
+  background: color-mix(in srgb, var(--wk-gold) 70%, transparent);
   transition: width 0.4s var(--ease);
 }
-.wk-card.is-ready { border-color: var(--accent-soft); }
-.wk-card.is-ready::after { background: var(--accent); }
-.wk-card[aria-disabled='true'] { cursor: default; }
+.wk-card.is-ready::after { background: var(--wk-gold); }
+.wk-card[aria-disabled='true'] { cursor: default; background: #ddd5c6; box-shadow: none; translate: 0 2px; }
 .wk-card[aria-disabled='true'] .wk-card-name,
-.wk-card[aria-disabled='true'] .wk-card-icon { opacity: 0.7; }
+.wk-card[aria-disabled='true'] .wk-card-icon { opacity: 0.75; }
 @media (hover: hover) and (pointer: fine) {
-  .wk-card.is-ready:hover { background: var(--surface-hover); }
+  .wk-card.is-ready:hover { background: #fff3d6; }
 }
-.wk-card.is-ready:active { transform: scale(0.985); }
-.wk-card.is-learned { cursor: default; }
-.wk-card.is-learned .wk-card-cost { color: var(--accent); }
-
-.wk-card-icon {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-}
+.wk-card.is-ready:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--wk-line); }
+.wk-card-icon { display: grid; place-items: center; width: 44px; height: 44px; }
 .wk-card-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.wk-card-name { color: var(--text-light); font-size: 0.9375rem; font-weight: 600; }
-.wk-card-owned { color: var(--text-faint); font-weight: 550; }
-.wk-card-effect { color: var(--text-muted); font-size: 0.8rem; line-height: 1.35; }
+.wk-card-name { color: var(--wk-ink); font-size: 0.9375rem; font-weight: 700; }
+.wk-card-owned { color: var(--wk-muted-ink); font-weight: 600; }
+.wk-card-effect { color: var(--wk-muted-ink); font-size: 0.8rem; line-height: 1.35; }
 .wk-card-cost {
-  color: var(--text-muted);
+  color: var(--wk-muted-ink);
+  font-family: var(--wk-display);
   font-size: 0.9375rem;
   font-variant-numeric: tabular-nums;
-  font-weight: 650;
   text-align: right;
   white-space: nowrap;
 }
-.wk-card-cost small { display: block; color: var(--text-faint); font-size: 0.6875rem; font-weight: 550; }
-.wk-card.is-ready .wk-card-cost { color: var(--accent-strong); }
-
-.wk-card-robot { width: 40px; height: 44px; object-fit: contain; border-radius: 8px; background: var(--wk-paper); padding: 2px; }
+.wk-card-cost small { display: block; font-family: var(--wk-label); color: var(--wk-muted-ink); font-size: 0.6875rem; font-weight: 600; }
+.wk-card.is-ready .wk-card-cost { color: var(--wk-buy); }
+.wk-card-robot { width: 40px; height: 44px; object-fit: contain; }
 
 .wk-next { margin: var(--sp-1) 0 0; color: var(--text-faint); font-size: 0.8rem; }
-.wk-owned { display: flex; flex-wrap: wrap; gap: 6px; margin: var(--sp-2) 0 0; padding: 0; list-style: none; }
+.wk-owned { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .wk-owned li {
   padding: 0.2rem 0.6rem;
-  border: 1px solid var(--border);
-  border-radius: var(--r-pill);
+  border: 2px solid var(--border-strong);
+  border-radius: 6px;
   color: var(--text-muted);
   font-size: 0.75rem;
+  font-weight: 600;
 }
 
+/* ---------- The Meet drawer ---------- */
 .wk-meet-tab { display: flex; flex-direction: column; gap: var(--sp-3); }
+/* Phones only: the HUD has no room for meet progress, so the Meet tab has it. */
+.wk-meet-progress { display: none; flex-direction: column; gap: 6px; }
 .wk-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: var(--sp-2); margin: 0; }
-.wk-facts div { padding: 0.55rem 0.75rem; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surface-solid); }
-.wk-facts dt { color: var(--text-faint); font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
-.wk-facts dd { margin: 2px 0 0; color: var(--text-light); font-weight: 650; font-variant-numeric: tabular-nums; }
+.wk-facts div { padding: 0.5rem 0.75rem; border: 2px solid var(--border-strong); border-radius: 6px; background: var(--wk-board-2); }
+.wk-facts dt { color: var(--text-faint); font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.wk-facts dd { margin: 2px 0 0; color: var(--wk-cream); font-family: var(--wk-display); font-size: 1rem; font-variant-numeric: tabular-nums; }
 .wk-big { min-height: 48px; width: 100%; font-size: 0.95rem; }
-.wk-settings { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding-top: var(--sp-3); border-top: 1px solid var(--border); color: var(--text-muted); font-size: 0.8125rem; }
+.wk-settings { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding-top: var(--sp-3); border-top: 2px dashed var(--border); color: var(--text-muted); font-size: 0.8125rem; }
 .wk-settings .btn { min-height: 44px; }
 .wk-danger { border-color: var(--danger); color: var(--danger); }
 
@@ -1384,7 +1569,7 @@
 .wk-overlay {
   position: absolute;
   inset: 0;
-  z-index: 5;
+  z-index: 20;
   display: grid;
   place-items: center;
   padding: var(--wk-pad);
@@ -1417,9 +1602,8 @@
 .wk-away-gains { margin: 0; color: var(--text-light); font-family: var(--font-display); font-size: 2.2rem; font-weight: 700; }
 .wk-away .wk-big { margin-top: var(--sp-2); }
 
-/* Roomy stages: the robots stand bottom right, clear of the shop flyout and
-   the sound button. */
-@container (min-width: 1180px) {
+/* Roomy scenes: the first-robot ghost stands bottom right, clear of the dock. */
+@container scene (min-width: 1180px) {
   .wk-robots {
     left: auto;
     right: var(--wk-pad);
@@ -1431,36 +1615,24 @@
   }
 }
 
-/* ---------- Short stages: a tighter score panel ---------- */
-@container (max-height: 700px) and (min-width: 700px) {
-  .wk-big-num { font-size: 2rem; }
-  .wk-score { padding: var(--sp-3) var(--sp-4); gap: 6px; }
-  .wk-tile { min-height: 56px; }
-}
-
-/* ---------- Phones and narrow stages ----------
-   The scene still fills the screen with the lifter big; the shop becomes a
-   bottom bar of tabs with a sheet above it; sound moves top right. */
-@container (max-width: 699px) {
-  .wk-scene { --lw: min(96cqw, 52cqh); }
+/* ---------- Narrow scenes (phones, or a desktop scene beside a drawer) ----------
+   The lifter sits a little left of centre so the ring on the far plate keeps
+   clear of the right edge, and stands just above one row of robots. Its size
+   follows the scene's height too, so it shrinks into the space above the
+   phone half-sheet instead of going under it. */
+@container scene (max-width: 699px) {
   .wk-lifter,
-  .wk-robots,
-  .wk-hint { left: 50%; }
-  .wk-lifter { bottom: calc(64px + min(11cqh, 84px) + 1cqh); }
-  .wk-robots { bottom: 66px; }
-  .wk-robot { height: min(11cqh, 84px); margin: 0 -5px; }
-  .wk-hint { bottom: 76px; font-size: 0.75rem; white-space: normal; width: max-content; max-width: 90cqw; text-align: center; }
-  .wk-floats { left: 90%; top: 48%; }
-
-  .wk-score {
-    width: calc(100cqw - 2 * var(--wk-pad) - 56px - 104px - 8px);
-    max-width: 330px;
-    padding: var(--sp-3);
-    gap: 6px;
+  .wk-hint,
+  .wk-robots {
+    --lw: min(86cqw, 90cqh);
+    --lx: calc(50cqw - var(--lw) * 0.06);
+    --lb: calc(min(11cqh, 84px) + 1.5cqh);
   }
-  .wk-big-num { font-size: 1.9rem; }
-
-  .wk-tv { --tv-w: 92px; --drop: 9px; right: calc(var(--wk-pad) + 62px); perspective: 360px; }
+  .wk-robots { left: 50cqw; bottom: 8px; }
+  .wk-robot { height: min(11cqh, 84px); margin: 0 -5px; }
+  .wk-hint { left: 50cqw; font-size: 0.75rem; width: max-content; }
+  .wk-floats { left: 88%; top: 44%; }
+  .wk-tv { --tv-w: 92px; --drop: 9px; perspective: 360px; }
   .wk-tv-bezel { padding: 2px; border-radius: 3px; }
   .wk-tv-label { display: none; }
   .wk-tv-mount::before { width: 16px; height: 3px; }
@@ -1468,72 +1640,164 @@
   .wk-tv-link { padding-bottom: 3px; }
   .wk-tv-chip { padding: 2px 6px; font-size: 0.625rem; }
   .wk-tv-chip-long { display: none; }
-  .wk-controls { top: var(--wk-pad); bottom: auto; flex-direction: column; border-radius: var(--r-lg); }
+}
+/* A short scene (a phone with the sheet open): a smaller TV, clear of the ring. */
+@container scene (max-height: 420px) {
+  .wk-tv { --tv-w: 70px; --drop: 5px; }
+}
 
-  .wk-tiles {
+/* Mid-width windows: the HUD drops its 1RM and medal chips (the Meet drawer has them). */
+@container wk (max-width: 1099px) {
+  .wk-hud-stats { display: none; }
+  .wk-meetbar { width: 170px; }
+}
+@container wk (max-width: 859px) {
+  .wk-pump-label { display: none; }
+  .wk-hud { gap: 10px; }
+}
+
+/* Short windows (a phone on its side): the tree's card becomes the one-line
+   Buy bar too, so the map keeps some room. */
+@container wk (max-height: 560px) {
+  .wk-tree-card { height: 64px; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; align-content: center; column-gap: 10px; row-gap: 1px; padding: 6px 8px 6px 12px; overflow: hidden; }
+  .wk-tree-kind,
+  .wk-tree-stats,
+  .wk-tree-need,
+  .wk-tree-cost,
+  .wk-buy-name { display: none; }
+  .wk-buy-cost { display: inline; }
+  .wk-tree-name { grid-column: 1; overflow: hidden; font-size: 0.95rem; text-overflow: ellipsis; white-space: nowrap; }
+  .wk-tree-line { grid-column: 1; display: block; margin: 0; overflow: hidden; color: var(--wk-muted-ink); font-size: 0.75rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+  .wk-tree-buy { grid-column: 2; grid-row: 1 / span 2; margin: 0; padding: 0; }
+  .wk-tree-card .wk-buy { min-width: 0; font-family: var(--wk-display); font-weight: 400; }
+  .wk-tree-legend { display: none; }
+}
+
+/* ---------- Phones ----------
+   A 52 px HUD (Gains and rate stacked, streak over the Pump bar, exit and
+   sound), the tab bar at the bottom, and a half-sheet over it. The scene
+   sits in what's left, so the lifter and ring stay in view. */
+@media (max-width: 699px) {
+  .wk-root {
+    --hud-h: 52px;
+    --tab-h: 64px;
+    --sheet-h: 47vh;
+    --sheet-h: 47dvh;
+  }
+  .wk-root.has-panel .wk-scene { right: 0; bottom: calc(var(--tab-h) + var(--sheet-h)); }
+
+  .wk-hud { gap: 8px; padding: 0 8px; }
+  .wk-exit { width: 36px; padding: 0; }
+  .wk-exit-text { display: none; }
+  .wk-gains { flex-direction: column; align-items: flex-start; gap: 1px; }
+  .wk-big-num { font-size: 1.3rem; }
+  .wk-gains-icon { width: 22px; height: 11px; }
+  .wk-rate { padding: 0; border: 0; font-size: 0.6875rem; line-height: 1; }
+  .wk-hud-stats,
+  .wk-meetbar,
+  .wk-fs { display: none; }
+  .wk-hud-mid { flex-direction: column; align-items: center; gap: 5px; }
+  .wk-streak { padding: 3px 8px 2px; font-size: 0.625rem; box-shadow: 2px 2px 0 var(--wk-line); }
+  .wk-streak b { font-size: 0.875rem; }
+  .wk-streak small { display: none; }
+  .wk-lock { left: auto; right: -14px; top: -9px; translate: none; padding: 0 4px; font-size: 0.5rem; }
+  .wk-pump { width: min(150px, 100%); }
+  .wk-pump-label {
+    display: grid;
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    place-items: center;
+    color: var(--wk-cream);
+    font-size: 0.5rem;
+    -webkit-text-stroke: 2.5px var(--wk-line);
+    paint-order: stroke fill;
+    pointer-events: none;
+  }
+  .wk-pump-bar { height: 13px; border-width: 2px; box-shadow: 0 0 0 1.5px var(--wk-paper); }
+  .wk-controls { gap: 4px; }
+  .wk-toggle { width: 34px; height: 34px; }
+
+  /* The tab bar. */
+  .wk-dock {
     left: 0;
     right: 0;
-    top: auto;
     bottom: 0;
-    width: auto;
-    flex-direction: row;
-    gap: 0;
-    padding: 6px;
-    background: var(--wk-glass);
-    -webkit-backdrop-filter: blur(14px);
-    backdrop-filter: blur(14px);
-    border-top: 1px solid var(--border-strong);
+    height: var(--tab-h);
+    gap: 6px;
+    padding: 7px 8px 9px;
+    border-top: 2.5px solid var(--wk-line);
+    background: var(--wk-board);
   }
-  .wk-tile {
-    flex: 1 1 0;
-    grid-template-columns: 1fr;
-    justify-items: center;
-    gap: 0;
-    min-height: 52px;
-    padding: 4px 2px;
-    border-color: transparent;
-    background: transparent;
-    box-shadow: none;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-    text-align: center;
-  }
-  .wk-tile.is-open { background: var(--surface-hover); box-shadow: inset 0 -2px 0 var(--accent); border-color: transparent; }
-  .wk-tile-icon { display: none; }
-  .wk-tile-label { font-size: 0.8125rem; }
-  .wk-tile-sub { max-width: 100%; font-size: 0.6875rem; }
-  .wk-dot { top: 4px; right: 6px; }
+  .wk-tile { flex: 1 1 0; min-width: 0; height: auto; gap: 6px; padding: 0 6px; box-shadow: 0 3px 0 var(--wk-line); }
+  .wk-tile:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--wk-line); }
+  .wk-tile-icon { width: 28px; height: 28px; }
+  .wk-tile-icon .wk-medal { width: 28px; height: 28px; font-size: 0.6875rem; }
+  .wk-tree-icon { width: 26px; height: 26px; }
+  .wk-tile-label { font-size: 0.8125rem; line-height: 1.15; }
+  .wk-tile-sub { display: block; overflow: hidden; color: var(--wk-muted-ink); font-size: 0.6875rem; font-weight: 600; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
+  .wk-tile.is-open .wk-tile-sub { color: var(--wk-ink); }
+  .wk-dot { top: -6px; right: -5px; width: 13px; height: 13px; border-width: 2px; }
 
-  .wk-flyout {
-    left: 0;
-    right: 0;
+  /* The half-sheet. */
+  .wk-drawer {
     top: auto;
-    bottom: 64px;
-    width: auto;
-    max-height: 62cqh;
-    border-radius: var(--r-lg) var(--r-lg) 0 0;
-    border-bottom: 0;
-    animation-name: wk-up;
-  }
-  @keyframes wk-up { from { opacity: 0; transform: translateY(12px); } }
-  .wk-tree {
     left: 0;
-    right: 0;
-    top: 8px;
-    bottom: 64px;
-    max-width: none;
-    border-radius: var(--r-lg) var(--r-lg) 0 0;
-    border-bottom: 0;
-    animation-name: wk-up;
+    width: auto;
+    bottom: var(--tab-h);
+    height: var(--sheet-h);
+    border-left: 0;
+    border-top: 2.5px solid var(--wk-line);
+    border-radius: 12px 12px 0 0;
+    box-shadow: 0 -3px 0 rgba(20, 18, 16, 0.45);
+    animation-name: wk-sheet-in;
   }
-  .wk-tree-head { padding-top: var(--sp-2); }
-  .wk-tree-head h2 { font-size: 1.2rem; }
-  .wk-tree-sub { font-size: 0.75rem; }
-  .wk-tree-body { gap: var(--sp-2); padding: 0 var(--sp-3) var(--sp-3); }
-  .wk-tree-name { font-size: 1.15rem; }
-  .wk-tree-buy { margin-top: 2px; }
+  @keyframes wk-sheet-in { from { transform: translateY(100%); } }
+  .wk-flyout-head { padding: 8px 8px 4px 14px; }
+  .wk-flyout-head h2 { font-size: 1rem; }
+  .wk-close { width: 36px; height: 36px; }
+  .wk-panel { padding: 4px 12px 14px; }
+  .wk-meet-progress { display: flex; }
+
+  /* Skill tree: no legend row (Gains are in the HUD, "ready" is on the tab),
+     and a one-line Buy bar in place of the tall card. */
+  .wk-tree-legend { display: none; }
+  .wk-tree-body { gap: 8px; padding: 0 10px 10px; }
+  .wk-tree-card {
+    height: 64px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
+    align-content: center;
+    column-gap: 10px;
+    row-gap: 1px;
+    padding: 6px 8px 6px 12px;
+    overflow: hidden;
+  }
+  .wk-tree-kind,
+  .wk-tree-stats,
+  .wk-tree-need,
+  .wk-tree-cost,
+  .wk-buy-name { display: none; }
+  .wk-buy-cost { display: inline; }
+  .wk-tree-name { grid-column: 1; overflow: hidden; font-size: 0.95rem; text-overflow: ellipsis; white-space: nowrap; }
+  .wk-tree-line { grid-column: 1; display: block; margin: 0; overflow: hidden; color: var(--wk-muted-ink); font-size: 0.75rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+  .wk-tree-buy { grid-column: 2; grid-row: 1 / span 2; margin: 0; padding: 0; }
+  .wk-tree-card .wk-buy { min-width: 0; min-height: 44px; padding-inline: 0.9rem; font-family: var(--wk-display); font-weight: 400; }
   .wk-meet { padding: var(--sp-4) var(--sp-3); }
 }
+
+/* Drop Set: a warm vignette breathes round the scene's edges. */
+.wk-root.is-drop .wk-scene::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 29;
+  pointer-events: none;
+  box-shadow: inset 0 0 70px 6px rgba(249, 115, 22, 0.45);
+  animation: wk-vignette 0.9s ease-in-out infinite alternate;
+}
+@keyframes wk-vignette { from { opacity: 0.55; } }
 
 @media (prefers-reduced-motion: reduce) {
   /* The approach ring stays: it is the timing cue, not decoration. Scale
@@ -1638,13 +1902,6 @@
   box-shadow: 0 0 0 2px #ff6a3d;
 }
 
-/* The Pump meter: a slim bar under the streak pill. */
-.wk-pump { display: flex; align-items: center; gap: 8px; width: 100%; height: 14px; }
-.wk-pump-label { flex: none; width: 3.9rem; color: var(--text-muted); font-size: 0.6875rem; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; }
-.wk-pump-bar { flex: 1; height: 5px; border-radius: var(--r-pill); background: var(--surface-hover); overflow: hidden; }
-.wk-pump-bar span { display: block; width: 0; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #ff9d2e, #ff4d2e); }
-.wk-pump.is-drop .wk-pump-label { color: #ff6a3d; }
-.wk-pump.is-drop .wk-pump-bar { box-shadow: 0 0 8px rgba(255, 90, 50, 0.7); }
 
 /* Drop Set: a flash on every beat (the game drives its opacity). */
 .wk-strobe { position: absolute; inset: 0; z-index: 30; pointer-events: none; opacity: 0; background: radial-gradient(circle at 50% 60%, rgba(255, 255, 255, 0.9), rgba(255, 120, 60, 0.6) 70%); mix-blend-mode: screen; }
@@ -1753,3 +2010,12 @@
 .wk-bot.is-t4 img, .wk-bot.is-t5 img, .wk-bot.is-t6 img { filter: var(--tint) drop-shadow(0 8px 6px rgba(30, 50, 20, 0.25)); }
 /* Overheating shows red whatever the tier. */
 .wk-bot.is-hot.is-t4 img, .wk-bot.is-hot.is-t5 img, .wk-bot.is-hot.is-t6 img { filter: sepia(1) saturate(5) hue-rotate(-35deg) brightness(0.95) drop-shadow(0 0 8px rgba(255, 70, 40, 0.75)); }
+
+/* Reduce Motion: drawers appear in place, the scene resizes without easing,
+   and the Drop Set pulse and vignette hold still. */
+@media (prefers-reduced-motion: reduce) {
+  .wk-scene { transition: none; }
+  .wk-drawer { animation: none; }
+  .wk-pump.is-drop .wk-pump-bar { animation: none; box-shadow: 0 0 0 3px var(--wk-orange); }
+  .wk-root.is-drop .wk-scene::after { animation: none; }
+}

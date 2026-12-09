@@ -22,7 +22,7 @@ export type Stage = {
   /** Lifter box, px from the scene's left edge. */
   lifterL: number;
   lifterR: number;
-  /** Panels that sit on the floor (sound controls, the phone tab bar), scene px. */
+  /** Panels that sit on the floor (the desktop dock), scene px. */
   blocks: { l: number; r: number; top: number }[];
   /** Base robot height (a tier-1.0 robot at the front), px. */
   rh: number;

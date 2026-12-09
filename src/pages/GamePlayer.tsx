@@ -1,5 +1,5 @@
-import { Fragment, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { RefObject } from 'react';
+import { Fragment, Suspense, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useParams } from 'react-router-dom';
 import { gameBySlug } from '../data/games';
 import type { Game } from '../data/games';
@@ -39,35 +39,24 @@ function useQuietSiteMusic(active: boolean) {
   );
 }
 
-/** A React game fills the window under the nav, edge to edge. The stage
-    measures the scrollbar and the nav so the bleed matches the visible width
-    (as the nav's own bleed does), then scrolls itself up under the nav. */
-function useFullBleed(stage: RefObject<HTMLDivElement | null>, active: boolean) {
-  useLayoutEffect(() => {
-    const el = stage.current;
-    if (!active || !el) return;
-    const measure = () => {
-      const nav = document.querySelector<HTMLElement>('.tab-bar');
-      el.style.setProperty('--sbw', `${window.innerWidth - document.documentElement.clientWidth}px`);
-      el.style.setProperty('--nav-h', `${nav ? nav.offsetHeight : 0}px`);
-    };
-    measure();
-    const nav = document.querySelector<HTMLElement>('.tab-bar');
-    /* offsetTop, not the bounding box: the route's enter animation may still
-       be translating the page. */
-    let y = 0;
-    for (let n: HTMLElement | null = el; n; n = n.offsetParent as HTMLElement | null) y += n.offsetTop;
-    window.scrollTo({ top: y - (nav ? nav.offsetHeight : 0), behavior: 'instant' });
-    window.addEventListener('resize', measure);
-    return () => window.removeEventListener('resize', measure);
-  }, [stage, active]);
+/** A React game, once started, takes over the whole window: the stage is
+    portalled to <body> (so no page transform can pin it) and fixed over the
+    site nav and footer, and the page behind it stops scrolling. The game
+    draws its own way out. */
+function useTakeover(active: boolean) {
+  useEffect(() => {
+    if (!active) return;
+    const html = document.documentElement;
+    html.classList.add('has-game-takeover');
+    return () => html.classList.remove('has-game-takeover');
+  }, [active]);
 }
 
 function Stage({ game: g, onStart }: { game: Game; onStart?: () => void }) {
   const [running, setRunning] = useState(false);
   const stage = useRef<HTMLDivElement>(null);
   useQuietSiteMusic(running);
-  useFullBleed(stage, running && g.kind === 'react');
+  useTakeover(running && g.kind === 'react');
 
   if (g.status !== 'playable') {
     return (
@@ -127,12 +116,13 @@ function Stage({ game: g, onStart }: { game: Game; onStart?: () => void }) {
   }
 
   const Component = gameComponents[g.slug];
-  return (
+  return createPortal(
     <div className="game-stage is-running is-react is-full" ref={stage}>
       <Suspense fallback={<p className="game-stage-note">Loading…</p>}>
         {Component ? <Component /> : <p className="game-stage-note">This game is missing.</p>}
       </Suspense>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

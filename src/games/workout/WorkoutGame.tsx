@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AnimationEvent, KeyboardEvent, PointerEvent, ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import type { Judge, MeetResult, MedalId, NodeId, State } from './engine';
 import {
   BEAT_MS,
@@ -48,7 +49,6 @@ import {
   robotVisible,
   SAVE_KEY,
   streakBonus,
-  streakCap,
   tapesUnlocked,
   TREE,
   treeNode,
@@ -100,6 +100,18 @@ import { createFx } from './fx';
 import type { Fx } from './fx';
 import './workout.css';
 import './icons.css';
+
+/* The game's own type: Bungee for big numbers and headers, Space Grotesk for
+   labels. Loaded once, only when the game mounts. */
+const FONTS = 'https://fonts.googleapis.com/css2?family=Bungee&family=Space+Grotesk:wght@500;600;700&display=swap';
+function loadFonts() {
+  if (typeof document === 'undefined' || document.getElementById('wk-fonts')) return;
+  const l = document.createElement('link');
+  l.id = 'wk-fonts';
+  l.rel = 'stylesheet';
+  l.href = FONTS;
+  document.head.appendChild(l);
+}
 
 const icon = import.meta.glob('./art/icons/*.webp', { eager: true, import: 'default' }) as Record<string, string>;
 const iconSet = (n: string) => ({ src: icon[`./art/icons/${n}.webp`], srcSet: `${icon[`./art/icons/${n}@2x.webp`]} 2x` });
@@ -164,6 +176,7 @@ const ROBOT_CYCLE_MAX = 5;
 const reduced = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 type Floater = { id: number; text: string; kind: 'perfect' | 'good' | 'off' | 'robot'; x: number };
+const STAMP: Record<Judge, string> = { perfect: 'PERFECT!', good: 'GOOD', off: 'MISS' };
 type Tab = 'robots' | 'tree' | 'meet';
 type Hot = { idx: number; tier: number; until: number };
 
@@ -251,7 +264,7 @@ function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () =
 
   const [lowered, setLowered] = useState(false);
   const [stamp, setStamp] = useState<{ id: number; judge: Judge } | null>(null);
-  const [shock, setShock] = useState(0);
+  const [shock, setShock] = useState<{ id: number; judge: Judge } | null>(null);
   const [floaters, setFloaters] = useState<Floater[]>([]);
   const [panel, setPanel] = useState<Tab | null>(null);
   const [fs, setFs] = useState(false);
@@ -305,7 +318,8 @@ function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () =
   meetRef.current = meet !== null;
 
   const root = useRef<HTMLDivElement>(null);
-  const scoreRef = useRef<HTMLElement>(null);
+  const gainsEl = useRef<HTMLSpanElement>(null);
+  const target = useRef<HTMLDivElement>(null);
   const gym = useRef<HTMLDivElement>(null);
   const scene = useRef<HTMLDivElement>(null);
   const [stage, setStage] = useState<Stage | null>(null);
@@ -475,9 +489,24 @@ function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () =
       const id = ++ids.current;
       setStamp({ id, judge: j.judge });
       float(`+${fmt(r.gain)}`, j.judge);
+      /* The ring answers the tap: a gold burst on Perfect, a white one on Good, a red shake on a miss. */
+      if (j.judge !== 'off') setShock({ id, judge: j.judge });
+      else
+        target.current?.animate(
+          reduced()
+            ? [{ borderColor: 'var(--wk-red)' }, { borderColor: 'var(--wk-red)', offset: 0.7 }, {}]
+            : [{ translate: '0 0', borderColor: 'var(--wk-red)' }, { translate: '-5px 0' }, { translate: '5px 0' }, { translate: '-3px 0', borderColor: 'var(--wk-red)' }, { translate: '0 0' }],
+          { duration: 280 },
+        );
+      /* The Gains number pops on every rep, and flashes gold on a Perfect. */
+      const pop: Keyframe[] = reduced() ? [{}, {}] : [{ transform: 'scale(1)' }, { transform: 'scale(1.18)', offset: 0.4 }, { transform: 'scale(1)' }];
+      if (j.judge === 'perfect') {
+        pop[0].color = 'var(--wk-gold)';
+        pop[pop.length - 2].color = 'var(--wk-gold)';
+      }
+      gainsEl.current?.animate(pop, { duration: j.judge === 'perfect' ? 260 : 140, easing: 'ease-out' });
       if (j.judge === 'perfect') {
         fx.current?.chalk(HANDS.map((p) => at(gym.current, p)).filter((p) => p !== null));
-        setShock(id);
         if (!reduced()) shake.current?.animate([{ transform: 'none' }, { transform: 'translateY(2px)' }, { transform: 'none' }], { duration: 140 });
       }
       /* Squash and stretch: the bar lands, the drawing gives a little and
@@ -495,11 +524,13 @@ function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () =
         if (h) fx.current?.sweat(h.x, h.y, r.s.streak >= SWEAT_AT * 2 ? 2 : 1);
       }
       if (r.broke > 0 && pill.current) {
+        /* A broken streak: the tag shakes and flashes red (a 5+ streak), or just dims. */
+        const red = r.broke >= 5 ? { backgroundColor: 'var(--wk-red)', color: '#fff' } : {};
         pill.current.animate(
           reduced()
-            ? [{ opacity: 1 }, { opacity: 0.4 }, { opacity: 1 }]
-            : [{ transform: 'none' }, { transform: 'translateX(-4px)' }, { transform: 'translateX(4px)' }, { transform: 'none' }],
-          { duration: 260 },
+            ? [{ opacity: 1, ...red }, { opacity: 0.5, ...red }, { opacity: 1 }]
+            : [{ translate: '0 0', ...red }, { translate: '-4px 0', ...red }, { translate: '4px 0', ...red }, { translate: '-2px 0' }, { translate: '0 0' }],
+          { duration: r.broke >= 5 ? 320 : 200 },
         );
       }
       if (cur.sound) {
@@ -713,6 +744,8 @@ function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () =
     };
   }, []);
 
+  useEffect(loadFonts, []);
+
   /* The particle pool lives for as long as the game does. */
   useEffect(() => {
     if (!fxLayer.current) return;
@@ -861,15 +894,6 @@ function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () =
     else void stage?.requestFullscreen().catch(() => {});
   };
 
-  /* The shop tiles sit under the score panel, whose height changes. */
-  useEffect(() => {
-    const el = scoreRef.current;
-    if (!el || typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(() => root.current?.style.setProperty('--score-h', `${el.offsetHeight + 12}px`));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-
   /* The robots' turf: the stage, the lifter, and panels that sit on the floor. */
   useEffect(() => {
     const el = scene.current;
@@ -879,7 +903,7 @@ function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () =
       const sc = el.getBoundingClientRect();
       const lf = gym.current?.getBoundingClientRect();
       if (!lf || !sc.width) return;
-      const blocks = [...(root.current?.querySelectorAll<HTMLElement>('.wk-controls, .wk-tiles') ?? [])]
+      const blocks = [...(root.current?.querySelectorAll<HTMLElement>('.wk-dock') ?? [])]
         .map((b) => b.getBoundingClientRect())
         .filter((r) => r.width && r.bottom > sc.bottom - 40)
         .map((r) => ({ l: r.left - sc.left, r: r.right - sc.left, top: r.top - sc.top }));
@@ -905,22 +929,16 @@ function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () =
     };
   }, []);
 
-  /* On narrow stages the shop sheet would hide the first robot: close it once. */
-  const hadRobots = useRef(robotCount(s) > 0);
-  useEffect(() => {
-    const has = robotCount(s) > 0;
-    if (has && !hadRobots.current && (root.current?.clientWidth ?? 1000) < 700) setPanel(null);
-    hadRobots.current = has;
-  }, [s]);
-
   /* Escape closes an open shop panel. */
   useEffect(() => {
     if (!panel) return;
     const esc = (e: globalThis.KeyboardEvent) => {
       if (e.key !== 'Escape') return;
+      /* A battle (the Daily runs inside the Meet drawer) handles its own keys. */
+      if (root.current?.querySelector('.wk-overlay')) return;
       setPanel(null);
-      /* Focus was inside the closed panel: hand it back to the lifter. */
-      if (!document.activeElement || document.activeElement === document.body || root.current?.querySelector('.wk-tree, .wk-flyout')?.contains(document.activeElement))
+      /* Focus was inside the closed drawer: hand it back to the lifter. */
+      if (!document.activeElement || document.activeElement === document.body || root.current?.querySelector('.wk-drawer')?.contains(document.activeElement))
         window.setTimeout(() => gym.current?.focus({ preventScroll: true }), 0);
     };
     window.addEventListener('keydown', esc);
@@ -940,7 +958,6 @@ function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () =
   const open = meetOpen(s);
   const progress = Math.min(1, s.runGains / req);
   const bonus = streakBonus(s);
-  const capBonus = streakCap(s) * 0.1;
   const bots = stage ? layoutBots(s.robots, stage) : [];
   botsRef.current = bots;
   const hotBot = hot ? bots[hot.idx] : undefined;
@@ -965,13 +982,14 @@ function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () =
   const nextCost = TREE.filter((n) => n.kind !== 'root' && nodeCost(s, n.id) > s.gains).reduce((m, n) => Math.min(m, nodeCost(s, n.id)), Infinity);
   const canRobot = ROBOTS.some((_, t) => robotVisible(s, t) && s.gains >= robotCost(t, s.robots[t], s));
 
+  const modelS = s.robots[0] >= MODEL_S_AT;
   const tiles: { id: Tab; label: string; sub: string; dot: boolean; icon: ReactNode }[] = [
     {
       id: 'robots',
       label: 'Robots',
       sub: robotCount(s) ? `${robotCount(s)} · +${fmtRate(robotRate(s))}/s` : `First one ${robotCost(0, 0)}`,
       dot: canRobot,
-      icon: <img className="wk-head-icon" {...iconSet('robot-head')} alt="" draggable={false} />,
+      icon: <RoboHead src={sprite(modelS ? 'srobot-1' : 'robot-1')} />,
     },
     {
       id: 'tree',
@@ -995,16 +1013,43 @@ function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () =
     },
   ];
   const TITLES: Record<Tab, string> = { robots: 'Robots', tree: 'Skill Tree', meet: meetName(s.meet) };
+  const streakTier = synced ? ' is-lock' : s.streak >= 5 ? ' is-hot' : s.streak > 0 ? ' is-on' : '';
 
+  /* Space lifts from anywhere in the game, so shopping in a drawer never
+     stops the set; Enter still presses whatever button has focus. Text
+     fields and the battle and away dialogs keep their own keys. */
   const onRootKey = (e: KeyboardEvent) => {
     const t = e.target as HTMLElement;
-    if (t.closest('button, a, input, [role="dialog"]') && t !== gym.current) return;
+    if (t.closest('input, textarea, select, [role="dialog"]')) return;
+    if (t !== gym.current && t.closest('button, a')) {
+      if (e.key !== ' ') return;
+      e.preventDefault();
+      if (!e.repeat) onTap(e.timeStamp);
+      return;
+    }
     onKey(e);
   };
 
+  const meetProgress = (
+    <>
+      <span className="wk-meetbar-text">
+        <strong>{meetName(s.meet)}</strong>
+        <span>{open ? 'is open' : `${fmt(s.runGains)} / ${fmt(req)}`}</span>
+      </span>
+      <span className="wk-bar" aria-hidden="true">
+        <span style={{ width: `${progress * 100}%` }} />
+      </span>
+    </>
+  );
+
   return (
-    <div ref={root} className={`wk-root${panel ? ' has-panel' : ''}${fs ? ' is-fs' : ''}${dropOn ? ' is-drop' : ''}`} onKeyDown={onRootKey}>
-      {/* The scene: the whole stage is the tap target. UI sits above it. */}
+    <div
+      ref={root}
+      className={`wk-root${panel ? ` has-panel is-panel-${panel}` : ''}${fs ? ' is-fs' : ''}${dropOn ? ' is-drop' : ''}`}
+      onKeyDown={onRootKey}
+    >
+      {/* The scene: the whole stage is the tap target. It shrinks beside (or
+          above) an open drawer, so the lifter and the ring are never covered. */}
       <div className="wk-scene" ref={scene} onPointerDown={onPointer}>
         <GymBackdrop />
         <GymTV unlocked={tapesUnlocked(s)} interactive={s.reps > 0} paused={meet !== null} />
@@ -1019,13 +1064,13 @@ function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () =
           <div className="wk-shake" ref={shake}>
             <ChadSprite s={s} frame={1} className={lowered ? '' : 'is-on'} />
             <ChadSprite s={s} frame={2} className={lowered ? 'is-on' : ''} />
-            <div className="wk-target" aria-hidden="true">
+            <div className="wk-target" ref={target} aria-hidden="true">
               <div className="wk-approach" ref={ring} />
-              {shock > 0 && <div key={shock} className="wk-shock" />}
+              {shock && <div key={shock.id} className={`wk-shock is-${shock.judge}`} />}
             </div>
-            {stamp && stamp.judge !== 'off' && (
+            {stamp && (
               <span key={stamp.id} className={`wk-stamp is-${stamp.judge}`} aria-hidden="true">
-                {stamp.judge === 'perfect' ? 'PERFECT' : 'Good'}
+                {STAMP[stamp.judge]}
               </span>
             )}
             <div className="wk-floats" aria-hidden="true">
@@ -1046,7 +1091,6 @@ function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () =
               type="button"
               className={`wk-ghost${s.gains >= robotCost(0, 0) ? ' is-ready' : ''}`}
               onPointerDown={(e) => e.stopPropagation()}
-              onKeyDown={(e) => e.stopPropagation()}
               onClick={() => (s.gains >= robotCost(0, 0) ? buyFirstRobot() : setPanel('robots'))}
             >
               <span className="wk-robot">
@@ -1084,7 +1128,6 @@ function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () =
             aria-label="Vent the overheating robot"
             style={{ left: hotBot.x, bottom: hotBot.bottom, height: hotBot.height, zIndex: 50 }}
             onPointerDown={(e) => e.stopPropagation()}
-            onKeyDown={(e) => e.stopPropagation()}
             onClick={vent}
           >
             <i className="wk-steam" />
@@ -1102,70 +1145,101 @@ function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () =
         {s.reps === 0 && <p className="wk-hint">Tap anywhere when the shrinking ring meets the gold one</p>}
       </div>
 
-      {/* Score, top left */}
-      <section className="wk-score" aria-label="Score" ref={scoreRef}>
-        <div className="wk-score-head">
-          <span className="wk-label">Gains</span>
-          <span className="wk-big-num">{fmt(s.gains)}</span>
-        </div>
-        <div className="wk-score-stats">
-          <span>
-            <b>+{fmtRate(perSec)}</b>/s
+      {/* The HUD: one slim bar across the top. */}
+      <section className="wk-hud" aria-label="Score">
+        <Link to="/games" className="wk-exit" aria-label="Leave the game, back to all games">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M19 12H5M11 6l-6 6 6 6" />
+          </svg>
+          <span className="wk-exit-text">Games</span>
+        </Link>
+        <div className="wk-gains">
+          <span className="wk-gains-row">
+            <span className="visually-hidden">Gains: </span>
+            <span className="wk-big-num" ref={gainsEl}>
+              {fmt(s.gains)}
+            </span>
+            <svg className="wk-gains-icon" viewBox="0 0 32 16" width="28" height="14" aria-hidden="true">
+              <rect x="1" y="3" width="5" height="10" rx="1.5" />
+              <rect x="6" y="1" width="5" height="14" rx="1.5" />
+              <rect x="11" y="6.5" width="10" height="3" />
+              <rect x="21" y="1" width="5" height="14" rx="1.5" />
+              <rect x="26" y="3" width="5" height="10" rx="1.5" />
+            </svg>
           </span>
+          <span className="wk-rate">+{fmtRate(perSec)}/s</span>
+        </div>
+        <div className="wk-hud-stats">
           <span>
             1RM <b>{maxLb(s)} lb</b>
           </span>
-          <span>
-            Medals <b>{s.medals}</b>
+          <span className="wk-hud-medals" title="Medals">
+            <img {...iconSet('medal')} alt="" draggable={false} />
+            <b>{s.medals}</b>
+            <span className="visually-hidden"> medals</span>
           </span>
         </div>
-        <div className="wk-streak-row">
-        <span
-          ref={pill}
-          className={`wk-streak${s.streak > 0 ? ' is-on' : ''}`}
-          style={{ ['--glow' as string]: String(Math.min(1, bonus / capBonus)) }}
-        >
-          Streak {s.streak} · +{Math.round(bonus * 100)}%
-        </span>
-        {synced && <span className="wk-lock">Lockstep +{lockPct}%</span>}
-        </div>
-        <div
-          className={`wk-pump${dropOn ? ' is-drop' : ''}`}
-          role="progressbar"
-          aria-label="Pump meter"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={dropOn ? 100 : Math.round(pump.current * 100)}
-          aria-valuetext={dropOn ? 'Drop Set on' : undefined}
-        >
-          <span className="wk-pump-label">{dropOn ? 'Drop Set' : 'Pump'}</span>
-          <span className="wk-pump-bar">
-            <span ref={pumpBar} />
+
+        <div className="wk-hud-mid">
+          <span className="wk-streak-wrap">
+            <span ref={pill} className={`wk-streak${streakTier}`}>
+              <span className="wk-streak-label">Streak</span> <b>{s.streak}</b>
+              <small> +{Math.round(bonus * 100)}%</small>
+            </span>
+            {synced && <span className="wk-lock">Lockstep +{lockPct}%</span>}
           </span>
+          <div
+            className={`wk-pump${dropOn ? ' is-drop' : ''}`}
+            role="progressbar"
+            aria-label="Pump meter"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={dropOn ? 100 : Math.round(pump.current * 100)}
+            aria-valuetext={dropOn ? 'Drop Set on' : undefined}
+          >
+            <span className="wk-pump-label">{dropOn ? `Drop Set ×${DROP_PERFECT_MULT}!` : 'Pump'}</span>
+            <span className="wk-pump-bar">
+              <span className="wk-pump-fill" ref={pumpBar} />
+              <span className="wk-pump-ticks" />
+            </span>
+          </div>
         </div>
-        <div className="wk-progress">
-          <div className="wk-progress-text">
-            <strong>{meetName(s.meet)}</strong>
-            <span>{open ? 'is open' : `${fmt(s.runGains)} / ${fmt(req)}`}</span>
-          </div>
-          <div className="wk-bar" role="progressbar" aria-label={`Progress to the ${meetName(s.meet)}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)}>
-            <span style={{ width: `${progress * 100}%` }} />
-          </div>
-          {open && !meet && (
-            <button type="button" className="btn btn-solid wk-enter" onClick={enterMeet}>
-              Enter the meet
-            </button>
+
+        <button
+          type="button"
+          className={`wk-meetbar${open ? ' is-open' : ''}`}
+          aria-label={`${meetName(s.meet)}: ${open ? 'open' : `${fmt(s.runGains)} of ${fmt(req)} Gains`}. Open the Meet tab.`}
+          aria-expanded={panel === 'meet'}
+          onClick={() => setPanel((p) => (p === 'meet' ? null : 'meet'))}
+        >
+          {meetProgress}
+        </button>
+
+        <div className="wk-controls">
+          <Toggle on={s.music} label="Music" onClick={() => commit({ ...s, music: !s.music }, true)}>
+            <path d="M9 18V5l11-2v13" />
+            <circle cx="6" cy="18" r="3" />
+            <circle cx="17" cy="16" r="3" />
+          </Toggle>
+          <Toggle on={s.sound} label="Sound effects" onClick={() => commit({ ...s, sound: !s.sound }, true)}>
+            <path d="M11 5 6 9H2v6h4l5 4V5z" />
+            {s.sound ? <path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14" /> : <path d="m16 9 6 6m0-6-6 6" />}
+          </Toggle>
+          {canFs && (
+            <Toggle on={fs} label="Full screen" onClick={toggleFs} className="wk-fs">
+              {fs ? <path d="M9 3v6H3M15 3v6h6M9 21v-6H3M15 21v-6h6" /> : <path d="M3 9V3h6M21 9V3h-6M3 15v6h6M21 15v6h-6" />}
+            </Toggle>
           )}
         </div>
       </section>
 
-      {/* Shop tiles down the left (a bottom bar on phones) */}
-      <nav className="wk-tiles" aria-label="Shop">
+      {/* The shop: a dock bottom left (a tab bar on phones). */}
+      <nav className="wk-dock" aria-label="Shop">
         {tiles.map((t) => (
           <button
             key={t.id}
             type="button"
-            className={`wk-tile${panel === t.id ? ' is-open' : ''}${t.dot ? ' is-ready' : ''}`}
+            className={`wk-tile is-${t.id}${panel === t.id ? ' is-open' : ''}${t.dot ? ' is-ready' : ''}`}
             aria-expanded={panel === t.id}
             aria-controls={t.id === 'tree' ? 'wk-tree' : 'wk-flyout'}
             onClick={() => setPanel((p) => (p === t.id ? null : t.id))}
@@ -1183,11 +1257,11 @@ function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () =
       </nav>
 
       {panel && panel !== 'tree' && (
-        <section className="wk-flyout" id="wk-flyout" aria-label={TITLES[panel]}>
+        <section className="wk-drawer wk-flyout" id="wk-flyout" aria-label={TITLES[panel]}>
           <header className="wk-flyout-head">
             <h2>{TITLES[panel]}</h2>
             <button type="button" className="wk-close" aria-label="Close" onClick={() => setPanel(null)}>
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
                 <path d="M6 6l12 12M18 6 6 18" />
               </svg>
             </button>
@@ -1203,10 +1277,10 @@ function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () =
                   robotVisible(s, t) ? (
                     <Card
                       key={r.name}
-                      icon={<img className={`wk-card-robot is-t${t}`} src={sprite(t === 0 && s.robots[0] >= MODEL_S_AT ? 'srobot-1' : 'robot-1')} alt="" />}
-                      name={t === 0 && s.robots[0] >= MODEL_S_AT ? 'Robo-Helper Model S' : r.name}
+                      icon={<img className={`wk-card-robot is-t${t}`} src={sprite(t === 0 && modelS ? 'srobot-1' : 'robot-1')} alt="" />}
+                      name={t === 0 && modelS ? 'Robo-Helper Model S' : r.name}
                       owned={s.robots[t]}
-                      effect={`+${fmt(Math.max(1, Math.round(r.out * robotMult(s))))} every ${cycleS} s each${t === 0 && s.robots[0] < MODEL_S_AT ? ` · Model S at ${MODEL_S_AT}` : ''}`}
+                      effect={`+${fmt(Math.max(1, Math.round(r.out * robotMult(s))))} every ${cycleS} s each${t === 0 && !modelS ? ` · Model S at ${MODEL_S_AT}` : ''}`}
                       cost={robotCost(t, s.robots[t], s)}
                       gains={s.gains}
                       onBuy={() => buy(buyRobot(sRef.current, t), `Bought a ${r.name}. You have ${sRef.current.robots[t] + 1}.`)}
@@ -1218,8 +1292,10 @@ function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () =
 
             {!meet && panel === 'meet' && (
               <div className="wk-meet-tab">
+                {/* On phones the HUD has no room for these: the Meet tab carries them. */}
+                <div className={`wk-meet-progress${open ? ' is-open' : ''}`}>{meetProgress}</div>
                 <p className="wk-panel-lead">
-                  Opens at <strong>{fmt(req)}</strong> Gains this run. Three attempts on the platform: stop the needle in the green.
+                  Opens at <strong>{fmt(req)}</strong> Gains this run. A Pokémon-style battle against this meet's rival: win the throw, pick the weight, stop the needle in the green.
                 </p>
                 <dl className="wk-facts">
                   <div>
@@ -1239,6 +1315,9 @@ function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () =
                     </div>
                   )}
                 </dl>
+                <button type="button" className="btn btn-solid wk-big" disabled={!open} onClick={enterMeet}>
+                  {open ? `Enter the ${meetName(s.meet)}` : `${fmt(Math.max(0, req - s.runGains))} Gains to go`}
+                </button>
                 <p className="wk-meet-note">
                   Entering ends this run: Gains, equipment, robots and technique reset. Medals stay, and each adds +10% to all Gains. Placing at the first meets unlocks perks.
                 </p>
@@ -1249,12 +1328,9 @@ function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () =
                     ))}
                   </ul>
                 )}
+                <Daily s={s} onSave={(rec) => commit(withDaily(sRef.current, rec), true)} announce={announce} />
                 <Locker s={s} onPick={(skin) => commit({ ...sRef.current, skin }, true)} />
                 <PosterButton s={s} />
-                <Daily s={s} onSave={(rec) => commit(withDaily(sRef.current, rec), true)} announce={announce} />
-                <button type="button" className="btn btn-solid wk-big" disabled={!open} onClick={enterMeet}>
-                  {open ? `Enter the ${meetName(s.meet)}` : `${fmt(Math.max(0, req - s.runGains))} Gains to go`}
-                </button>
                 <div className="wk-settings">
                   {confirmReset ? (
                     <>
@@ -1279,24 +1355,6 @@ function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () =
       )}
 
       {panel === 'tree' && !meet && <SkillTree s={s} lifter={lifterSrc(s, 1)} onBuy={buyTreeNode} onBuyMedal={buyMedal} onClose={closeTree} />}
-
-      {/* Sound, bottom right (top right on phones) */}
-      <div className="wk-controls">
-        <Toggle on={s.music} label="Music" onClick={() => commit({ ...s, music: !s.music }, true)}>
-          <path d="M9 18V5l11-2v13" />
-          <circle cx="6" cy="18" r="3" />
-          <circle cx="17" cy="16" r="3" />
-        </Toggle>
-        <Toggle on={s.sound} label="Sound effects" onClick={() => commit({ ...s, sound: !s.sound }, true)}>
-          <path d="M11 5 6 9H2v6h4l5 4V5z" />
-          {s.sound ? <path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14" /> : <path d="m16 9 6 6m0-6-6 6" />}
-        </Toggle>
-        {canFs && (
-          <Toggle on={fs} label="Full screen" onClick={toggleFs}>
-            {fs ? <path d="M9 3v6H3M15 3v6h6M9 21v-6H3M15 21v-6h6" /> : <path d="M3 9V3h6M21 9V3h-6M3 15v6h6M21 15v6h-6" />}
-          </Toggle>
-        )}
-      </div>
 
       {meet && (
         <div className="wk-overlay is-battle">
@@ -1339,9 +1397,19 @@ function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () =
   );
 }
 
-function Toggle({ on, label, onClick, children }: { on: boolean; label: string; onClick: () => void; children: ReactNode }) {
+/* The Robots tab icon: the head of the robot drawing itself (Model S once
+   owned), cropped and clipped in CSS so no body shows. */
+function RoboHead({ src }: { src: string }) {
   return (
-    <button type="button" className={`wk-toggle${on ? ' is-on' : ''}`} aria-pressed={on} aria-label={label} title={`${label} ${on ? 'on' : 'off'}`} onClick={onClick}>
+    <span className="wk-robohead">
+      <img src={src} alt="" draggable={false} />
+    </span>
+  );
+}
+
+function Toggle({ on, label, onClick, children, className }: { on: boolean; label: string; onClick: () => void; children: ReactNode; className?: string }) {
+  return (
+    <button type="button" className={`wk-toggle${on ? ' is-on' : ''}${className ? ` ${className}` : ''}`} aria-pressed={on} aria-label={label} title={`${label} ${on ? 'on' : 'off'}`} onClick={onClick}>
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         {children}
       </svg>

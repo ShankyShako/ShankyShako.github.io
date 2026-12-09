@@ -2,7 +2,9 @@
    middle. Owned hexes are lit, available ones are outlined with their cost
    (and glow when affordable), the next step out is a "?" fog hex, and the
    rest stays hidden. Hover or focus shows a node's numbers in the stat card;
-   on touch the first tap only selects, and the card's Buy button buys.
+   a mouse click buys. On touch the first tap selects, and tapping the
+   selected hex again (or the card's Buy button) buys it. It opens as a
+   drawer beside the stage (a half-sheet on phones), so the lift goes on.
    The rules live in engine.ts (TREE, nodeState, buyNode, nodeInfo). */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
@@ -30,6 +32,8 @@ const Y0 = MIN_Y - SQ3 / 2;
 const K = 0.88;
 const S_MIN = 28;
 const S_MAX = 64;
+/** Below this box width (the phone half-sheet) the map fits the width only. */
+const NARROW = 560;
 
 const CELLS: { q: number; r: number }[] = [];
 for (let q = -RADIUS; q <= RADIUS; q++)
@@ -276,6 +280,8 @@ export function SkillTree({ s, lifter, onBuy, onBuyMedal, onClose }: Props) {
   const [layer, setLayer] = useState<'main' | 'medals'>('main');
   const [mpick, setMpick] = useState<MedalId>('memory');
   const lastPtr = useRef('mouse');
+  /** The hex shown in the card when this touch started: a second tap on it buys. */
+  const armed = useRef<string | null>(null);
   const els = useRef(new Map<NodeId, HTMLButtonElement>());
 
   useEffect(() => {
@@ -331,7 +337,25 @@ export function SkillTree({ s, lifter, onBuy, onBuyMedal, onClose }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const S = Math.max(S_MIN, Math.min(S_MAX, size.w / W_U, size.h / H_U));
+  /* The phone sheet is short: there the map fits the width (so labels stay
+     legible) and scrolls up and down; elsewhere it fits the box. */
+  /* Once the map has its real size, scroll that hex into view (the phone
+     sheet's map scrolls). Only the map's own box scrolls. */
+  const scrolled = useRef(false);
+  useLayoutEffect(() => {
+    if (scrolled.current || !size.w) return;
+    scrolled.current = true;
+    const el = els.current.get(pick ?? fallback);
+    const b = box.current;
+    const map = el?.offsetParent as HTMLElement | null;
+    if (!el || !b || !map) return;
+    b.scrollTop = map.offsetTop + el.offsetTop + el.offsetHeight / 2 - b.clientHeight / 2;
+    b.scrollLeft = map.offsetLeft + el.offsetLeft + el.offsetWidth / 2 - b.clientWidth / 2;
+    // Once, when the box is first measured.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [size.w]);
+
+  const S = Math.max(S_MIN, Math.min(S_MAX, size.w / W_U, size.w < NARROW ? Infinity : size.h / H_U));
   const px = (q: number, r: number) => {
     const p = at(q, r);
     return { x: (p.x - X0) * S, y: (p.y - Y0) * S };
@@ -341,8 +365,10 @@ export function SkillTree({ s, lifter, onBuy, onBuyMedal, onClose }: Props) {
 
   const activate = (id: NodeId) => {
     const touch = lastPtr.current === 'touch' || lastPtr.current === 'pen';
+    const again = armed.current === id;
+    armed.current = null;
     setPick(id);
-    if (!touch && canBuy(s, id)) onBuy(id);
+    if ((!touch || again) && canBuy(s, id)) onBuy(id);
   };
 
   const onArrow = (e: KeyboardEvent) => {
@@ -375,11 +401,14 @@ export function SkillTree({ s, lifter, onBuy, onBuyMedal, onClose }: Props) {
   const medalCan = canBuyMedalPerk(s, medal.id);
 
   return (
-    <section className={`wk-tree${isMedals ? ' is-medals' : ''}`} id="wk-tree" aria-label="Skill tree">
+    <section className={`wk-drawer wk-tree${isMedals ? ' is-medals' : ''}`} id="wk-tree" aria-label="Skill tree">
       <header className="wk-flyout-head wk-tree-head">
-        <div>
+        <div className="wk-tree-title">
           <h2>Skill Tree</h2>
-          <p className="wk-tree-sub">
+          <button type="button" className="wk-tree-pill" aria-pressed={isMedals} onClick={() => setLayer(isMedals ? 'main' : 'medals')}>
+            Medals
+          </button>
+          <p className={`wk-tree-sub${isMedals ? '' : ' wk-tree-legend'}`}>
             {isMedals ? (
               <>
                 <span>
@@ -398,9 +427,6 @@ export function SkillTree({ s, lifter, onBuy, onBuyMedal, onClose }: Props) {
               </>
             )}
           </p>
-          <button type="button" className="wk-tree-pill" aria-pressed={isMedals} onClick={() => setLayer(isMedals ? 'main' : 'medals')}>
-            Medals
-          </button>
         </div>
         <button type="button" className="wk-close" aria-label="Close the skill tree" onClick={onClose}>
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
@@ -448,14 +474,17 @@ export function SkillTree({ s, lifter, onBuy, onBuyMedal, onClose }: Props) {
                     aria-describedby={mpick === m.id ? 'wk-tree-card' : undefined}
                     onPointerDown={(e) => {
                       lastPtr.current = e.pointerType;
+                      armed.current = mpick === m.id ? m.id : null;
                     }}
                     onPointerEnter={(e) => e.pointerType === 'mouse' && setMpick(m.id)}
                     onFocus={() => setMpick(m.id)}
                     onClick={(e) => {
                       if (e.detail === 0) lastPtr.current = 'keyboard';
                       const touch = lastPtr.current === 'touch' || lastPtr.current === 'pen';
+                      const again = armed.current === m.id;
+                      armed.current = null;
                       setMpick(m.id);
-                      if (!touch && afford) onBuyMedal(m.id);
+                      if ((!touch || again) && afford) onBuyMedal(m.id);
                     }}
                   >
                     <svg className="wk-hex-shape" viewBox="-1 -0.866 2 1.732" aria-hidden="true" focusable="false">
@@ -501,6 +530,7 @@ export function SkillTree({ s, lifter, onBuy, onBuyMedal, onClose }: Props) {
                   aria-describedby={shown === n.id ? 'wk-tree-card' : undefined}
                   onPointerDown={(e) => {
                     lastPtr.current = e.pointerType;
+                    armed.current = shown === n.id ? n.id : null;
                     if (e.pointerType !== 'mouse') setHover(null);
                   }}
                   onPointerEnter={(e) => e.pointerType === 'mouse' && setHover(n.id)}
@@ -540,6 +570,7 @@ export function SkillTree({ s, lifter, onBuy, onBuyMedal, onClose }: Props) {
           <div className="wk-tree-card is-medal" id="wk-tree-card">
             <p className="wk-tree-kind">Permanent{medalOwned ? ' · owned' : ''}</p>
             <h3 className="wk-tree-name">{medal.name}</h3>
+            <p className="wk-tree-line">{medal.effect}</p>
             <ul className="wk-tree-stats">
               <li>{medal.effect}</li>
               <li>Stays through every meet. Your medals still give +10% each.</li>
@@ -555,7 +586,15 @@ export function SkillTree({ s, lifter, onBuy, onBuyMedal, onClose }: Props) {
                   aria-disabled={!medalCan}
                   onClick={() => medalCan && onBuyMedal(medal.id)}
                 >
-                  {medalCan ? `Buy ${medal.name}` : `${medal.cost - medalsLeft(s)} more medal${medal.cost - medalsLeft(s) === 1 ? '' : 's'}`}
+                  {medalCan ? (
+                    <>
+                      <span className="wk-buy-cost">{medal.cost}</span>
+                      <span>Buy</span>
+                      <span className="wk-buy-name">{medal.name}</span>
+                    </>
+                  ) : (
+                    `${medal.cost - medalsLeft(s)} more medal${medal.cost - medalsLeft(s) === 1 ? '' : 's'}`
+                  )}
                 </button>
               </div>
             )}
@@ -568,6 +607,8 @@ export function SkillTree({ s, lifter, onBuy, onBuyMedal, onClose }: Props) {
             {info.state === 'locked' ? ' · locked' : ''}
           </p>
           <h3 className="wk-tree-name">{info.name}</h3>
+          {/* Phones: one line under the name, beside the Buy button. */}
+          <p className="wk-tree-line">{info.state === 'locked' && info.need ? info.need : info.lines.join(' · ')}</p>
           <ul className="wk-tree-stats">
             {info.lines.map((l) => (
               <li key={l}>{l}</li>
@@ -585,7 +626,15 @@ export function SkillTree({ s, lifter, onBuy, onBuyMedal, onClose }: Props) {
                 aria-disabled={!canBuy(s, info.id)}
                 onClick={() => canBuy(s, info.id) && onBuy(info.id)}
               >
-                {canBuy(s, info.id) ? `Buy ${info.name}` : `${fmt(info.cost - s.gains)} more`}
+                {canBuy(s, info.id) ? (
+                  <>
+                    <span className="wk-buy-cost">{fmt(info.cost)}</span>
+                    <span>Buy</span>
+                    <span className="wk-buy-name">{info.name}</span>
+                  </>
+                ) : (
+                  `${fmt(info.cost - s.gains)} more`
+                )}
               </button>
             </div>
           )}
