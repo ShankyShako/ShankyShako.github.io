@@ -3,7 +3,7 @@ import type { CSSProperties } from 'react';
 import type { MeetResult, State } from './engine';
 import { battleResult, judgeLights, meetName, PERKS, pressMeter, tapesUnlocked } from './engine';
 import type { Side, Throw, Tier } from './battle';
-import { applyCred, foeLift, foePick, PLAYER, randomThrow, resolve, rivalFor, rps, START_CRED, THROWS, TIERS, tierWeights } from './battle';
+import { applyCred, foeLift, foePick, foeThrow, handsPick, PLAYER, resolve, sweepFor, zoneWidthFor, rivalFor, rps, START_CRED, THROWS, TIERS, tierWeights } from './battle';
 import { sfx } from './audio';
 
 type Props = {
@@ -56,6 +56,9 @@ export function Meet({ s, max, lifter, foeSrc, onDone, onCancel, onLock, announc
   const root = useRef<HTMLDivElement>(null);
   const timers = useRef<number[]>([]);
   const picker = useRef<Side>('you');
+  const lastThrow = useRef<Throw | undefined>(undefined);
+  const lastRound = useRef<Throw | undefined>(undefined);
+  const stared = useRef(false);
   const sound = s.sound;
   const weights = tierWeights(max);
   const rival = rivalFor(s.meet);
@@ -87,16 +90,18 @@ export function Meet({ s, max, lifter, foeSrc, onDone, onCancel, onLock, announc
   /* ---------- A round ---------- */
   const startRound = (n: number) => {
     setRound(n);
+    lastRound.current = lastThrow.current;
     setThrows({});
     setLights({ you: -1, foe: -1 });
     setFx(null);
     setPhase('throw');
-    say(n === 1 ? `${FOE}. ${rival.tag} He wants your cred. Rock, paper, scissors: the winner picks the weight.` : `Round ${n}. Throw!`);
+    say(n === 1 ? `${FOE}. ${rival.tag} ${rival.hint} He wants your cred. Rock, paper, scissors: the winner picks the weight.` : `Round ${n}. Throw!`);
   };
 
   const throwHand = (you: Throw) => {
     if (phase !== 'throw') return;
-    const foe = randomThrow();
+    const foe = foeThrow(rival.quirk, you, round, lastRound.current, lastThrow.current);
+    lastThrow.current = you;
     const w = rps(you, foe);
     setThrows({ you, foe });
     setPhase('reveal');
@@ -110,6 +115,9 @@ export function Meet({ s, max, lifter, foeSrc, onDone, onCancel, onLock, announc
       } else if (w === 'you') {
         setPhase('choose');
         say(`You won the throw. Pick the weight, or let ${FOE} pick.`);
+      } else if (handsPick(rival.quirk)) {
+        setPhase('choose');
+        say(`${FOE} can't decide. He hands you the pick.`);
       } else {
         foeChooses(false);
       }
@@ -118,7 +126,7 @@ export function Meet({ s, max, lifter, foeSrc, onDone, onCancel, onLock, announc
 
   /** He picks: he won the throw, or you handed him the pick. */
   const foeChooses = (handed: boolean) => {
-    const t = foePick(credRef.current);
+    const t = foePick(credRef.current, Math.random(), rival.quirk);
     picker.current = 'foe';
     setTier(t);
     setPhase('foePick');
@@ -134,8 +142,10 @@ export function Meet({ s, max, lifter, foeSrc, onDone, onCancel, onLock, announc
     picker.current = by;
     setTier(t);
     const m = pressMeter(weights[t], max, s.meet);
-    const lo = m.width / 2 + 0.06;
-    setZone({ ...m, c: lo + Math.random() * (1 - 2 * lo) });
+    const width = zoneWidthFor(m.width, stared.current);
+    stared.current = false;
+    const lo = width / 2 + 0.06;
+    setZone({ ...m, width, sweepS: sweepFor(m.sweepS, t, rival.quirk), c: lo + Math.random() * (1 - 2 * lo) });
     stopped.current = false;
     started.current = performance.now();
     setPhase('lift');
@@ -172,7 +182,7 @@ export function Meet({ s, max, lifter, foeSrc, onDone, onCancel, onLock, announc
     say(`${youMade ? 'Good lift!' : 'No lift.'} ${whites} of 3 white lights. Now ${FOE}.`);
 
     later(1300, () => {
-      const foe = foeLift(tier, s.meet);
+      const foe = foeLift(tier, s.meet, Math.random(), Math.random(), rival.quirk);
       setLights({ you: whites, foe: foe.whites });
       setPhase('foeLift');
       if (sound) [0, 1, 2].forEach((i) => sfx.light(i < foe.whites, i));
@@ -183,6 +193,7 @@ export function Meet({ s, max, lifter, foeSrc, onDone, onCancel, onLock, announc
 
   const settle = (youMade: boolean, foeMade: boolean) => {
     const by = picker.current;
+    stared.current = rival.quirk === 'stare' && foeMade;
     const d = resolve(tier, by, youMade, foeMade);
     const next = { you: applyCred(credRef.current.you, d.you), foe: applyCred(credRef.current.foe, d.foe) };
     setCred(next);
