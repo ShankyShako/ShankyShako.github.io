@@ -16,6 +16,7 @@ export const START_CRED = 100;
     owner's lifter drawings (a body stage, gold or not, or CHAD's own current
     sprite for the twin), mirrored and tinted by its CSS filter. After the
     World Meet the Opens cycle through them again. */
+export type Quirk = 'shaky' | 'copycat' | 'ego' | 'stare' | 'tempo' | 'mirror' | 'gold';
 export type Rival = {
   name: string;
   tag: string;
@@ -24,20 +25,25 @@ export type Rival = {
   /** CSS filter for the sprite, and the colour of his name. */
   filter: string;
   ink: string;
+  /** His gameplay quirk, and the short player-facing hint for it. */
+  quirk: Quirk;
+  hint: string;
 };
 export const RIVALS: Rival[] = [
-  { name: 'SAD TAD', tag: 'Cries between sets.', body: 'weakling', ink: '#7fb4ff',
+  { name: 'SAD TAD', tag: 'Cries between sets.', body: 'weakling', ink: '#7fb4ff', quirk: 'shaky', hint: 'Never goes Max.',
     filter: 'saturate(0.35) hue-rotate(190deg) brightness(0.95) drop-shadow(0 0 12px rgba(110, 160, 255, 0.7))' },
-  { name: 'BRAD', tag: 'Films every rep.', body: 'normal', ink: '#ffa24d',
+  { name: 'DAD', tag: 'Benches in his work boots. Knows a guy.', body: 'normal', ink: '#e8e8f0', quirk: 'copycat', hint: 'Copies your last throw.',
+    filter: 'saturate(0.85) drop-shadow(0 0 12px rgba(220, 225, 240, 0.7))' },
+  { name: 'BRAD', tag: 'Films every rep.', body: 'normal', ink: '#ffa24d', quirk: 'ego', hint: 'Always goes Max.',
     filter: 'sepia(0.5) saturate(2.2) hue-rotate(-12deg) drop-shadow(0 0 12px rgba(255, 150, 60, 0.75))' },
-  { name: 'THAD', tag: 'Bought the gold bar.', body: 'normal', gold: true, ink: '#ffd24a',
-    filter: 'saturate(1.3) contrast(1.1) drop-shadow(0 0 14px rgba(255, 210, 70, 0.8))' },
-  { name: 'PRATT', tag: 'Drops the bar. Stares at you.', body: 'strong', ink: '#7be08a',
+  { name: 'PRATT', tag: 'Drops the bar. Stares at you.', body: 'strong', ink: '#7be08a', quirk: 'stare', hint: 'Make a lift and he stares you down.',
     filter: 'hue-rotate(95deg) saturate(1.5) brightness(0.85) drop-shadow(0 0 12px rgba(90, 220, 120, 0.7))' },
-  { name: 'VLAD', tag: 'Pre-workout for breakfast.', body: 'strong', gold: true, ink: '#c69bff',
+  { name: 'VLAD', tag: 'Pre-workout for breakfast.', body: 'strong', gold: true, ink: '#c69bff', quirk: 'tempo', hint: 'Fast tempo on heavy lifts.',
     filter: 'hue-rotate(230deg) saturate(1.4) brightness(0.75) contrast(1.2) drop-shadow(0 0 14px rgba(170, 110, 255, 0.8))' },
-  { name: 'MAD CHAD', tag: 'Your evil twin.', body: 'twin', ink: '#ff6b70',
+  { name: 'MAD CHAD', tag: 'Your evil twin.', body: 'twin', ink: '#ff6b70', quirk: 'mirror', hint: 'Punishes repeat throws.',
     filter: 'hue-rotate(160deg) saturate(1.6) brightness(0.72) contrast(1.25) drop-shadow(0 0 12px rgba(229, 72, 77, 0.75))' },
+  { name: 'THAD', tag: 'Bought the gold bar.', body: 'normal', gold: true, ink: '#ffd24a', quirk: 'gold', hint: 'Gold bar. Always Heavy.',
+    filter: 'saturate(1.3) contrast(1.1) drop-shadow(0 0 14px rgba(255, 210, 70, 0.8))' },
 ];
 export const rivalFor = (meet: number) => RIVALS[meet % RIVALS.length];
 
@@ -52,6 +58,19 @@ export function rps(you: Throw, foe: Throw): Side | 'tie' {
 }
 
 export const randomThrow = (r = Math.random()): Throw => THROWS[Math.min(2, Math.floor(r * 3))];
+/** What beats a throw. */
+export const counterOf = (t: Throw): Throw => THROWS.find((x) => BEATS[x] === t)!;
+
+/** His throw. DAD copies your previous round's throw (from round 2 on); MAD
+    CHAD counters you if you repeat the throw you just made. Else random. */
+export function foeThrow(quirk: Quirk, you: Throw, round: number, lastRound?: Throw, lastThrow?: Throw, r = Math.random()): Throw {
+  if (quirk === 'copycat' && round >= 2 && lastRound) return lastRound;
+  if (quirk === 'mirror' && lastThrow && you === lastThrow) return counterOf(you);
+  return randomThrow(r);
+}
+
+/** SAD TAD, having won the throw, hands you the pick half the time. */
+export const handsPick = (quirk: Quirk, r = Math.random()) => quirk === 'shaky' && r < 0.5;
 
 /** Light, Heavy, Max: the old openers (90 / 100 / 105% of max) and their
     stakes. Sized so a battle runs about 5-7 rounds (simulated). */
@@ -63,18 +82,30 @@ export const TIERS = [
 export type Tier = 0 | 1 | 2;
 export const tierWeights = (max: number) => openers(max);
 
-/** The twin is greedy: mostly Heavy or Max, and more so when he's ahead. */
-export function foePick(cred: { you: number; foe: number }, r = Math.random()): Tier {
+/** The twin is greedy: mostly Heavy or Max, and more so when he's ahead.
+    Quirks: BRAD always Max, SAD TAD never Max, THAD only Heavy. */
+export function foePick(cred: { you: number; foe: number }, r = Math.random(), quirk?: Quirk): Tier {
+  if (quirk === 'ego') return 2;
+  if (quirk === 'gold') return 1;
   const p = cred.foe > cred.you ? [0.05, 0.4] : [0.15, 0.45];
-  return r < p[0] ? 0 : r < p[0] + p[1] ? 1 : 2;
+  const t: Tier = r < p[0] ? 0 : r < p[0] + p[1] ? 1 : 2;
+  if (quirk === 'shaky' && t === 2) return 1;
+  return t;
 }
 
-/** His chance to make a tier, a little better each meet. */
-export const foeOdds = (tier: Tier, meet: number) => Math.min(0.95, [0.85, 0.65, 0.45][tier] + 0.02 * Math.min(meet, 10));
+/** His chance to make a tier, a little better each meet. THAD: +10%. */
+export const foeOdds = (tier: Tier, meet: number, quirk?: Quirk) =>
+  Math.min(0.95, [0.85, 0.65, 0.45][tier] + 0.02 * Math.min(meet, 10) + (quirk === 'gold' ? 0.1 : 0));
+
+/** Your needle's sweep time: VLAD makes it 25% faster on Heavy and Max. */
+export const sweepFor = (sweepS: number, tier: Tier, quirk?: Quirk) => (quirk === 'tempo' && tier >= 1 ? sweepS / 1.25 : sweepS);
+
+/** Your green zone's width: PRATT's stare narrows it 15% after he made a lift. */
+export const zoneWidthFor = (width: number, stared: boolean) => (stared ? width * 0.85 : width);
 
 /** His lift, rolled: whether he made it and the judges' white lights. */
-export function foeLift(tier: Tier, meet: number, r1 = Math.random(), r2 = Math.random()) {
-  const made = r1 < foeOdds(tier, meet);
+export function foeLift(tier: Tier, meet: number, r1 = Math.random(), r2 = Math.random(), quirk?: Quirk) {
+  const made = r1 < foeOdds(tier, meet, quirk);
   const whites = made ? (r2 < 0.5 ? 3 : 2) : r2 < 0.5 ? 1 : 0;
   return { made, whites };
 }
