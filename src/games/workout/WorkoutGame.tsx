@@ -695,7 +695,10 @@ function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () =
   useEffect(() => {
     if (freshApplied.current) return;
     freshApplied.current = true;
-    if (longAway) applyFresh();
+    if (longAway) {
+      longAway = false;
+      applyFresh();
+    }
   }, [applyFresh]);
 
   /* Dev-only hook for the browser tests: read the beat clock, force an overheat. */

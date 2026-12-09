@@ -510,7 +510,7 @@ export function nodeInfo(s: State, id: NodeId): NodeInfo {
     lines.push(`Robots copy 25% of your best streak bonus from the last 60 s`);
     if (robotCount(s) > 0) {
       const full = { ...s, streak: streakCap(s), tech: s.tech.filter((t) => t !== 'mirror') };
-      lines.push(`At a full streak: ${fmt(robotPayout(full))} → ${fmt(robotPayout({ ...full, tech: [...full.tech, 'mirror'] }))} every ${ROBOT_CYCLE_S} s`);
+      lines.push(`At a full streak: ${fmt(robotPayout(full))} → ${fmt(robotPayout({ ...full, tech: [...full.tech, 'mirror'] }))} every ${robotCycleS(s)} s`);
     }
   } else if (id === 'oil') {
     lines.push(`Robots lift every ${ROBOT_CYCLE_S_OILED} s instead of ${ROBOT_CYCLE_S} s (+25% income, also while away)`);
