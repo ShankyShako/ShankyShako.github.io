@@ -321,7 +321,7 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
     const by = picker.current;
     stared.current = rival.quirk === 'stare' && foeMade;
     const d = resolve(tier, by, youMade, foeMade);
-    const next = { you: applyCred(credRef.current.you, d.you), foe: applyCred(credRef.current.foe, d.foe) };
+    const next = { you: applyCred(credRef.current.you, d.you, startCred), foe: applyCred(credRef.current.foe, d.foe, startCred) };
     /* The ugly rep (a grinded lift) costs CHAD 5 cred, never taking him below 1. */
     const before = next.you;
     if (ugly.current) next.you = uglyCred(next.you);

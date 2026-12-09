@@ -125,7 +125,8 @@ export function resolve(tier: Tier, picker: Side, youMade: boolean, foeMade: boo
   return d;
 }
 
-export const applyCred = (cred: number, delta: number) => Math.max(0, Math.min(START_CRED, cred + delta));
+/** Cred after a change, kept between 0 and the cred the battle started with (50 under Sudden Death). */
+export const applyCred = (cred: number, delta: number, cap = START_CRED) => Math.max(0, Math.min(cap, cred + delta));
 
 /* ---------- Grinder: the sticking-point save ---------- */
 

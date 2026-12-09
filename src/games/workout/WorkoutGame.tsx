@@ -15,6 +15,8 @@ import {
   hasGold,
   GOOD_MS,
   judgeTap,
+  LOCKSTEP_AT,
+  LOCKSTEP_STEP,
   maxLb,
   medalMult,
   meetName,
@@ -135,7 +137,7 @@ const HANDS = [
 ];
 const HEAD = { x: 0.7, y: 0.36 };
 const ANTENNA = { x: 0.45, y: 0.03 };
-const SWEAT_AT = 15;
+const SWEAT_AT = LOCKSTEP_AT;
 
 const reduced = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -250,6 +252,12 @@ function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () =
   const hotRef = useRef<Hot | null>(null);
   const burstRef = useRef<Burst | null>(null);
   const botsRef = useRef<{ tier: number }[]>([]);
+  /* Lockstep: robot sprites that count (not the red one), whether it's on, and the beat it last clanked on. */
+  const syncN = useRef(0);
+  const syncedRef = useRef(false);
+  const syncClock = useRef(-1);
+  const lastClank = useRef(-1);
+  const fieldEl = useRef<HTMLDivElement>(null);
   const nextHeat = useRef(performance.now() + heatDelayMs(Math.random()));
   const pumpBar = useRef<HTMLSpanElement>(null);
   const strobe = useRef<HTMLDivElement>(null);
@@ -334,7 +342,7 @@ function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () =
       const ck = clock.current;
       const j = judgeTap(t, ck.t0, lastBeat.current, cur, ck.period, ck.drop ? DROP_WINDOW : 1);
       lastBeat.current = j.beat;
-      const r = rep(cur, j.judge, ck.drop ? DROP_PERFECT_MULT : 1);
+      const r = rep(cur, j.judge, ck.drop ? DROP_PERFECT_MULT : 1, syncN.current);
       commit(r.s);
       /* The Pump meter: only fills outside a Drop Set. */
       if (!ck.drop && dropEnd.current <= performance.now()) {
@@ -447,6 +455,21 @@ function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () =
         ring.current.style.opacity = String(Math.min(1, ph * 3.5));
       }
       root.current?.classList.toggle('is-idle', now - lastTap.current > 3000);
+
+      /* Lockstep: synced robots lift once a beat, phase-locked to the beat clock; a soft clank on the off-beat. */
+      if (syncedRef.current && !meetRef.current) {
+        if (syncClock.current !== ck.id) {
+          syncClock.current = ck.id;
+          fieldEl.current?.style.setProperty('--sync-dur', `${ck.period}ms`);
+          fieldEl.current?.style.setProperty('--sync-delay', `${-(((now - ck.t0) % ck.period) + ck.period) % ck.period}ms`);
+          lastClank.current = Math.floor((now - ck.t0) / ck.period);
+        }
+        const bi = Math.floor((now - ck.t0) / ck.period);
+        if (ph >= 0.5 && bi !== lastClank.current) {
+          lastClank.current = bi;
+          if (sRef.current.sound) sfx.clank();
+        }
+      } else syncClock.current = -1;
 
       /* Fever and heat stop for a meet or the away card. */
       const paused = meetRef.current || sRef.current.away !== null;
@@ -796,6 +819,20 @@ function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () =
   const hotBot = hot ? bots[hot.idx] : undefined;
   const burstBot = liveBurst ? bots[liveBurst.idx] ?? bots[0] : undefined;
   const hasRobots = robotCount(s) > 0;
+  /* Lockstep: from a streak of 15, every visible robot but the overheating one lifts in unison. */
+  const syncCount = bots.length - (hotBot ? 1 : 0);
+  const synced = s.streak >= LOCKSTEP_AT && syncCount > 0 && !meet;
+  const lockPct = Math.round(syncCount * LOCKSTEP_STEP * 100);
+  syncN.current = syncCount;
+  syncedRef.current = synced;
+  const wasSynced = useRef(false);
+  useEffect(() => {
+    if (synced && !wasSynced.current) announce(`Lockstep. ${syncCount} ${syncCount === 1 ? 'robot lifts' : 'robots lift'} on your beat: plus ${lockPct} percent Gains.`);
+    if (!synced && wasSynced.current && sRef.current.sound) sfx.clatter();
+    wasSynced.current = synced;
+    // Announce only when it starts; the count changing mid-run stays quiet.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [synced]);
 
   const ready = treeReady(s);
   const nextCost = TREE.filter((n) => n.kind !== 'root' && nodeCost(s, n.id) > s.gains).reduce((m, n) => Math.min(m, nodeCost(s, n.id)), Infinity);
@@ -892,11 +929,11 @@ function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () =
             </button>
           </div>
         ) : (
-          <div className="wk-field" aria-hidden="true" onAnimationIteration={onBotLift}>
+          <div ref={fieldEl} className="wk-field" aria-hidden="true" onAnimationIteration={onBotLift}>
             {bots.map((b, i) => (
               <span
                 key={i}
-                className={`wk-bot is-t${b.tier}${hot?.idx === i ? ' is-hot' : ''}`}
+                className={`wk-bot is-t${b.tier}${hot?.idx === i ? ' is-hot' : synced ? ' is-sync' : ''}`}
                 style={{ left: b.x, bottom: b.bottom, height: b.height, zIndex: b.z, ['--delay' as string]: `${(phases.current[i] ??= -Math.random() * ROBOT_CYCLE_S).toFixed(2)}s` }}
               >
                 <img className="wk-bot-up" src={robotSrc(s, 1, b.tier)} alt="" draggable={false} />
@@ -955,6 +992,7 @@ function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () =
             Medals <b>{s.medals}</b>
           </span>
         </div>
+        <div className="wk-streak-row">
         <span
           ref={pill}
           className={`wk-streak${s.streak > 0 ? ' is-on' : ''}`}
@@ -962,6 +1000,8 @@ function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () =
         >
           Streak {s.streak} · +{Math.round(bonus * 100)}%
         </span>
+        {synced && <span className="wk-lock">Lockstep +{lockPct}%</span>}
+        </div>
         <div
           className={`wk-pump${dropOn ? ' is-drop' : ''}`}
           role="progressbar"

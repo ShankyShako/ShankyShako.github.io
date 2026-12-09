@@ -5,7 +5,7 @@ import type { State } from './engine';
 import { maxLb } from './engine';
 import { Meet } from './Meet';
 import { RivalSprite } from './RivalSprite';
-import { getDaily, recapFor, remixRival, todayKey } from './dailyRival';
+import { advanceStats, getDaily, liveStreak, recapFor, scoreDaily, remixRival, statsOf, todayKey } from './dailyRival';
 import type { DailyRecord, RoundMark } from './dailyRival';
 import './daily.css';
 
@@ -26,6 +26,8 @@ export function Daily({ s, onSave, announce }: Props) {
   const rival = useMemo(() => remixRival(date), [date]);
   const stored = getDaily(s);
   const played = stored && stored.date === date ? stored : undefined;
+  const stats = statsOf(stored);
+  const streak = liveStreak(stats, date);
 
   const [playing, setPlaying] = useState(false);
   /* True from the first judged lift until the result: the saved walk-out mustn't end the battle. */
@@ -42,11 +44,14 @@ export function Daily({ s, onSave, announce }: Props) {
   /* Spend today's try as soon as it counts, so a reload can't replay the seeded rival. */
   const lock = () => {
     setLive(true);
-    onSave({ date, result: 'L', recap: `Workout Daily ${date} vs ${rival.name} (${rival.quirk})\n🏋️ walked out\n${site.url}/games/workout-simulator` });
+    /* Walked out: carries the old streak numbers but doesn't count as a finished day. */
+    onSave({ ...stats, date, result: 'L', walked: true, recap: `Workout Daily ${date} vs ${rival.name} (${rival.quirk})\n🏋️ walked out\n${site.url}/games/workout-simulator` });
   };
 
   const finish = (r: { marks: RoundMark[]; cred: { you: number; foe: number } }) => {
-    const rec = recapFor(date, rival, r.marks, r.cred, `${site.url}/games/workout-simulator`);
+    const { result } = scoreDaily(r.marks, r.cred);
+    const next = advanceStats(stats, date, result);
+    const rec = { ...recapFor(date, rival, r.marks, r.cred, `${site.url}/games/workout-simulator`, next.streak), ...next };
     setLive(false);
     onSave(rec);
     announce(`${RESULT_LINE[rec.result]} ${rec.recap.split('\n')[1] ?? ''}`);
@@ -76,6 +81,16 @@ export function Daily({ s, onSave, announce }: Props) {
   return (
     <section className="wk-daily" aria-label="Daily Exhibition" ref={wrap}>
       <p className="wk-locker-title">Daily Exhibition</p>
+      {streak > 0 && (
+        <p className="wk-daily-streak">
+          <span className="wk-pips" aria-hidden="true">
+            {Array.from({ length: 7 }, (_, i) => (
+              <i key={i} className={i < Math.min(streak, 7) ? 'is-on' : ''} />
+            ))}
+          </span>
+          <span>{streak}-day streak</span>
+        </p>
+      )}
       {played ? (
         <Recap rec={played} />
       ) : (

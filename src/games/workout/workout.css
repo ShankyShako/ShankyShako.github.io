@@ -207,8 +207,8 @@
 .wk-field { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
 .wk-bot { position: absolute; display: block; aspect-ratio: 253 / 300; translate: -50% 0; }
 .wk-bot img { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 8px 6px rgba(30, 50, 20, 0.25)); }
-/* Each robot lifts once per 5 s cycle, each on its own random phase so they
-   never lift in lockstep. The lift opens the cycle, so every wrap
+/* Each robot lifts once per 5 s cycle, each on its own random phase (they only
+   lift together in Lockstep, below). The lift opens the cycle, so every wrap
    (animationiteration) is a lift: WorkoutGame throws antenna sparks on it.
    Only one frame shows at a time: hard cuts, never both at once. */
 .wk-bot-up { animation: wk-bot-up 5s step-end infinite; animation-delay: var(--delay, 0s); }
@@ -221,6 +221,11 @@
   0% { opacity: 1; }
   15%, 100% { opacity: 0; }
 }
+/* Lockstep (streak 15+): every synced robot lifts once a beat. WorkoutGame sets --sync-dur (the beat) and
+   --sync-delay (so the lift lands on the beat) on .wk-field. Still a hard frame cut, so it also runs under Reduce Motion. */
+.wk-bot.is-sync .wk-bot-up,
+.wk-bot.is-sync .wk-bot-down,
+.wk-bot.is-sync::before { animation-duration: var(--sync-dur, 1s); animation-delay: var(--sync-delay, 0s); }
 /* Ground shadow, a little smaller while the bar is up. */
 .wk-bot::before {
   content: '';
@@ -509,6 +514,22 @@
   font-weight: 650;
   white-space: nowrap;
   transition: color var(--dur) var(--ease), border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+}
+.wk-streak-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--sp-2); }
+/* Robot Lockstep chip: flat, sits by the streak pill. */
+.wk-lock {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 0 0.6rem;
+  border-radius: var(--r-pill);
+  background: var(--accent-fill);
+  color: var(--canvas-top);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .wk-streak.is-on {
   border-color: var(--accent-soft);

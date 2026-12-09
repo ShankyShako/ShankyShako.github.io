@@ -198,9 +198,16 @@ export function judgeTap(
 
 export const judgeMult = (s: State, j: Judge) => (j === 'perfect' ? perfectMult(s) : j === 'good' ? GOOD_MULT : OFF_MULT);
 
+/** Robot Lockstep: from this streak, the robots on the turf lift on the player's beat. */
+export const LOCKSTEP_AT = 15;
+/** Each synced robot sprite adds this to manual tap Gains (max 10 sprites: +20%). */
+export const LOCKSTEP_STEP = 0.02;
+export const lockstepBonus = (streak: number, synced: number) => (streak >= LOCKSTEP_AT ? synced * LOCKSTEP_STEP : 0);
+
 /** Applies one rep. `broke` is the streak that just ended (0 if none).
-    `perfectBoost` multiplies a Perfect's pay only (the Drop Set's ×2). */
-export function rep(s: State, j: Judge, perfectBoost = 1): { s: State; gain: number; broke: number } {
+    `perfectBoost` multiplies a Perfect's pay only (the Drop Set's ×2).
+    `synced` is how many robot sprites are in Lockstep: added to the streak bonus, not multiplied. */
+export function rep(s: State, j: Judge, perfectBoost = 1, synced = 0): { s: State; gain: number; broke: number } {
   let streak = s.streak;
   let broke = 0;
   if (j === 'perfect') streak += 1;
@@ -209,7 +216,7 @@ export function rep(s: State, j: Judge, perfectBoost = 1): { s: State; gain: num
     streak = 0;
   }
   const boost = j === 'perfect' ? perfectBoost : 1;
-  const gain = Math.max(1, Math.round(repBase(s) * judgeMult(s, j) * boost * (1 + streakBonus(s, streak)) * medalMult(s)));
+  const gain = Math.max(1, Math.round(repBase(s) * judgeMult(s, j) * boost * (1 + streakBonus(s, streak) + lockstepBonus(streak, synced)) * medalMult(s)));
   return {
     s: { ...s, streak, gains: s.gains + gain, runGains: s.runGains + gain, reps: s.reps + 1 },
     gain,

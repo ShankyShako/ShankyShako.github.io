@@ -32,3 +32,9 @@
 @media (prefers-reduced-motion: no-preference) {
   .wk-daily-recap { animation: wk-fade 0.25s var(--ease); }
 }
+
+/* Streak row: seven pips and the count. Flat, no motion. */
+.wk-daily-streak { display: flex; align-items: center; gap: var(--sp-2); margin: 0; color: var(--text-muted); font-size: 0.8125rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+.wk-pips { display: inline-flex; gap: 4px; }
+.wk-pips i { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--border-strong); box-sizing: border-box; }
+.wk-pips i.is-on { background: var(--accent-fill); border-color: var(--accent-strong); }
