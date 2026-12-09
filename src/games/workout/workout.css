@@ -1655,3 +1655,48 @@
 /* The swatch is his shirt colour with his boots cropped out of the full-size layer. */
 .wk-locker-swatch { position: relative; width: 34px; height: 34px; flex: none; overflow: hidden; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25); }
 .wk-locker-swatch img { position: absolute; width: 422%; max-width: none; left: -129%; top: -122%; }
+
+/* ---------- Grinder, Smelling Salts, stipulations (2026-12-09) ---------- */
+/* The sticking-point band: one white light, flanking the green. */
+.wk-amber { position: absolute; top: 0; bottom: 0; background: var(--wk-gold); opacity: 0.85; }
+.wk-press-row { display: flex; align-items: stretch; justify-content: center; gap: var(--sp-2); width: 100%; }
+.wk-press-row .wk-press { flex: 1; min-width: 0; }
+.wk-salts {
+  flex: none;
+  min-height: 44px;
+  padding: 0 0.9rem;
+  border: 3px solid var(--wk-ink);
+  border-radius: var(--r-pill);
+  background: #fff;
+  color: var(--wk-ink);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 750;
+  cursor: pointer;
+}
+.wk-salts:hover:not(:disabled) { background: color-mix(in srgb, var(--wk-gold) 22%, #fff); }
+.wk-salts:focus-visible { outline: 3px solid var(--wk-gold-deep); outline-offset: 2px; }
+.wk-salts:disabled { opacity: 0.55; cursor: default; }
+
+/* GRIND!: the press button with a fill bar and a draining clock. */
+.wk-grind { position: relative; overflow: hidden; touch-action: manipulation; }
+.wk-grind-fill { position: absolute; inset: 0; background: var(--wk-gold); transform-origin: left; transition: transform 60ms linear; }
+.wk-grind-text { position: relative; font-size: 1.25rem; font-weight: 800; letter-spacing: 0.04em; color: var(--wk-ink); font-variant-numeric: tabular-nums; }
+.wk-grind-clock { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; background: var(--wk-red); transform-origin: left; animation: wk-grind-clock linear forwards; }
+@keyframes wk-grind-clock { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+.wk-battle[data-phase='grind'] .wk-bt-fighter.is-you .wk-bt-sprite { animation: wk-grind-jit 0.08s linear infinite alternate; }
+@keyframes wk-grind-jit { from { transform: translate(-3px, 1px); } to { transform: translate(3px, -1px) rotate(0.6deg); } }
+
+/* The rules phase. */
+.wk-bt-rules { grid-template-columns: 1fr 1fr; gap: var(--sp-2); }
+.wk-bt-stip { align-items: flex-start; text-align: left; padding: 0.4rem 0.6rem; min-height: 56px; }
+.wk-bt-stip strong { display: flex; flex-wrap: wrap; justify-content: space-between; width: 100%; gap: 0 6px; font-size: 0.9375rem; }
+.wk-bt-stip em { font-style: normal; font-size: 0.75rem; color: var(--wk-gold-deep); }
+.wk-bt-stip span { font-size: 0.75rem; font-weight: 600; opacity: 0.8; }
+.wk-bt-std { grid-column: 1 / -1; min-height: 44px; }
+.wk-bt-btn:disabled { opacity: 0.4; cursor: default; box-shadow: none; transform: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .wk-battle[data-phase='grind'] .wk-bt-fighter.is-you .wk-bt-sprite { animation: none; }
+  .wk-grind-fill { transition: none; }
+}

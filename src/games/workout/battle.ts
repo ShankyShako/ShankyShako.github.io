@@ -7,7 +7,8 @@
    the picker loses 1.5x the stake if they're the one who misses, and wins
    back half the stake if they make it while the other side misses. */
 
-import { openers } from './engine';
+import { openers, STIP_IDS } from './engine';
+import type { StipId } from './engine';
 
 export const PLAYER = 'CHAD';
 export const START_CRED = 100;
@@ -125,3 +126,43 @@ export function resolve(tier: Tier, picker: Side, youMade: boolean, foeMade: boo
 }
 
 export const applyCred = (cred: number, delta: number) => Math.max(0, Math.min(START_CRED, cred + delta));
+
+/* ---------- Grinder: the sticking-point save ---------- */
+
+/** A stop within this of the green's edge is one white light: amber on the meter. */
+export const AMBER = 0.05;
+/** Presses needed to grind a lift out (Light / Heavy / Max), and the time allowed. */
+export const GRIND_NEED = [6, 8, 10] as const;
+export const GRIND_MS = 1800;
+/** The ugly rep costs CHAD this much cred; never below 1 from the penalty alone. */
+export const UGLY_COST = 5;
+export const uglyCred = (cred: number) => (cred > 0 ? Math.max(1, cred - UGLY_COST) : 0);
+
+/* ---------- Smelling Salts: one use per battle ---------- */
+
+export const SALTS_SWEEP = 1.25;
+export const SALTS_ZONE = 1.2;
+
+/* ---------- Open circuit stipulations (meets 6 and up) ---------- */
+
+export type Stip = { id: StipId; name: string; rule: string; bonus: string; mult: number };
+export const STIPS: Record<StipId, Stip> = {
+  sudden: { id: 'sudden', name: 'Sudden Death', rule: 'Both start at 50 cred.', bonus: 'Medals ×1.25', mult: 1.25 },
+  ego: { id: 'ego', name: 'Ego Lifting', rule: 'No Light, for either of you.', bonus: 'Medals ×1.25', mult: 1.25 },
+  blind: { id: 'blind', name: 'Blind Spot', rule: 'The needle hides in the middle 40%.', bonus: 'Medals ×1.5', mult: 1.5 },
+  raw: { id: 'raw', name: 'Raw', rule: 'No Salts, no Grinder, green ×0.9.', bonus: 'Medals ×1.5', mult: 1.5 },
+};
+export const STIP_FIRST_MEET = 6;
+
+/** The two stipulations on offer at a meet, the same on every reload. */
+export function stipsFor(meet: number): StipId[] {
+  if (meet < STIP_FIRST_MEET) return [];
+  const h = Math.imul(meet + 1, 2654435761) >>> 0;
+  const a = h % 4;
+  const b = (a + 1 + ((h >>> 8) % 3)) % 4;
+  return [STIP_IDS[Math.min(a, b)], STIP_IDS[Math.max(a, b)]];
+}
+
+export const startCredFor = (stip: StipId | null) => (stip === 'sudden' ? 50 : START_CRED);
+/** Ego Lifting: his Light picks become Heavy. */
+export const egoTier = (t: Tier, stip: StipId | null): Tier => (stip === 'ego' && t === 0 ? 1 : t);

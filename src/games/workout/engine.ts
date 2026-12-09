@@ -26,6 +26,10 @@ export type Judge = 'perfect' | 'good' | 'off';
 export type TechId = 'window' | 'mirror' | 'cap' | 'power';
 export type PerkId = 'chalk' | 'offline' | 'crew';
 
+/** The Open circuit's stipulations (rules and numbers: battle.ts). */
+export const STIP_IDS = ['sudden', 'ego', 'blind', 'raw'] as const;
+export type StipId = (typeof STIP_IDS)[number];
+
 export type Away = { seconds: number; reps: number; gains: number };
 
 export type State = {
@@ -56,6 +60,8 @@ export type State = {
   /** Rival looks won at meets (rival names), and the one CHAD wears. */
   skins?: string[];
   skin?: string;
+  /** Open-circuit stipulations (ids) won at 1st or 2nd place. */
+  stips?: string[];
 };
 
 export const fresh = (): State => ({
@@ -102,6 +108,7 @@ export function restore(raw: unknown): State {
   s.inMeet = r.inMeet === true;
   if (Array.isArray(r.skins)) s.skins = r.skins.filter((x): x is string => typeof x === 'string').slice(0, 32);
   if (typeof r.skin === 'string') s.skin = r.skin;
+  if (Array.isArray(r.stips)) s.stips = STIP_IDS.filter((id) => (r.stips as unknown[]).includes(id));
   const a = r.away as Record<string, unknown> | null;
   if (a && typeof a === 'object') s.away = { seconds: num(a.seconds, 0), reps: num(a.reps, 0), gains: num(a.gains, 0) };
   return s;
@@ -476,18 +483,29 @@ export const PERKS: Record<PerkId, string> = {
 /** Placing at the first three meets unlocks one perk each. */
 const MEET_PERK: (PerkId | undefined)[] = ['chalk', 'offline', 'crew'];
 
-export type MeetResult = { place: 0 | 1 | 2 | 3; medals: number; perk: PerkId | null; best: number };
+export type MeetResult = { place: 0 | 1 | 2 | 3; medals: number; perk: PerkId | null; best: number; stip?: StipId };
 
-/** A battle's result: the cred you kept sets the place; a loss still pays
-    one medal. Made lifts count up to three, as in the old three attempts. */
-export function battleResult(s: State, won: boolean, credLeft: number, made: number[]): MeetResult {
+/** A battle's result: the cred you kept sets the place (60% / 30% of the
+    cred you started with); a loss still pays one medal. Made lifts count up
+    to three, as in the old three attempts. A stipulation's medal multiplier
+    applies only at 1st or 2nd place. */
+export function battleResult(
+  s: State,
+  won: boolean,
+  credLeft: number,
+  made: number[],
+  start = 100,
+  stip?: { id: StipId; mult: number },
+): MeetResult {
   const best = made.reduce((m, w) => Math.max(m, w), 0);
-  const place = !won ? 0 : credLeft >= 60 ? 1 : credLeft >= 30 ? 2 : 3;
+  const place = !won ? 0 : credLeft >= start * 0.6 ? 1 : credLeft >= start * 0.3 ? 2 : 3;
   const base = [0, 3, 2, 1][place];
-  const medals = place === 0 ? 1 : (base + Math.min(3, made.length)) * (1 + s.meet);
+  let medals = place === 0 ? 1 : (base + Math.min(3, made.length)) * (1 + s.meet);
+  const bonus = stip && (place === 1 || place === 2);
+  if (bonus) medals = Math.round(medals * stip.mult);
   const p = MEET_PERK[s.meet];
   const perk = place > 0 && p && !s.perks.includes(p) ? p : null;
-  return { place: place as MeetResult['place'], medals, perk, best };
+  return { place: place as MeetResult['place'], medals, perk, best, ...(bonus ? { stip: stip.id } : {}) };
 }
 
 /** A meet left mid-way (a reload): scored as no lift. */
@@ -509,6 +527,7 @@ export function newRun(s: State, res: MeetResult): State {
     perks,
     bestLift: Math.max(s.bestLift, res.best),
     inMeet: false,
+    ...(res.stip && !(s.stips ?? []).includes(res.stip) ? { stips: [...(s.stips ?? []), res.stip] } : {}),
   };
 }
 

@@ -120,6 +120,58 @@ export const sfx = {
       tone(c, { f: 55, dur: 0.4, gain: 0.3 });
     } else tone(c, { f: 440, to: 110, dur: 0.3, type: 'sawtooth', gain: 0.08 });
   },
+  /** The grind: a strained sawtooth hum that climbs for `ms`. Returns a stop function. */
+  grind(ms: number) {
+    const c = ac();
+    if (!c) return () => {};
+    const at = c.currentTime;
+    const o = c.createOscillator();
+    const lfo = c.createOscillator();
+    const lg = c.createGain();
+    const lp = c.createBiquadFilter();
+    const g = c.createGain();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(70, at);
+    o.frequency.linearRampToValueAtTime(190, at + ms / 1000);
+    lfo.frequency.value = 13;
+    lg.gain.value = 7;
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(500, at);
+    lp.frequency.linearRampToValueAtTime(1400, at + ms / 1000);
+    g.gain.setValueAtTime(0.0001, at);
+    g.gain.exponentialRampToValueAtTime(0.07, at + 0.05);
+    lfo.connect(lg).connect(o.frequency);
+    o.connect(lp).connect(g).connect(c.destination);
+    o.start(at);
+    lfo.start(at);
+    let done = false;
+    return () => {
+      if (done) return;
+      done = true;
+      const t = c.currentTime;
+      g.gain.cancelScheduledValues(t);
+      g.gain.setValueAtTime(Math.max(g.gain.value, 0.0001), t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
+      o.stop(t + 0.08);
+      lfo.stop(t + 0.08);
+    };
+  },
+  /** The grind ended: locked out (true) or stuck (false). */
+  grindEnd(ok: boolean) {
+    const c = ac();
+    if (!c) return;
+    if (ok) {
+      tone(c, { f: 523.25, dur: 0.1, type: 'triangle', gain: 0.14 });
+      tone(c, { f: 783.99, t: 0.09, dur: 0.2, type: 'triangle', gain: 0.14 });
+    } else tone(c, { f: 220, to: 70, dur: 0.3, type: 'sawtooth', gain: 0.1 });
+  },
+  /** Smelling salts: a sharp white-noise sniff, then a high ping. */
+  salts() {
+    const c = ac();
+    if (!c) return;
+    hit(c, c.destination, c.currentTime, 0.14, 0.22, 'highpass', 2500);
+    tone(c, { f: 2093, t: 0.1, dur: 0.22, type: 'sine', gain: 0.12 });
+  },
   podium() {
     const c = ac();
     if (!c) return;

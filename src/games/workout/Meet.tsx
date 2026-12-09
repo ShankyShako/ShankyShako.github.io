@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
-import type { MeetResult, State } from './engine';
+import type { MeetResult, State, StipId } from './engine';
 import { battleResult, judgeLights, meetName, PERKS, pressMeter, tapesUnlocked } from './engine';
 import type { Side, Throw, Tier } from './battle';
-import { applyCred, foeLift, foePick, foeThrow, handsPick, PLAYER, resolve, sweepFor, zoneWidthFor, rivalFor, rps, START_CRED, THROWS, TIERS, tierWeights } from './battle';
+import { AMBER, applyCred, egoTier, foeLift, foePick, GRIND_MS, GRIND_NEED, SALTS_SWEEP, SALTS_ZONE, startCredFor, STIPS, stipsFor, uglyCred, foeThrow, handsPick, PLAYER, resolve, sweepFor, zoneWidthFor, rivalFor, rps, START_CRED, THROWS, TIERS, tierWeights } from './battle';
 import { sfx } from './audio';
 import { ChadSprite, RivalSprite } from './RivalSprite';
 import type { Rival } from './battle';
@@ -32,7 +32,7 @@ type Props = {
   };
 };
 
-type Phase = 'intro' | 'throw' | 'reveal' | 'choose' | 'foePick' | 'lift' | 'judged' | 'foeLift' | 'outcome' | 'done';
+type Phase = 'rules' | 'intro' | 'grind' | 'throw' | 'reveal' | 'choose' | 'foePick' | 'lift' | 'judged' | 'foeLift' | 'outcome' | 'done';
 type Cred = Record<Side, number>;
 const PLACE = ['No place', '1st place', '2nd place', '3rd place'];
 const THROW_NAME: Record<Throw, string> = { rock: 'Rock', paper: 'Paper', scissors: 'Scissors' };
@@ -40,19 +40,24 @@ const INTRO_MS = 1900;
 /* Phases with no buttons: the narration gets the box. */
 const TALK: Phase[] = ['reveal', 'foePick', 'foeLift', 'outcome'];
 /* Phases that show the weight and who carries the risk. */
-const STAKES: Phase[] = ['foePick', 'lift', 'judged', 'foeLift', 'outcome'];
+const STAKES: Phase[] = ['foePick', 'lift', 'grind', 'judged', 'foeLift', 'outcome'];
 
 /** The meet as a battle: CHAD against this meet's rival, round after round of
     rock-paper-scissors for the pick, then both lift it. Rules: battle.ts. */
 export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }: Props) {
-  const [phase, setPhase] = useState<Phase>('intro');
+  /* The Open circuit (meet 6+): two stipulations to pick from before the VS screen. */
+  const offered = exhibition ? [] : stipsFor(s.meet);
+  const [phase, setPhase] = useState<Phase>(offered.length ? 'rules' : 'intro');
+  const [stip, setStip] = useState<StipId | null>(null);
   const [round, setRound] = useState(1);
   const [cred, setCred] = useState<Cred>({ you: START_CRED, foe: START_CRED });
+  const [saltsUsed, setSaltsUsed] = useState(false);
+  const [grindN, setGrindN] = useState(0);
   const [throws, setThrows] = useState<Partial<Record<Side, Throw>>>({});
   const [tier, setTier] = useState<Tier>(1);
   const [lights, setLights] = useState<Cred>({ you: -1, foe: -1 });
   const [fx, setFx] = useState<{ side: Side; kind: 'hit' | 'heal'; n: number } | null>(null);
-  const [msg, setMsg] = useState('');
+  const [msg, setMsg] = useState(offered.length ? 'Open circuit: standard rules, or take a stipulation for bonus medals at 1st or 2nd.' : '');
   const [zone, setZone] = useState({ c: 0.5, width: 0.3, sweepS: 1 });
   const [result, setResult] = useState<MeetResult | null>(null);
 
@@ -71,6 +76,14 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
   const lastThrow = useRef<Throw | undefined>(undefined);
   const lastRound = useRef<Throw | undefined>(undefined);
   const stared = useRef(false);
+  const grindRef = useRef({ n: 0, need: 0, whites: 0, on: false });
+  const grindTimer = useRef(0);
+  const grindStop = useRef<() => void>(() => {});
+  const lastKey = useRef(0);
+  const ugly = useRef(false);
+  const saltsRef = useRef(false);
+  const startCred = startCredFor(stip);
+  const raw = stip === 'raw';
   const sound = s.sound;
   const weights = tierWeights(max);
   const rival = exhibition ? exhibition.rival : rivalFor(s.meet);
@@ -88,7 +101,14 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
   const later = (ms: number, f: () => void) => {
     timers.current.push(window.setTimeout(f, ms));
   };
-  useEffect(() => () => timers.current.forEach((t) => window.clearTimeout(t)), []);
+  useEffect(
+    () => () => {
+      timers.current.forEach((t) => window.clearTimeout(t));
+      window.clearTimeout(grindTimer.current);
+      grindStop.current();
+    },
+    [],
+  );
 
   const say = (m: string) => {
     setMsg(m);
@@ -96,10 +116,23 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
   };
 
   /* ---------- Intro: the VS screen ---------- */
-  useEffect(() => {
+  const startIntro = () => {
     if (sound) sfx.vs();
     later(INTRO_MS, () => startRound(1));
+  };
+  useEffect(() => {
+    if (phase === 'intro') startIntro();
   }, []);
+
+  /* The rules phase: pick Standard or one stipulation, then the VS screen. */
+  const pickRules = (id: StipId | null) => {
+    if (phase !== 'rules') return;
+    setStip(id);
+    const c = startCredFor(id);
+    setCred({ you: c, foe: c });
+    setPhase('intro');
+    startIntro();
+  };
 
   const skipIntro = () => {
     if (phase !== 'intro') return;
@@ -117,7 +150,11 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
     setLights({ you: -1, foe: -1 });
     setFx(null);
     setPhase('throw');
-    say(n === 1 ? `${FOE}. ${rival.tag} ${rival.hint} He wants your cred. Rock, paper, scissors: the winner picks the weight.` : `Round ${n}. Throw!`);
+    say(
+      n === 1
+        ? `${FOE}. ${rival.tag} ${rival.hint}${stip ? ` Rules: ${STIPS[stip].name}.` : ''} He wants your cred. Rock, paper, scissors: the winner picks the weight.`
+        : `Round ${n}. Throw!`,
+    );
   };
 
   const throwHand = (you: Throw) => {
@@ -149,7 +186,7 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
 
   /** He picks: he won the throw, or you handed him the pick. */
   const foeChooses = (handed: boolean) => {
-    const t = foePick(credRef.current, draw('pick'), rival.quirk);
+    const t = egoTier(foePick(credRef.current, draw('pick'), rival.quirk), stip);
     picker.current = 'foe';
     setTier(t);
     setPhase('foePick');
@@ -165,11 +202,13 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
     picker.current = by;
     setTier(t);
     const m = pressMeter(weights[t], max, s.meet);
-    const width = zoneWidthFor(m.width, stared.current);
+    const width = zoneWidthFor(m.width, stared.current) * (raw ? 0.9 : 1);
     stared.current = false;
     const lo = width / 2 + 0.06;
     setZone({ ...m, width, sweepS: sweepFor(m.sweepS, t, rival.quirk), c: lo + Math.random() * (1 - 2 * lo) });
     stopped.current = false;
+    saltsRef.current = false;
+    ugly.current = false;
     started.current = performance.now();
     setPhase('lift');
     say(`Your lift: ${weights[t]} lb. Stop the needle in the green.`);
@@ -182,28 +221,91 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
     const loop = (now: number) => {
       const u = ((now - started.current) / 1000 / zone.sweepS) % 2;
       pos.current = u < 1 ? u : 2 - u;
-      if (needle.current) needle.current.style.left = `${pos.current * 100}%`;
+      if (needle.current) {
+        needle.current.style.left = `${pos.current * 100}%`;
+        /* Blind Spot: the needle vanishes in the middle 40%. */
+        if (stip === 'blind') needle.current.style.opacity = pos.current > 0.3 && pos.current < 0.7 ? '0' : '1';
+      }
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
+    return () => {
+      cancelAnimationFrame(raf);
+      if (needle.current) needle.current.style.opacity = '';
+    };
   }, [phase, zone.sweepS]);
+
+  /* Smelling Salts: slower needle, wider green, from where the needle is now. */
+  const sniffSalts = () => {
+    if (phase !== 'lift' || stopped.current || saltsRef.current || raw) return;
+    saltsRef.current = true;
+    const now = performance.now();
+    const u = ((now - started.current) / 1000 / zone.sweepS) % 2;
+    const sweepS = zone.sweepS * SALTS_SWEEP;
+    started.current = now - u * sweepS * 1000;
+    setZone({ ...zone, sweepS, width: zone.width * SALTS_ZONE });
+    setSaltsUsed(true);
+    if (sound) sfx.salts();
+    say('Smelling salts! The needle slows and the green widens.');
+    press.current?.focus({ preventScroll: true });
+  };
 
   const stop = () => {
     if (phase !== 'lift' || stopped.current) return;
     stopped.current = true;
     const whites = judgeLights(pos.current, zone.c, zone.width);
-    const youMade = whites >= 2;
-    if (youMade) made.current.push(weights[tier]);
     if (!locked.current) {
       locked.current = true;
       if (exhibition) exhibition.onLock?.();
       else onLock();
     }
+    if (whites === 1 && !raw) {
+      /* A sticking point: the needle freezes and CHAD grinds it out. */
+      const need = GRIND_NEED[tier];
+      grindRef.current = { n: 0, need, whites, on: true };
+      setGrindN(0);
+      setPhase('grind');
+      if (sound) grindStop.current = sfx.grind(GRIND_MS);
+      say(`Sticking point! Mash GRIND! ${need} times in ${GRIND_MS / 1000} seconds.`);
+      grindTimer.current = window.setTimeout(() => endGrind(false), GRIND_MS);
+      return;
+    }
+    judge(whites, false);
+  };
+
+  /** One press on the GRIND button. */
+  const grindPress = () => {
+    const g = grindRef.current;
+    if (!g.on) return;
+    g.n++;
+    setGrindN(g.n);
+    if (g.n >= g.need) endGrind(true);
+  };
+
+  const endGrind = (ok: boolean) => {
+    const g = grindRef.current;
+    if (!g.on) return;
+    g.on = false;
+    window.clearTimeout(grindTimer.current);
+    grindStop.current();
+    grindStop.current = () => {};
+    if (sound) sfx.grindEnd(ok);
+    ugly.current = ok;
+    judge(ok ? 2 : 1, ok);
+  };
+
+  /** The judges' verdict on the stop (or the grind), then his lift. */
+  const judge = (whites: number, grinded: boolean) => {
+    const youMade = whites >= 2;
+    if (youMade) made.current.push(weights[tier]);
     setLights({ you: whites, foe: -1 });
     setPhase('judged');
     if (sound) [0, 1, 2].forEach((i) => sfx.light(i < whites, i));
-    say(`${youMade ? 'Good lift!' : 'No lift.'} ${whites} of 3 white lights. Now ${FOE}.`);
+    say(
+      grinded
+        ? `Locked out! An ugly rep: ${whites} of 3 white lights, and it costs you 5 cred. Now ${FOE}.`
+        : `${youMade ? 'Good lift!' : 'No lift.'} ${whites} of 3 white lights. Now ${FOE}.`,
+    );
 
     later(1300, () => {
       const foe = foeLift(tier, foeMeet, draw('lift', 1), draw('lift', 2), rival.quirk);
@@ -220,6 +322,11 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
     stared.current = rival.quirk === 'stare' && foeMade;
     const d = resolve(tier, by, youMade, foeMade);
     const next = { you: applyCred(credRef.current.you, d.you), foe: applyCred(credRef.current.foe, d.foe) };
+    /* The ugly rep (a grinded lift) costs CHAD 5 cred, never taking him below 1. */
+    const before = next.you;
+    if (ugly.current) next.you = uglyCred(next.you);
+    const uglyLoss = before - next.you;
+    ugly.current = false;
     setCred(next);
     setPhase('outcome');
     const loser: Side | null = d.you < 0 ? 'you' : d.foe < 0 ? 'foe' : null;
@@ -232,7 +339,7 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
         if (sound) sfx.heal();
       });
     }
-    say(outcomeLine(FOE, youMade, foeMade, by, d));
+    say(outcomeLine(FOE, youMade, foeMade, by, d) + (uglyLoss > 0 ? ` The ugly rep costs you ${uglyLoss} cred.` : ''));
     marks.current.push(markFor(youMade, foeMade));
     later(2000, () => {
       if (exhibition) {
@@ -248,7 +355,7 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
         return;
       }
       const won = next.foe <= 0;
-      const res = battleResult(s, won, next.you, made.current);
+      const res = battleResult(s, won, next.you, made.current, startCred, stip ? { id: stip, mult: STIPS[stip].mult } : undefined);
       setResult(res);
       setPhase('done');
       if (sound) (won ? sfx.podium : sfx.hit)();
@@ -263,7 +370,7 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
     const el = root.current;
     if (!el) return;
     if (phase === 'intro') el.querySelector<HTMLElement>('.wk-vs')?.focus({ preventScroll: true });
-    else if (phase === 'lift') press.current?.focus({ preventScroll: true });
+    else if (phase === 'lift' || phase === 'grind') press.current?.focus({ preventScroll: true });
     else if (phase === 'done') el.querySelector<HTMLElement>('.wk-podium-card .btn')?.focus({ preventScroll: true });
     else {
       const b = el.querySelector<HTMLElement>('.wk-bt-actions button');
@@ -292,6 +399,7 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
             +{result.medals} medal{result.medals === 1 ? '' : 's'}
             <span>Each adds +10% to all Gains, for good.</span>
           </p>
+          {result.stip && <p className="wk-perk">Won under {STIPS[result.stip].name}: medals ×{STIPS[result.stip].mult}</p>}
           {result.best > 0 && <p className="wk-meet-note">Best lift {result.best} lb against a {max} lb max.</p>}
           {result.place === 0 && <p className="wk-meet-note">Showing up still earns a medal. Train up for the next meet.</p>}
           {result.perk && <p className="wk-perk">New perk: {PERKS[result.perk]}</p>}
@@ -319,7 +427,7 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
 
   const card = (side: Side) => {
     const c = cred[side];
-    const level = c > 50 ? 'is-high' : c > 20 ? 'is-mid' : 'is-low';
+    const level = c > startCred / 2 ? 'is-high' : c > startCred / 5 ? 'is-mid' : 'is-low';
     return (
       <div className={`wk-bt-card is-${side}${fx && fx.side === side && fx.kind === 'heal' ? ' is-heal' : ''}`}>
         <div className="wk-bt-head">
@@ -338,15 +446,15 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
             ))}
           </div>
         </div>
-        <div className="wk-bt-bar" role="meter" aria-label={`${side === 'you' ? PLAYER : FOE} cred`} aria-valuemin={0} aria-valuemax={START_CRED} aria-valuenow={c}>
+        <div className="wk-bt-bar" role="meter" aria-label={`${side === 'you' ? PLAYER : FOE} cred`} aria-valuemin={0} aria-valuemax={startCred} aria-valuenow={c}>
           <span className="wk-bt-bar-label">CRED</span>
           <span className="wk-bt-track">
-            <span className={`wk-bt-fill ${level}`} style={{ width: `${(c / START_CRED) * 100}%` }} />
+            <span className={`wk-bt-fill ${level}`} style={{ width: `${(c / startCred) * 100}%` }} />
           </span>
         </div>
         <p className="wk-bt-num">
           {c}
-          <span> / {START_CRED}</span>
+          <span> / {startCred}</span>
         </p>
       </div>
     );
@@ -379,9 +487,26 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
 
       <div className={`wk-bt-box${TALK.includes(phase) ? ' is-talk' : ''}`} tabIndex={-1}>
         <p className="wk-bt-round">
-          {title} · Round {round}{exhibition ? ` of ${exhibition.rounds}` : ''}
+          {title} · {phase === 'rules' ? 'Rules' : `Round ${round}`}{exhibition ? ` of ${exhibition.rounds}` : ''}
+          {stip && phase !== 'rules' ? ` · ${STIPS[stip].name}` : ''}
         </p>
         <p className="wk-bt-msg">{msg}</p>
+
+        {phase === 'rules' && (
+          <div className="wk-bt-actions wk-bt-rules">
+            {offered.map((id) => (
+              <button key={id} type="button" className="wk-bt-btn wk-bt-stip" onClick={() => pickRules(id)}>
+                <strong>
+                  {STIPS[id].name} <em>{STIPS[id].bonus}</em>
+                </strong>
+                <span>{STIPS[id].rule}</span>
+              </button>
+            ))}
+            <button type="button" className="wk-bt-btn wk-bt-std" onClick={() => pickRules(null)}>
+              Standard rules
+            </button>
+          </div>
+        )}
 
         {phase === 'throw' && (
           <div className="wk-bt-actions wk-bt-three">
@@ -397,7 +522,13 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
           <>
             <div className="wk-bt-actions wk-bt-three">
               {TIERS.map((t, i) => (
-                <button key={t.name} type="button" className="wk-bt-btn wk-bt-weight" onClick={() => beginLift(i as Tier, 'you')}>
+                <button
+                  key={t.name}
+                  type="button"
+                  className="wk-bt-btn wk-bt-weight"
+                  disabled={stip === 'ego' && i === 0}
+                  onClick={() => beginLift(i as Tier, 'you')}
+                >
                   <strong>{t.name}</strong>
                   <span>{weights[i]} lb</span>
                   <em>stake {t.stake}</em>
@@ -413,30 +544,72 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
           </>
         )}
 
-        {(phase === 'lift' || phase === 'judged') && (
+        {(phase === 'lift' || phase === 'grind' || phase === 'judged') && (
           <div className="wk-bt-actions wk-meter-wrap">
             <div className="wk-meter" aria-hidden="true">
+              {!raw && (
+                <>
+                  <div className="wk-amber" style={{ left: `${(zone.c - zone.width / 2 - AMBER) * 100}%`, width: `${AMBER * 100}%` }} />
+                  <div className="wk-amber" style={{ left: `${(zone.c + zone.width / 2) * 100}%`, width: `${AMBER * 100}%` }} />
+                </>
+              )}
               <div className="wk-zone" style={{ left: `${(zone.c - zone.width / 2) * 100}%`, width: `${zone.width * 100}%` }} />
               <div className="wk-needle" ref={needle} style={{ left: `${pos.current * 100}%` }} />
             </div>
-            <button
-              ref={press}
-              type="button"
-              className="btn btn-solid wk-big wk-press"
-              disabled={phase !== 'lift'}
-              onPointerDown={(e) => {
-                if (e.button === 0) stop();
-              }}
-              onKeyDown={(e) => {
-                if (e.key === ' ' || e.key === 'Enter') {
-                  e.preventDefault();
-                  stop();
-                }
-              }}
-              onClick={stop}
-            >
-              {phase === 'lift' ? `Press ${weights[tier]} lb` : lights.you >= 2 ? 'Good lift!' : 'No lift'}
-            </button>
+            {phase === 'grind' ? (
+              <div className="wk-press-row">
+                <button
+                  ref={press}
+                  type="button"
+                  className="btn btn-solid wk-big wk-press wk-grind"
+                  aria-label={`Grind! ${grindN} of ${grindRef.current.need} presses. Press repeatedly.`}
+                  onPointerDown={(e) => {
+                    if (e.button === 0) grindPress();
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === ' ' || e.key === 'Enter') {
+                      e.preventDefault();
+                      lastKey.current = performance.now();
+                      if (!e.repeat) grindPress();
+                    }
+                  }}
+                  onClick={(e) => {
+                    /* Pointer and key presses are counted above; this is assistive tech. */
+                    if (e.detail === 0 && performance.now() - lastKey.current > 500) grindPress();
+                  }}
+                >
+                  <span className="wk-grind-fill" style={{ transform: `scaleX(${Math.min(1, grindN / grindRef.current.need)})` }} />
+                  <span className="wk-grind-text">GRIND! {grindN}/{grindRef.current.need}</span>
+                  <span className="wk-grind-clock" style={{ animationDuration: `${GRIND_MS}ms` }} />
+                </button>
+              </div>
+            ) : (
+              <div className="wk-press-row">
+                <button
+                  ref={press}
+                  type="button"
+                  className="btn btn-solid wk-big wk-press"
+                  disabled={phase !== 'lift'}
+                  onPointerDown={(e) => {
+                    if (e.button === 0) stop();
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === ' ' || e.key === 'Enter') {
+                      e.preventDefault();
+                      stop();
+                    }
+                  }}
+                  onClick={stop}
+                >
+                  {phase === 'lift' ? `Press ${weights[tier]} lb` : lights.you >= 2 ? 'Good lift!' : 'No lift'}
+                </button>
+                {phase === 'lift' && !raw && (
+                  <button type="button" className="wk-salts" disabled={saltsUsed} onClick={sniffSalts}>
+                    {saltsUsed ? 'Salts used' : 'Salts ×1'}
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         )}
 
@@ -453,7 +626,7 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
           </p>
         )}
 
-        {!locked.current && phase === 'throw' && (
+        {!locked.current && (phase === 'throw' || phase === 'rules') && (
           <button type="button" className="btn btn-quiet wk-back-out" onClick={onCancel}>
             Not yet, keep training
           </button>

@@ -4,7 +4,7 @@
 
 import type { State } from './engine';
 import { bodyStage, hasGold, meetName } from './engine';
-import { RIVALS } from './battle';
+import { RIVALS, STIPS } from './battle';
 import { baseSrc, bootsSrc, partSrc, skinLook } from './rivalArt';
 
 const W = 1080;
@@ -162,7 +162,35 @@ export async function drawPoster(s: State, fonts: { display: string; ui: string 
   g.fillStyle = 'rgba(245, 241, 232, 0.6)';
   g.font = `600 26px ${fonts.ui}`;
   g.fillText(s.meet > 0 ? `${meetName(s.meet - 1)} done` : 'No meets yet', W / 2, H - 80);
+  stampBadges(g, s, fonts.ui);
   return c;
+}
+
+/** Won stipulations as small stamped, rotated outline labels in the strip above the footer. */
+function stampBadges(g: CanvasRenderingContext2D, s: State, font: string) {
+  const names = (s.stips ?? []).filter((id): id is keyof typeof STIPS => id in STIPS).map((id) => STIPS[id].name.toUpperCase());
+  if (names.length === 0) return;
+  g.save();
+  g.font = `700 22px ${font}`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  const pad = 14;
+  const ws = names.map((n) => g.measureText(n).width + pad * 2);
+  const gap = 18;
+  let x = (W - (ws.reduce((a, b) => a + b, 0) + gap * (names.length - 1))) / 2;
+  names.forEach((n, i) => {
+    g.save();
+    g.translate(x + ws[i] / 2, 1222);
+    g.rotate(((i % 2 ? 2.5 : -2.5) * Math.PI) / 180);
+    g.strokeStyle = '#e5484d';
+    g.fillStyle = '#e5484d';
+    g.lineWidth = 3;
+    g.strokeRect(-ws[i] / 2, -18, ws[i], 36);
+    g.fillText(n, 0, 1);
+    g.restore();
+    x += ws[i] + gap;
+  });
+  g.restore();
 }
 
 export const toBlob = (c: HTMLCanvasElement) => new Promise<Blob | null>((res) => c.toBlob(res, 'image/png'));
