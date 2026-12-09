@@ -6,8 +6,8 @@
    The rules live in engine.ts (TREE, nodeState, buyNode, nodeInfo). */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
-import type { NodeId, NodeState, State } from './engine';
-import { canBuy, fmt, nodeInfo, nodeState, TREE, treeNode } from './engine';
+import type { MedalId, NodeId, NodeState, State } from './engine';
+import { canBuy, canBuyMedalPerk, fmt, MEDAL_PERKS, medalsLeft, nodeInfo, nodeState, TREE, treeNode } from './engine';
 
 const SQ3 = Math.sqrt(3);
 /* Flat-top hexes, axial coordinates, in units of the hex's circumradius. */
@@ -63,7 +63,13 @@ const SHORT: Record<NodeId, string> = {
   oil: 'Oil',
   line: 'Assembly',
   overclock: 'Overclock',
-  night: 'Night',
+  steam: 'Steam',
+  golden: 'Golden',
+  cloud: 'Cloud',
+  momentum: 'Momentum',
+  surge: 'Surge',
+  fresharms: 'Fresh Arms',
+  ammonia: 'Ammonia',
   wind: '2nd Wind',
   drill: 'Drill',
   longdrop: 'Long Drop',
@@ -141,7 +147,50 @@ const GLYPH: Record<NodeId, ReactNode> = {
       <path d="M12 17l4-6" />
     </>
   ),
-  night: <path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z" />,
+  steam: (
+    <>
+      <path d="M6 18h12M8 18v-4h8v4" />
+      <path d="M9 11c-1-1.5 1-2.5 0-4m3 4c-1-1.5 1-2.5 0-4m3 4c-1-1.5 1-2.5 0-4" />
+    </>
+  ),
+  golden: (
+    <>
+      <rect x="6" y="6" width="12" height="11" rx="2.5" />
+      <path d="M12 6V3.5M9.5 11.5h.01M14.5 11.5h.01M9 20h6" />
+      <path d="M3.5 12h2M18.5 12h2" />
+    </>
+  ),
+  cloud: (
+    <>
+      <path d="M7 17a4 4 0 0 1-.5-7.9A5 5 0 0 1 16 8.5a3.8 3.8 0 0 1 1 7.5z" />
+      <path d="M9 20.5h6" />
+    </>
+  ),
+  momentum: (
+    <>
+      <path d="M6 4v13M3.5 14.5 6 17.5l2.5-3" />
+      <path d="M13 8h8M13 13h5M13 18h8" />
+      <path d="M19.5 11l2 2-2 2" />
+    </>
+  ),
+  surge: (
+    <>
+      <rect x="5" y="10" width="14" height="9" rx="2" />
+      <path d="M12 10V7M9 4.5l3 2.5 3-2.5" />
+    </>
+  ),
+  fresharms: (
+    <>
+      <path d="M5 19c0-5 3-8 7-8h4a3 3 0 0 0 0-6h-2" />
+      <path d="M9 19h-4" />
+    </>
+  ),
+  ammonia: (
+    <>
+      <path d="M12 4v10M7.5 8l9 2M7.5 12l9-2" />
+      <path d="M6 19h12" />
+    </>
+  ),
   wind: (
     <>
       <path d="M3 9h11a3 3 0 1 0-3-3" />
@@ -175,6 +224,37 @@ const GLYPH: Record<NodeId, ReactNode> = {
   ),
 };
 
+/* The permanent medal layer: four hexes in the middle of the same map. */
+const MEDAL_AT: Record<MedalId, { q: number; r: number }> = {
+  memory: { q: 0, r: -1 },
+  night: { q: 1, r: -1 },
+  autovent: { q: 0, r: 0 },
+  tape: { q: 1, r: 0 },
+};
+const MEDAL_GLYPH: Record<MedalId, ReactNode> = {
+  memory: (
+    <>
+      <path d="M5 12a7 7 0 1 1 3 5.7" />
+      <path d="M5 12H2.5M5 12l2-2.2M12 8v4l3 2" />
+    </>
+  ),
+  night: <path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z" />,
+  autovent: (
+    <>
+      <path d="M4 17a8 8 0 1 1 16 0" />
+      <path d="M12 17l4-6M7 21h10" />
+    </>
+  ),
+  tape: (
+    <>
+      <rect x="3.5" y="6" width="17" height="12" rx="2" />
+      <circle cx="8.5" cy="12" r="2" />
+      <circle cx="15.5" cy="12" r="2" />
+    </>
+  ),
+};
+const MEDAL_SHORT: Record<MedalId, string> = { memory: 'Memory', night: 'Night', autovent: 'Auto-Vent', tape: 'Scouting' };
+
 const KIND_LABEL = { root: 'You', gear: 'Gear', tech: 'Technique', repeat: 'Gear · repeatable' } as const;
 const STATE_LABEL: Record<NodeState, string> = { owned: 'owned', available: 'available', locked: 'locked', hidden: 'hidden' };
 const reduced = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -183,15 +263,18 @@ type Props = {
   s: State;
   lifter: string;
   onBuy: (id: NodeId) => void;
+  onBuyMedal: (id: MedalId) => void;
   onClose: () => void;
 };
 
-export function SkillTree({ s, lifter, onBuy, onClose }: Props) {
+export function SkillTree({ s, lifter, onBuy, onBuyMedal, onClose }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [hover, setHover] = useState<NodeId | null>(null);
   /** The last hex focused, clicked or tapped; hover shows over it. */
   const [pick, setPick] = useState<NodeId | null>(null);
+  const [layer, setLayer] = useState<'main' | 'medals'>('main');
+  const [mpick, setMpick] = useState<MedalId>('memory');
   const lastPtr = useRef('mouse');
   const els = useRef(new Map<NodeId, HTMLButtonElement>());
 
@@ -286,20 +369,38 @@ export function SkillTree({ s, lifter, onBuy, onClose }: Props) {
   };
 
   const ready = TREE.filter((n) => canBuy(s, n.id)).length;
+  const isMedals = layer === 'medals';
+  const medal = MEDAL_PERKS.find((m) => m.id === mpick) ?? MEDAL_PERKS[0];
+  const medalOwned = s.mperks.includes(medal.id);
+  const medalCan = canBuyMedalPerk(s, medal.id);
 
   return (
-    <section className="wk-tree" id="wk-tree" aria-label="Skill tree">
+    <section className={`wk-tree${isMedals ? ' is-medals' : ''}`} id="wk-tree" aria-label="Skill tree">
       <header className="wk-flyout-head wk-tree-head">
         <div>
           <h2>Skill Tree</h2>
           <p className="wk-tree-sub">
-            <span>
-              <b className="wk-tree-gains">{fmt(s.gains)}</b> Gains
-            </span>
-            <span className="wk-key is-gear">Gear</span>
-            <span className="wk-key is-tech">Technique</span>
-            <span>{ready > 0 ? `${ready} ready` : 'Earn Gains to buy the next'}</span>
+            {isMedals ? (
+              <>
+                <span>
+                  <b className="wk-tree-gains">{medalsLeft(s)}</b> medals to spend
+                </span>
+                <span>Permanent: kept through every meet. Spending never lowers your +10% each.</span>
+              </>
+            ) : (
+              <>
+                <span>
+                  <b className="wk-tree-gains">{fmt(s.gains)}</b> Gains
+                </span>
+                <span className="wk-key is-gear">Gear</span>
+                <span className="wk-key is-tech">Technique</span>
+                <span>{ready > 0 ? `${ready} ready` : 'Earn Gains to buy the next'}</span>
+              </>
+            )}
           </p>
+          <button type="button" className="wk-tree-pill" aria-pressed={isMedals} onClick={() => setLayer(isMedals ? 'main' : 'medals')}>
+            Medals
+          </button>
         </div>
         <button type="button" className="wk-close" aria-label="Close the skill tree" onClick={onClose}>
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
@@ -310,13 +411,13 @@ export function SkillTree({ s, lifter, onBuy, onClose }: Props) {
 
       <div className="wk-tree-body">
         <div className="wk-tree-box" ref={box}>
-          <div className="wk-tree-map" style={{ width: mapW, height: mapH }} onKeyDown={onArrow} onPointerLeave={() => setHover(null)}>
+          <div className="wk-tree-map" style={{ width: mapW, height: mapH }} onKeyDown={isMedals ? undefined : onArrow} onPointerLeave={() => setHover(null)}>
             <svg className="wk-tree-grid" width={mapW} height={mapH} aria-hidden="true" focusable="false">
               {CELLS.map((c) => {
                 const p = px(c.q, c.r);
                 return <polygon key={`${c.q},${c.r}`} className="wk-cell" points={hexPoints(p.x, p.y, S * K)} />;
               })}
-              {visible.flatMap((n) =>
+              {(isMedals ? [] : visible).flatMap((n) =>
                 n.requires
                   .filter((r) => states[r] !== 'hidden')
                   .map((r) => {
@@ -329,7 +430,50 @@ export function SkillTree({ s, lifter, onBuy, onClose }: Props) {
               )}
             </svg>
 
-            {visible.map((n) => {
+            {isMedals &&
+              MEDAL_PERKS.map((m) => {
+                const p = px(MEDAL_AT[m.id].q, MEDAL_AT[m.id].r);
+                const w = 2 * S * K;
+                const h = SQ3 * S * K;
+                const owned = s.mperks.includes(m.id);
+                const afford = canBuyMedalPerk(s, m.id);
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    data-medal={m.id}
+                    className={`wk-hex is-medalnode is-${owned ? 'owned' : 'available'}${afford ? ' is-afford' : ''}${mpick === m.id ? ' is-shown' : ''}`}
+                    style={{ left: p.x - w / 2, top: p.y - h / 2, width: w, height: h, ['--hs' as string]: `${S}px` }}
+                    aria-label={`${m.name}, permanent, ${owned ? 'owned' : `${m.cost} medals${afford ? ', can buy' : ''}`}`}
+                    aria-describedby={mpick === m.id ? 'wk-tree-card' : undefined}
+                    onPointerDown={(e) => {
+                      lastPtr.current = e.pointerType;
+                    }}
+                    onPointerEnter={(e) => e.pointerType === 'mouse' && setMpick(m.id)}
+                    onFocus={() => setMpick(m.id)}
+                    onClick={(e) => {
+                      if (e.detail === 0) lastPtr.current = 'keyboard';
+                      const touch = lastPtr.current === 'touch' || lastPtr.current === 'pen';
+                      setMpick(m.id);
+                      if (!touch && afford) onBuyMedal(m.id);
+                    }}
+                  >
+                    <svg className="wk-hex-shape" viewBox="-1 -0.866 2 1.732" aria-hidden="true" focusable="false">
+                      <polygon points={hexPoints(0, 0, 0.97)} />
+                      <polygon className="wk-hex-ring" points={hexPoints(0, 0, 0.85)} />
+                    </svg>
+                    <span className="wk-hex-in" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                        {MEDAL_GLYPH[m.id]}
+                      </svg>
+                      <span className="wk-hex-name">{MEDAL_SHORT[m.id]}</span>
+                      {!owned && <span className="wk-hex-cost">{m.cost}</span>}
+                    </span>
+                  </button>
+                );
+              })}
+
+            {(isMedals ? [] : visible).map((n) => {
               const st = states[n.id];
               const p = px(n.q, n.r);
               const w = 2 * S * K;
@@ -392,6 +536,31 @@ export function SkillTree({ s, lifter, onBuy, onClose }: Props) {
           </div>
         </div>
 
+        {isMedals ? (
+          <div className="wk-tree-card is-medal" id="wk-tree-card">
+            <p className="wk-tree-kind">Permanent{medalOwned ? ' · owned' : ''}</p>
+            <h3 className="wk-tree-name">{medal.name}</h3>
+            <ul className="wk-tree-stats">
+              <li>{medal.effect}</li>
+              <li>Stays through every meet. Your medals still give +10% each.</li>
+            </ul>
+            {!medalOwned && (
+              <div className="wk-tree-buy">
+                <span className="wk-tree-cost">
+                  {medal.cost} <small>medals</small>
+                </span>
+                <button
+                  type="button"
+                  className={`btn btn-solid wk-buy${medalCan ? '' : ' is-short'}`}
+                  aria-disabled={!medalCan}
+                  onClick={() => medalCan && onBuyMedal(medal.id)}
+                >
+                  {medalCan ? `Buy ${medal.name}` : `${medal.cost - medalsLeft(s)} more medal${medal.cost - medalsLeft(s) === 1 ? '' : 's'}`}
+                </button>
+              </div>
+            )}
+          </div>
+        ) : (
         <div className={`wk-tree-card is-${info.kind} is-${info.state}`} id="wk-tree-card">
           <p className="wk-tree-kind">
             {KIND_LABEL[info.kind]}
@@ -421,6 +590,7 @@ export function SkillTree({ s, lifter, onBuy, onClose }: Props) {
             </div>
           )}
         </div>
+        )}
       </div>
     </section>
   );

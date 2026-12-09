@@ -3,7 +3,7 @@ import type { CSSProperties } from 'react';
 import type { MeetResult, State, StipId } from './engine';
 import { battleResult, judgeLights, meetName, PERKS, pressMeter, tapesUnlocked } from './engine';
 import type { Side, Throw, Tier } from './battle';
-import { AMBER, applyCred, egoTier, foeLift, foePick, GRIND_MS, GRIND_MS_GRIP, GRIND_NEED, SALTS_SWEEP, SALTS_ZONE, startCredFor, STIPS, stipsFor, uglyCred, foeThrow, handsPick, PLAYER, resolve, sweepFor, zoneWidthFor, rivalFor, rps, START_CRED, THROWS, TIERS, tierWeights } from './battle';
+import { AMBER, AMMONIA_CRED, applyCred, egoTier, foeLift, foePick, GRIND_MS, GRIND_MS_GRIP, GRIND_NEED, SALTS_SWEEP, SALTS_ZONE, startCredFor, STIPS, stipsFor, uglyCred, foeThrow, handsPick, randomThrow, PLAYER, resolve, sweepFor, zoneWidthFor, rivalFor, rps, START_CRED, THROWS, TIERS, tierWeights } from './battle';
 import { sfx } from './audio';
 import { ChadSprite, RivalSprite } from './RivalSprite';
 import type { Rival } from './battle';
@@ -82,8 +82,14 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
   const lastKey = useRef(0);
   const ugly = useRef(false);
   const saltsRef = useRef(0);
+  /** Ammonia Rush: Salts were sniffed during this lift. */
+  const saltsLift = useRef(false);
+  /** Scouting Tape: his first round-1 throw is rolled up front so a tell can show it. */
+  const scout = useRef(Math.random());
   /* Meet prep from the skill tree (not in the Daily Exhibition, which is the same for everyone). */
   const saltsMax = 1 + (!exhibition && s.tech.includes('salts') ? 1 : 0);
+  const tape = !exhibition && s.mperks.includes('tape');
+  const ammonia = !exhibition && s.tech.includes('ammonia');
   const grindMs = !exhibition && s.tech.includes('grip') ? GRIND_MS_GRIP : GRIND_MS;
   const startCred = startCredFor(stip);
   const raw = stip === 'raw';
@@ -155,14 +161,15 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
     setPhase('throw');
     say(
       n === 1
-        ? `${FOE}. ${rival.tag} ${rival.hint}${stip ? ` Rules: ${STIPS[stip].name}.` : ''} He wants your cred. Rock, paper, scissors: the winner picks the weight.`
+        ? `${FOE}. ${rival.tag} ${rival.hint}${stip ? ` Rules: ${STIPS[stip].name}.` : ''}${tape ? ` Tape: his hand keeps drifting toward ${THROW_NAME[randomThrow(scout.current)]}.` : ''} He wants your cred. Rock, paper, scissors: the winner picks the weight.`
         : `Round ${n}. Throw!`,
     );
   };
 
   const throwHand = (you: Throw) => {
     if (phase !== 'throw') return;
-    const foe = foeThrow(rival.quirk, you, round, lastRound.current, lastThrow.current, draw('throw', throwN.current));
+    const first = !exhibition && round === 1 && throwN.current === 0;
+    const foe = foeThrow(rival.quirk, you, round, lastRound.current, lastThrow.current, first ? scout.current : draw('throw', throwN.current));
     lastThrow.current = you;
     const tryN = throwN.current++;
     const w = rps(you, foe);
@@ -241,6 +248,7 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
   const sniffSalts = () => {
     if (phase !== 'lift' || stopped.current || saltsRef.current >= saltsMax || raw) return;
     saltsRef.current += 1;
+    saltsLift.current = true;
     const now = performance.now();
     const u = ((now - started.current) / 1000 / zone.sweepS) % 2;
     const sweepS = zone.sweepS * SALTS_SWEEP;
@@ -329,6 +337,14 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
     if (ugly.current) next.you = uglyCred(next.you);
     const uglyLoss = before - next.you;
     ugly.current = false;
+    /* Ammonia Rush: a lift made on Salts restores cred, up to the starting cred. */
+    let ammoGain = 0;
+    if (ammonia && saltsLift.current && youMade) {
+      const healed = Math.min(startCred, next.you + AMMONIA_CRED);
+      ammoGain = healed - next.you;
+      next.you = healed;
+    }
+    saltsLift.current = false;
     setCred(next);
     setPhase('outcome');
     const loser: Side | null = d.you < 0 ? 'you' : d.foe < 0 ? 'foe' : null;
@@ -341,7 +357,7 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
         if (sound) sfx.heal();
       });
     }
-    say(outcomeLine(FOE, youMade, foeMade, by, d) + (uglyLoss > 0 ? ` The ugly rep costs you ${uglyLoss} cred.` : ''));
+    say(outcomeLine(FOE, youMade, foeMade, by, d) + (uglyLoss > 0 ? ` The ugly rep costs you ${uglyLoss} cred.` : '') + (ammoGain > 0 ? ` Ammonia rush: +${ammoGain} cred.` : ''));
     marks.current.push(markFor(youMade, foeMade));
     later(2000, () => {
       if (exhibition) {

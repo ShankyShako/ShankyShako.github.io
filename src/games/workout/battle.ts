@@ -145,6 +145,8 @@ export const uglyCred = (cred: number) => (cred > 0 ? Math.max(1, cred - UGLY_CO
 
 export const SALTS_SWEEP = 1.25;
 export const SALTS_ZONE = 1.2;
+/** Ammonia Rush: a lift made on Salts restores this much cred (up to the starting cred). */
+export const AMMONIA_CRED = 10;
 
 /* ---------- Open circuit stipulations (meets 6 and up) ---------- */
 

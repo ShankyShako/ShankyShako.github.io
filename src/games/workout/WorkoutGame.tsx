@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AnimationEvent, KeyboardEvent, PointerEvent, ReactNode } from 'react';
-import type { Judge, MeetResult, NodeId, State } from './engine';
+import type { Judge, MeetResult, MedalId, NodeId, State } from './engine';
 import {
   BEAT_MS,
   bodyStage,
+  buyMedalPerk,
   buyNode,
   buyRobot,
   equipBonus,
@@ -18,12 +19,16 @@ import {
   LOCKSTEP_AT,
   lockstepAt,
   robotMult,
+  robotCycleS,
+  surgePayout,
+  MIRROR_WINDOW_MS,
   LOCKSTEP_STEP,
   maxLb,
   medalMult,
   meetName,
   meetOpen,
   meetReq,
+  MEDAL_PERKS,
   MODEL_S_AT,
   newRun,
   offline,
@@ -35,7 +40,6 @@ import {
   repBase,
   restore,
   rep,
-  ROBOT_CYCLE_S,
   robotCost,
   robotCount,
   robotPayout,
@@ -69,8 +73,15 @@ import {
   pickHot,
   pumpAfter,
   pumpFull,
-  VENT_MULT,
-  VENT_MULT_ALL,
+  pumpPlus,
+  MOMENTUM_MS,
+  MOMENTUM_MAX_MS,
+  SURGE_EVERY,
+  STEAM_PERFECTS,
+  FRESH_AWAY_MS,
+  FRESH_PERFECTS,
+  FRESH_REPS,
+  FRESH_MULT,
 } from './fever';
 import type { Burst } from './fever';
 import { Meet } from './Meet';
@@ -101,6 +112,9 @@ const lifterSrc = (s: State, frame: 1 | 2) => sprite(`${hasGold(s) ? 's' : ''}${
 /* Only Robo-Helpers become the yellow Model S; the bigger tiers stay grey. */
 const robotSrc = (s: State, frame: 1 | 2, tier = 0) => sprite(`${tier === 0 && s.robots[0] >= MODEL_S_AT ? 's' : ''}robot-${frame}`);
 
+/** Set by load(): the save was last seen 30+ min ago (Fresh Arms). */
+let longAway = false;
+
 function load(): State {
   let s = fresh();
   try {
@@ -113,6 +127,7 @@ function load(): State {
     /* No storage (private mode, blocked): the game runs without saving. */
   }
   const now = Date.now();
+  longAway = now - s.lastSeen >= FRESH_AWAY_MS;
   /* Reloaded mid-meet: the meet counts as no lift, so it can't be re-rolled. */
   if (s.inMeet) s = newRun(s, FORFEIT);
   const away = s.away ?? offline(s, now);
@@ -143,6 +158,8 @@ const HANDS = [
 const HEAD = { x: 0.7, y: 0.36 };
 const ANTENNA = { x: 0.45, y: 0.03 };
 const SWEAT_AT = LOCKSTEP_AT;
+/** The longest robot cycle: random phases span it so they cover both cycle lengths. */
+const ROBOT_CYCLE_MAX = 5;
 
 const reduced = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -253,6 +270,15 @@ function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () =
   const pump = useRef(0);
   const dropStart = useRef(0);
   const dropEnd = useRef(0);
+  /** Drop Set Momentum: ms already added to this Drop Set. */
+  const dropBonus = useRef(0);
+  /** Syncopated Surge: Perfects counted while in Lockstep. */
+  const surgeN = useRef(0);
+  /** Fresh Arms: reps of x2 tap Gains left, and whether this mount applied the load-time flag. */
+  const freshLeft = useRef(0);
+  const freshApplied = useRef(false);
+  /** Recent streaks for Robot Mirroring (best of the last 60 s). */
+  const streakLog = useRef<{ t: number; streak: number }[]>([]);
   const lastStrobe = useRef(0);
   const hotRef = useRef<Hot | null>(null);
   const burstRef = useRef<Burst | null>(null);
@@ -271,7 +297,7 @@ function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () =
   const buffered = useRef<number | null>(null);
   const repTimers = useRef<number[]>([]);
   const lastTap = useRef(-1e9);
-  const nextPay = useRef(performance.now() + ROBOT_CYCLE_S * 1000);
+  const nextPay = useRef(performance.now() + robotCycleS(s) * 1000);
   const recent = useRef<{ t: number; g: number }[]>([]);
   const ids = useRef(0);
   const gestured = useRef(false);
@@ -332,6 +358,66 @@ function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () =
     setHot(null);
   }, [setHot]);
 
+  /** Best streak of the last 60 s, or the current one if higher (Robot Mirroring). */
+  const mirrorBest = () => {
+    const now = performance.now();
+    const log = streakLog.current;
+    while (log.length && now - log[0].t > MIRROR_WINDOW_MS) log.shift();
+    return log.reduce((m, e) => Math.max(m, e.streak), sRef.current.streak);
+  };
+
+  /** Start a Drop Set on the beat at `anchor`. */
+  const startDrop = useCallback(
+    (cur: State, anchor: number) => {
+      pump.current = 0;
+      dropStart.current = anchor;
+      dropEnd.current = anchor + (cur.tech.includes('longdrop') ? DROP_MS_LONG : DROP_MS);
+      dropBonus.current = 0;
+      retime(anchor, { period: dropPeriodMs(BEAT_MS), drop: true });
+      setDropOn(true);
+      announce(`Drop Set! The beat is faster and Perfect reps pay double for ${(dropEnd.current - anchor) / 1000} seconds.`);
+      if (cur.sound) sfx.drop(true);
+    },
+    [retime, announce],
+  );
+
+  /** Vent the hot robot: by hand, or (Auto-Vent) by itself at half power. */
+  const ventHot = useCallback(
+    (h: Hot, auto: boolean) => {
+      const cur = sRef.current;
+      const ms = cur.tech.includes('overclock') ? VENT_MS_OVERCLOCKED : VENT_MS;
+      const b = makeBurst(h.tier, cur.robots[0] >= MODEL_S_AT, performance.now(), ms, cur.tech.includes('golden'), auto);
+      burstRef.current = b;
+      setBurstState({ b, idx: h.idx });
+      setHot(null);
+      if (!auto) wake();
+      if (cur.sound) sfx.vent();
+      const mult = Math.round(b.mult * 100) / 100;
+      announce(
+        `${auto ? 'Auto-vented at half power. ' : 'Vented. '}${b.all ? `All robots earn ×${mult}` : `${ROBOTS[b.tier].name}s earn ×${mult}`} for ${ms / 1000} seconds.`,
+      );
+      /* Steam-Powered Pump: a manual vent fills the Pump (outside a Drop Set). */
+      if (!auto && cur.tech.includes('steam') && !clock.current.drop && dropEnd.current <= performance.now() && !pending.current) {
+        pump.current = pumpPlus(pump.current, STEAM_PERFECTS);
+        if (pumpFull(pump.current)) {
+          const ck = clock.current;
+          const t = performance.now();
+          const anchor = ck.t0 + Math.ceil((t - ck.t0) / ck.period + 0.001) * ck.period;
+          startDrop(cur, anchor);
+        }
+      }
+    },
+    [setHot, announce, startDrop],
+  );
+
+  /** Fresh Arms: back after 30+ min away, 12 of 15 Pump and x2 taps for a few reps. */
+  const applyFresh = useCallback(() => {
+    if (!sRef.current.tech.includes('fresharms') || dropEnd.current) return;
+    pump.current = pumpPlus(0, FRESH_PERFECTS);
+    freshLeft.current = FRESH_REPS;
+    announce(`Fresh Arms. Pump starts at ${FRESH_PERFECTS} of 15, and your next ${FRESH_REPS} reps pay double.`);
+  }, [announce]);
+
   const float = useCallback((text: string, kind: Floater['kind']) => {
     const id = ++ids.current;
     const x = kind === 'robot' ? 0 : Math.round((Math.random() - 0.5) * 40);
@@ -347,22 +433,41 @@ function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () =
       const ck = clock.current;
       const j = judgeTap(t, ck.t0, lastBeat.current, cur, ck.period, ck.drop ? DROP_WINDOW : 1);
       lastBeat.current = j.beat;
-      const r = rep(cur, j.judge, ck.drop ? DROP_PERFECT_MULT : 1, syncN.current);
+      const fresh2 = freshLeft.current > 0 && cur.tech.includes('fresharms');
+      const r = rep(cur, j.judge, ck.drop ? DROP_PERFECT_MULT : 1, syncN.current, fresh2 ? FRESH_MULT : 1);
+      if (fresh2) freshLeft.current--;
       commit(r.s);
+      if (r.s.streak > 0) streakLog.current.push({ t: performance.now(), streak: r.s.streak });
+      /* Drop Set Momentum: each Perfect in a Drop Set extends it. */
+      if (ck.drop && j.judge === 'perfect' && dropEnd.current && cur.tech.includes('momentum') && dropBonus.current < MOMENTUM_MAX_MS) {
+        const add = Math.min(MOMENTUM_MS, MOMENTUM_MAX_MS - dropBonus.current);
+        dropBonus.current += add;
+        dropEnd.current += add;
+      }
+      /* Syncopated Surge: while in Lockstep, every 5th Perfect is one bonus lift from the top robot. */
+      if (j.judge === 'perfect' && syncedRef.current && cur.tech.includes('surge')) {
+        if (++surgeN.current % SURGE_EVERY === 0) {
+          const now2 = performance.now();
+          const g = surgePayout(r.s, (tier) => burstMult(burstRef.current, tier, now2), mirrorBest());
+          if (g > 0) {
+            commit({ ...sRef.current, gains: sRef.current.gains + g, runGains: sRef.current.runGains + g });
+            float(`+${fmt(g)}`, 'robot');
+            const top = botsRef.current.reduce((m, b) => Math.max(m, b.tier), -1);
+            const el = fieldEl.current?.querySelector<HTMLElement>(`.wk-bot.is-t${top}`);
+            const p = at(el, ANTENNA);
+            if (p) fx.current?.spark(p.x, p.y);
+            if (cur.sound) sfx.clank();
+          }
+        }
+      } else if (!syncedRef.current) surgeN.current = 0;
       /* The Pump meter: only fills outside a Drop Set. */
       if (!ck.drop && dropEnd.current <= performance.now()) {
-        pump.current = pumpAfter(pump.current, j.judge);
+        pump.current = pumpAfter(pump.current, j.judge, cur.tech.includes('cloud'));
         if (pumpFull(pump.current)) {
-          pump.current = 0;
           const now = performance.now();
           let anchor = ck.t0 + (j.beat + 1) * ck.period;
           while (anchor < now) anchor += ck.period;
-          dropStart.current = anchor;
-          dropEnd.current = anchor + (cur.tech.includes('longdrop') ? DROP_MS_LONG : DROP_MS);
-          retime(anchor, { period: dropPeriodMs(BEAT_MS), drop: true });
-          setDropOn(true);
-          announce(`Drop Set! The beat is faster and Perfect reps pay double for ${(dropEnd.current - anchor) / 1000} seconds.`);
-          if (cur.sound) sfx.drop(true);
+          startDrop(cur, anchor);
         }
       }
       recent.current.push({ t: performance.now(), g: r.gain });
@@ -416,7 +521,7 @@ function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () =
         }, REP_MS),
       ];
     },
-    [commit, float, retime, announce],
+    [commit, float, startDrop, announce],
   );
 
   const onTap = (t: number) => {
@@ -507,8 +612,12 @@ function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () =
         const h = hotRef.current;
         if (h) {
           if (now >= h.until || botsRef.current[h.idx]?.tier !== h.tier) {
-            setHot(null);
-            announce('The robot cooled off.');
+            /* Auto-Vent (medal perk): an unvented robot vents itself at half power. */
+            if (now >= h.until && botsRef.current[h.idx]?.tier === h.tier && sRef.current.mperks.includes('autovent')) ventHot(h, true);
+            else {
+              setHot(null);
+              announce('The robot cooled off.');
+            }
           }
         } else if (now >= nextHeat.current) {
           nextHeat.current = now + heatDelayMs(Math.random());
@@ -522,11 +631,12 @@ function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () =
       }
 
       if (!meetRef.current && now >= nextPay.current) {
-        const cycles = Math.min(12, Math.floor((now - nextPay.current) / (ROBOT_CYCLE_S * 1000)) + 1);
-        nextPay.current += cycles * ROBOT_CYCLE_S * 1000;
+        const cycleMs = robotCycleS(sRef.current) * 1000;
+        const cycles = Math.min(12, Math.floor((now - nextPay.current) / cycleMs) + 1);
+        nextPay.current += cycles * cycleMs;
         const cur = sRef.current;
         if (robotCount(cur) > 0) {
-          const g = robotPayout(cur, (tier) => burstMult(burstRef.current, tier, now)) * cycles;
+          const g = robotPayout(cur, (tier) => burstMult(burstRef.current, tier, now), mirrorBest()) * cycles;
           commit({ ...cur, gains: cur.gains + g, runGains: cur.runGains + g });
           float(`+${fmt(g)}`, 'robot');
         }
@@ -539,7 +649,7 @@ function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () =
       cancelAnimationFrame(raf);
       window.clearInterval(sec);
     };
-  }, [commit, float, cancelFever, retime, announce, setHot]);
+  }, [commit, float, cancelFever, retime, announce, setHot, ventHot]);
 
   /* ---------- Saving and offline time ---------- */
 
@@ -558,9 +668,10 @@ function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () =
       if (hiddenAt && !cur.away) {
         const away = offline({ ...cur, lastSeen: hiddenAt }, Date.now());
         if (away) {
-          nextPay.current = performance.now() + ROBOT_CYCLE_S * 1000;
+          nextPay.current = performance.now() + robotCycleS(cur) * 1000;
           commit({ ...cur, away }, true);
         }
+        if (Date.now() - hiddenAt >= FRESH_AWAY_MS) applyFresh();
       }
     };
     const every = window.setInterval(save, 5000);
@@ -578,7 +689,14 @@ function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () =
       document.removeEventListener('visibilitychange', vis);
       window.removeEventListener('pagehide', save);
     };
-  }, [commit]);
+  }, [commit, applyFresh]);
+
+  /* Fresh Arms for a load after 30+ min away (once per mount). */
+  useEffect(() => {
+    if (freshApplied.current) return;
+    freshApplied.current = true;
+    if (longAway) applyFresh();
+  }, [applyFresh]);
 
   /* Dev-only hook for the browser tests: read the beat clock, force an overheat. */
   useEffect(() => {
@@ -665,6 +783,12 @@ function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () =
     buy(buyNode(cur, id), msg);
   };
 
+  const buyMedal = (id: MedalId) => {
+    const cur = sRef.current;
+    const next = buyMedalPerk(cur, id);
+    buy(next, `Bought ${MEDAL_PERKS.find((m) => m.id === id)?.name ?? id}. It stays through every meet.`);
+  };
+
   const closeTree = () => {
     setPanel(null);
     window.setTimeout(() => gym.current?.focus({ preventScroll: true }), 0);
@@ -672,16 +796,7 @@ function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () =
 
   const vent = () => {
     const h = hotRef.current;
-    if (!h) return;
-    const cur = sRef.current;
-    const ms = cur.tech.includes('overclock') ? VENT_MS_OVERCLOCKED : VENT_MS;
-    const b = makeBurst(h.tier, cur.robots[0] >= MODEL_S_AT, performance.now(), ms);
-    burstRef.current = b;
-    setBurstState({ b, idx: h.idx });
-    setHot(null);
-    wake();
-    if (cur.sound) sfx.vent();
-    announce(b.all ? `Vented. All robots earn ×${VENT_MULT_ALL} for ${ms / 1000} seconds.` : `Vented. ${ROBOTS[b.tier].name}s earn ×${VENT_MULT} for ${ms / 1000} seconds.`);
+    if (h) ventHot(h, false);
   };
 
   const buyFirstRobot = () => buy(buyRobot(sRef.current, 0), 'Bought a Robo-Helper. You have 1.');
@@ -691,7 +806,7 @@ function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () =
     if (!cur.away) return;
     const g = cur.away.gains;
     commit({ ...cur, gains: cur.gains + g, runGains: cur.runGains + g, away: null }, true);
-    nextPay.current = performance.now() + ROBOT_CYCLE_S * 1000;
+    nextPay.current = performance.now() + robotCycleS(cur) * 1000;
     announce(`Collected ${fmt(g)} Gains.`);
     gym.current?.focus({ preventScroll: true });
   };
@@ -705,7 +820,9 @@ function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () =
     setPanel(null);
     burstRef.current = null;
     lastBeat.current = -1;
-    nextPay.current = performance.now() + ROBOT_CYCLE_S * 1000;
+    nextPay.current = performance.now() + robotCycleS(next) * 1000;
+    streakLog.current = [];
+    freshLeft.current = 0;
     announce(`New run. ${next.medals} medals: +${Math.round((medalMult(next) - 1) * 100)}% to all Gains.${beat ? ` ${beat}'s look is in the Locker.` : ''}`);
     window.setTimeout(() => gym.current?.focus({ preventScroll: true }), 0);
   };
@@ -813,7 +930,8 @@ function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () =
   recent.current = recent.current.filter((r) => now - r.t < 5000);
   const tapRate = recent.current.reduce((a, r) => a + r.g, 0) / 5;
   const liveBurst = burst && burstActive(burst.b, now) ? burst : null;
-  const robRate = liveBurst ? robotPayout(s, (tier) => burstMult(liveBurst.b, tier, now)) / ROBOT_CYCLE_S : robotRate(s);
+  const cycleS = robotCycleS(s);
+  const robRate = liveBurst ? robotPayout(s, (tier) => burstMult(liveBurst.b, tier, now), mirrorBest()) / cycleS : robotPayout(s, undefined, mirrorBest()) / cycleS;
   const perSec = tapRate + robRate;
   const req = meetReq(s.meet);
   const open = meetOpen(s);
@@ -935,12 +1053,12 @@ function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () =
             </button>
           </div>
         ) : (
-          <div ref={fieldEl} className="wk-field" aria-hidden="true" onAnimationIteration={onBotLift}>
+          <div ref={fieldEl} className="wk-field" aria-hidden="true" style={{ ['--cycle' as string]: `${cycleS}s` }} onAnimationIteration={onBotLift}>
             {bots.map((b, i) => (
               <span
                 key={i}
                 className={`wk-bot is-t${b.tier}${hot?.idx === i ? ' is-hot' : synced ? ' is-sync' : ''}`}
-                style={{ left: b.x, bottom: b.bottom, height: b.height, zIndex: b.z, ['--delay' as string]: `${(phases.current[i] ??= -Math.random() * ROBOT_CYCLE_S).toFixed(2)}s` }}
+                style={{ left: b.x, bottom: b.bottom, height: b.height, zIndex: b.z, ['--delay' as string]: `${(phases.current[i] ??= -Math.random() * ROBOT_CYCLE_MAX).toFixed(2)}s` }}
               >
                 <img className="wk-bot-up" src={robotSrc(s, 1, b.tier)} alt="" draggable={false} />
                 <img className="wk-bot-down" src={robotSrc(s, 2, b.tier)} alt="" draggable={false} />
@@ -973,7 +1091,7 @@ function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () =
         )}
         {liveBurst && burstBot && (
           <span className="wk-burst" aria-hidden="true" style={{ left: burstBot.x, bottom: burstBot.bottom + burstBot.height + 4, zIndex: 51 }}>
-            ×{liveBurst.b.all ? VENT_MULT_ALL : VENT_MULT} · {Math.max(1, Math.ceil((liveBurst.b.until - now) / 1000))}s
+            ×{Math.round(liveBurst.b.mult * 100) / 100} · {Math.max(1, Math.ceil((liveBurst.b.until - now) / 1000))}s
           </span>
         )}
         {dropOn && <div className="wk-strobe" ref={strobe} aria-hidden="true" />}
@@ -1076,7 +1194,7 @@ function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () =
             {!meet && panel === 'robots' && (
               <>
                 <p className="wk-panel-lead">
-                  Robots lift every {ROBOT_CYCLE_S} s, even while you're away (at {s.tech.includes('night') ? 'three-quarter' : 'half'} speed, up to {offlineCapS(s) / 3600} h). Now: <strong>{fmtRate(robotRate(s))}/s</strong>.
+                  Robots lift every {cycleS} s, even while you're away (at {s.mperks.includes('night') ? 'three-quarter' : 'half'} speed, up to {offlineCapS(s) / 3600} h). Now: <strong>{fmtRate(robotRate(s))}/s</strong>.
                 </p>
                 {ROBOTS.map((r, t) =>
                   robotVisible(s, t) ? (
@@ -1085,7 +1203,7 @@ function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () =
                       icon={<img className={`wk-card-robot is-t${t}`} src={sprite(t === 0 && s.robots[0] >= MODEL_S_AT ? 'srobot-1' : 'robot-1')} alt="" />}
                       name={t === 0 && s.robots[0] >= MODEL_S_AT ? 'Robo-Helper Model S' : r.name}
                       owned={s.robots[t]}
-                      effect={`+${fmt(Math.max(1, Math.round(r.out * robotMult(s))))} every ${ROBOT_CYCLE_S} s each${t === 0 && s.robots[0] < MODEL_S_AT ? ` · Model S at ${MODEL_S_AT}` : ''}`}
+                      effect={`+${fmt(Math.max(1, Math.round(r.out * robotMult(s))))} every ${cycleS} s each${t === 0 && s.robots[0] < MODEL_S_AT ? ` · Model S at ${MODEL_S_AT}` : ''}`}
                       cost={robotCost(t, s.robots[t], s)}
                       gains={s.gains}
                       onBuy={() => buy(buyRobot(sRef.current, t), `Bought a ${r.name}. You have ${sRef.current.robots[t] + 1}.`)}
@@ -1157,7 +1275,7 @@ function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () =
         </section>
       )}
 
-      {panel === 'tree' && !meet && <SkillTree s={s} lifter={lifterSrc(s, 1)} onBuy={buyTreeNode} onClose={closeTree} />}
+      {panel === 'tree' && !meet && <SkillTree s={s} lifter={lifterSrc(s, 1)} onBuy={buyTreeNode} onBuyMedal={buyMedal} onClose={closeTree} />}
 
       {/* Sound, bottom right (top right on phones) */}
       <div className="wk-controls">
@@ -1201,7 +1319,7 @@ function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () =
             <p className="wk-meet-kicker">While you were away</p>
             <p className="wk-away-gains">+{fmt(s.away.gains)} Gains</p>
             <p className="wk-meet-note">
-              {fmtTime(s.away.seconds)} · your robots did {fmt(s.away.reps)} reps at {s.tech.includes('night') ? 'three-quarter' : 'half'} speed
+              {fmtTime(s.away.seconds)} · your robots did {fmt(s.away.reps)} reps at {s.mperks.includes('night') ? 'three-quarter' : 'half'} speed
               {s.away.seconds >= offlineCapS(s) ? ` (capped at ${offlineCapS(s) / 3600} h)` : ''}.
             </p>
             <button type="button" className="btn btn-solid wk-big" onClick={collect} autoFocus>
