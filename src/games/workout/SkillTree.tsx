@@ -12,22 +12,32 @@ import { canBuy, fmt, nodeInfo, nodeState, TREE, treeNode } from './engine';
 const SQ3 = Math.sqrt(3);
 /* Flat-top hexes, axial coordinates, in units of the hex's circumradius. */
 const at = (q: number, r: number) => ({ x: 1.5 * q, y: SQ3 * (r + q / 2) });
-/* The map is the radius-2 honeycomb around the lifter, less the two
-   empty tips straight above and below it, so the hexes can be bigger. */
-const RADIUS = 2;
-const W_U = 3 * RADIUS + 2;
-const H_U = SQ3 * 2 * RADIUS;
-const X0 = -(W_U / 2);
-const Y0 = -(H_U / 2);
+/* The map is sized to the nodes: a box one hex wider than the outermost
+   hexes, so the tree never carries empty rim. Background cells fill the
+   rest of that box (out to radius 3). Hexes shrink to fit, down to S_MIN (a 42 px tall hex),
+   and the box scrolls beyond that. */
+const RADIUS = 3;
+const pts = TREE.map((n) => at(n.q, n.r));
+const MIN_X = Math.min(...pts.map((p) => p.x));
+const MAX_X = Math.max(...pts.map((p) => p.x));
+const MIN_Y = Math.min(...pts.map((p) => p.y));
+const MAX_Y = Math.max(...pts.map((p) => p.y));
+const W_U = MAX_X - MIN_X + 2;
+const H_U = MAX_Y - MIN_Y + SQ3;
+const X0 = MIN_X - 1;
+const Y0 = MIN_Y - SQ3 / 2;
 /** Drawn hex size against its grid cell: the gap shows the connectors. */
 const K = 0.88;
-const S_MIN = 30;
+const S_MIN = 28;
 const S_MAX = 64;
 
 const CELLS: { q: number; r: number }[] = [];
 for (let q = -RADIUS; q <= RADIUS; q++)
   for (let r = Math.max(-RADIUS, -q - RADIUS); r <= Math.min(RADIUS, -q + RADIUS); r++)
-    if (!TREE.some((n) => n.q === q && n.r === r) && Math.abs(at(q, r).y) < H_U / 2 - 0.8) CELLS.push({ q, r });
+    if (!TREE.some((n) => n.q === q && n.r === r)) {
+      const p = at(q, r);
+      if (p.x >= MIN_X - 0.1 && p.x <= MAX_X + 0.1 && p.y >= MIN_Y - 0.1 && p.y <= MAX_Y + 0.1) CELLS.push({ q, r });
+    }
 
 const hexPoints = (cx: number, cy: number, R: number) =>
   [0, 1, 2, 3, 4, 5]
@@ -50,6 +60,15 @@ const SHORT: Record<NodeId, string> = {
   power: 'Explosive',
   mirror: 'Mirroring',
   cap: 'Endurance',
+  oil: 'Oil',
+  line: 'Assembly',
+  overclock: 'Overclock',
+  night: 'Night',
+  wind: '2nd Wind',
+  drill: 'Drill',
+  longdrop: 'Long Drop',
+  salts: 'Salts',
+  grip: 'Grip',
 };
 
 /* Simple flat glyphs, 24×24, stroked in the node's colour. */
@@ -105,6 +124,53 @@ const GLYPH: Record<NodeId, ReactNode> = {
     <>
       <rect x="5.5" y="8" width="13" height="11" rx="2.5" />
       <path d="M12 8V4.5M9.5 13h.01M14.5 13h.01" />
+    </>
+  ),
+  oil: <path d="M12 3.5c3.2 4 5.5 6.6 5.5 10a5.5 5.5 0 0 1-11 0c0-3.4 2.3-6 5.5-10z" />,
+  line: (
+    <>
+      <path d="M3 15h18" />
+      <circle cx="7" cy="18" r="1.5" />
+      <circle cx="17" cy="18" r="1.5" />
+      <rect x="8" y="8" width="8" height="7" rx="1.5" />
+    </>
+  ),
+  overclock: (
+    <>
+      <path d="M4 17a8 8 0 1 1 16 0" />
+      <path d="M12 17l4-6" />
+    </>
+  ),
+  night: <path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z" />,
+  wind: (
+    <>
+      <path d="M3 9h11a3 3 0 1 0-3-3" />
+      <path d="M3 15h14a3 3 0 1 1-3 3" />
+    </>
+  ),
+  drill: (
+    <>
+      <rect x="4" y="10" width="4" height="4" />
+      <rect x="10" y="10" width="4" height="4" />
+      <rect x="16" y="10" width="4" height="4" />
+    </>
+  ),
+  longdrop: (
+    <>
+      <path d="M6 4v13M3.5 14.5 6 17.5l2.5-3" />
+      <path d="M13 8h8M13 13h8M13 18h8" />
+    </>
+  ),
+  salts: (
+    <>
+      <path d="M9 3h6v4l2 3v9a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2v-9l2-3z" />
+      <path d="M9 13h6" />
+    </>
+  ),
+  grip: (
+    <>
+      <path d="M7 11V6.5a1.5 1.5 0 0 1 3 0V10m0-1V5.5a1.5 1.5 0 0 1 3 0V10m0-.5V6.5a1.5 1.5 0 0 1 3 0V12" />
+      <path d="M7 11v2a5 5 0 0 0 5 5h1a4 4 0 0 0 4-4v-2" />
     </>
   ),
 };

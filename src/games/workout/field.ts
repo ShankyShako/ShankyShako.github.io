@@ -4,7 +4,9 @@
    stage and passes it in. */
 
 /** Height of each tier relative to a Robo-Helper's base height. */
-export const TIER_SCALE = [0.78, 0.94, 1.1, 1.28];
+/* Titan Frame is the biggest the stage fits, so the three later tiers share its
+   scale and are told apart by a CSS tint (workout.css, .wk-bot.is-t4 to is-t6). */
+export const TIER_SCALE = [0.78, 0.94, 1.1, 1.28, 1.28, 1.28, 1.28];
 
 /** Sprite aspect (width / height) of robot-1.webp and robot-2.webp. */
 const ASPECT = 253 / 300;

@@ -135,6 +135,8 @@ export const AMBER = 0.05;
 /** Presses needed to grind a lift out (Light / Heavy / Max), and the time allowed. */
 export const GRIND_NEED = [6, 8, 10] as const;
 export const GRIND_MS = 1800;
+/** Grinder Grip: a longer window. */
+export const GRIND_MS_GRIP = 2500;
 /** The ugly rep costs CHAD this much cred; never below 1 from the penalty alone. */
 export const UGLY_COST = 5;
 export const uglyCred = (cred: number) => (cred > 0 ? Math.max(1, cred - UGLY_COST) : 0);

@@ -21,9 +21,12 @@ export const OFF_MULT = 1;
 const STREAK_STEP = 0.1;
 const MEDAL_BONUS = 0.1;
 const OFFLINE_RATE = 0.5;
+const OFFLINE_RATE_NIGHT = 0.75;
+/** Share of robot income earned while away; Night Shift raises it. */
+export const offlineRate = (s: State) => (s.tech.includes('night') ? OFFLINE_RATE_NIGHT : OFFLINE_RATE);
 
 export type Judge = 'perfect' | 'good' | 'off';
-export type TechId = 'window' | 'mirror' | 'cap' | 'power';
+export type TechId = 'window' | 'mirror' | 'cap' | 'power' | 'oil' | 'line' | 'overclock' | 'night' | 'wind' | 'drill' | 'longdrop' | 'salts' | 'grip';
 export type PerkId = 'chalk' | 'offline' | 'crew';
 
 /** The Open circuit's stipulations (rules and numbers: battle.ts). */
@@ -69,7 +72,7 @@ export const fresh = (): State => ({
   gains: 0,
   runGains: 0,
   equip: 0,
-  robots: [0, 0, 0, 0],
+  robots: ROBOTS.map(() => 0),
   tech: [],
   streak: 0,
   medals: 0,
@@ -140,24 +143,31 @@ export const ROBOTS = [
   { name: 'Spotter Bot', base: 60, out: 8 },
   { name: 'Rack Hauler', base: 700, out: 64 },
   { name: 'Titan Frame', base: 8000, out: 512 },
+  { name: 'Hydraulic Colossus', base: 91000, out: 4096 },
+  { name: 'Forge Engine', base: 1040000, out: 32768 },
+  { name: 'Orbital Spotter', base: 11900000, out: 262144 },
 ];
 /** At this many Robo-Helpers they become the Model S (the 2021 sprite swap). */
 export const MODEL_S_AT = 10;
 
-export const robotCost = (tier: number, owned: number) => Math.ceil(ROBOTS[tier].base * 1.15 ** owned);
+/** Price growth per copy owned; Assembly Line lowers it. */
+export const robotGrowth = (s?: State) => (s?.tech.includes('line') ? 1.12 : 1.15);
+export const robotCost = (tier: number, owned: number, s?: State) => Math.ceil(ROBOTS[tier].base * robotGrowth(s) ** owned);
 export const robotCount = (s: State) => s.robots.reduce((a, b) => a + b, 0);
 
 /** Gains per robot cycle, before medals and streak mirroring. */
 const robotBase = (s: State) => s.robots.reduce((a, n, t) => a + n * ROBOTS[t].out, 0);
 
 export const medalMult = (s: State) => 1 + MEDAL_BONUS * s.medals;
+/** Robot income: medals, and Oil Change's +25%. */
+export const robotMult = (s: State) => medalMult(s) * (s.tech.includes('oil') ? 1.25 : 1);
 
 /** Gains one robot cycle pays, with the streak mirror if learned. */
 export function robotPayout(s: State, boost: (tier: number) => number = () => 1) {
   const mirror = s.tech.includes('mirror') ? 0.25 * streakBonus(s) : 0;
   /* `boost` is a per-tier multiplier (a vented robot's burst, see fever.ts). */
   const base = s.robots.reduce((a, n, t) => a + n * ROBOTS[t].out * boost(t), 0);
-  return Math.max(1, Math.round(base * medalMult(s) * (1 + mirror)));
+  return Math.max(1, Math.round(base * robotMult(s) * (1 + mirror)));
 }
 export const robotRate = (s: State) => robotPayout(s) / ROBOT_CYCLE_S;
 
@@ -168,6 +178,15 @@ export const TECH: { id: TechId; name: string; effect: string; cost: number }[] 
   { id: 'mirror', name: 'Robot Mirroring', effect: 'Robots copy your streak bonus at 25%', cost: 900 },
   { id: 'cap', name: 'Endurance Sets', effect: 'Streak cap 10 → 15 (up to +150%)', cost: 2500 },
   { id: 'power', name: 'Explosive Press', effect: 'Perfect reps ×5 → ×7', cost: 6000 },
+  { id: 'oil', name: 'Oil Change', effect: 'Robot income +25%', cost: 1500 },
+  { id: 'night', name: 'Night Shift', effect: 'Offline robots earn ¾ rate instead of ½', cost: 2000 },
+  { id: 'overclock', name: 'Overclock', effect: 'Vent bursts last 25 s instead of 15 s', cost: 3000 },
+  { id: 'line', name: 'Assembly Line', effect: 'Robot price growth 1.15 → 1.12 per copy', cost: 3500 },
+  { id: 'wind', name: 'Second Wind', effect: 'An off-beat halves your streak instead of resetting it', cost: 1200 },
+  { id: 'drill', name: 'Lockstep Drill', effect: 'Robots join your beat at streak 12 instead of 15', cost: 2200 },
+  { id: 'longdrop', name: 'Longer Drop Sets', effect: 'Drop Set lasts 15 s instead of 10 s', cost: 3000 },
+  { id: 'grip', name: 'Grinder Grip', effect: 'Grind window 1.8 s → 2.5 s', cost: 3000 },
+  { id: 'salts', name: 'Extra Salts', effect: '+1 Smelling Salts charge in the meet', cost: 4000 },
 ];
 /** A drill shows in the shop once this run has earned this share of its cost. */
 export const TECH_REVEAL = 0.4;
@@ -200,11 +219,14 @@ export const judgeMult = (s: State, j: Judge) => (j === 'perfect' ? perfectMult(
 
 /** Robot Lockstep: from this streak, the robots on the turf lift on the player's beat. */
 export const LOCKSTEP_AT = 15;
+export const LOCKSTEP_AT_DRILLED = 12;
+export const lockstepAt = (s: State) => (s.tech.includes('drill') ? LOCKSTEP_AT_DRILLED : LOCKSTEP_AT);
 /** Each synced robot sprite adds this to manual tap Gains (max 10 sprites: +20%). */
 export const LOCKSTEP_STEP = 0.02;
-export const lockstepBonus = (streak: number, synced: number) => (streak >= LOCKSTEP_AT ? synced * LOCKSTEP_STEP : 0);
+export const lockstepBonus = (streak: number, synced: number, at = LOCKSTEP_AT) => (streak >= at ? synced * LOCKSTEP_STEP : 0);
 
-/** Applies one rep. `broke` is the streak that just ended (0 if none).
+/** Applies one rep. `broke` is the streak that was lost (0 if none): all of
+    it, or with Second Wind the half that went.
     `perfectBoost` multiplies a Perfect's pay only (the Drop Set's ×2).
     `synced` is how many robot sprites are in Lockstep: added to the streak bonus, not multiplied. */
 export function rep(s: State, j: Judge, perfectBoost = 1, synced = 0): { s: State; gain: number; broke: number } {
@@ -212,11 +234,11 @@ export function rep(s: State, j: Judge, perfectBoost = 1, synced = 0): { s: Stat
   let broke = 0;
   if (j === 'perfect') streak += 1;
   else if (j === 'off') {
-    broke = streak;
-    streak = 0;
+    streak = s.tech.includes('wind') ? Math.floor(streak / 2) : 0;
+    broke = s.streak - streak;
   }
   const boost = j === 'perfect' ? perfectBoost : 1;
-  const gain = Math.max(1, Math.round(repBase(s) * judgeMult(s, j) * boost * (1 + streakBonus(s, streak) + lockstepBonus(streak, synced)) * medalMult(s)));
+  const gain = Math.max(1, Math.round(repBase(s) * judgeMult(s, j) * boost * (1 + streakBonus(s, streak) + lockstepBonus(streak, synced, lockstepAt(s))) * medalMult(s)));
   return {
     s: { ...s, streak, gains: s.gains + gain, runGains: s.runGains + gain, reps: s.reps + 1 },
     gain,
@@ -233,7 +255,7 @@ export function buyEquip(s: State): State | null {
 }
 
 export function buyRobot(s: State, tier: number): State | null {
-  const c = robotCost(tier, s.robots[tier]);
+  const c = robotCost(tier, s.robots[tier], s);
   if (s.gains < c) return null;
   const robots = s.robots.slice();
   robots[tier] += 1;
@@ -301,6 +323,18 @@ export const TREE: TreeNode[] = [
   { id: 'power', kind: 'tech', q: 2, r: -2, requires: ['window', 'wraps'] },
   { id: 'mirror', kind: 'tech', q: 2, r: -1, requires: ['belt'], robot: true },
   { id: 'cap', kind: 'tech', q: -1, r: 2, requires: ['sleeves'] },
+  /* Robot branch, off Robot Mirroring. */
+  { id: 'oil', kind: 'tech', q: 2, r: 0, requires: ['mirror'], robot: true },
+  { id: 'overclock', kind: 'tech', q: 3, r: -1, requires: ['mirror'], robot: true },
+  { id: 'line', kind: 'tech', q: 3, r: 0, requires: ['oil'], robot: true },
+  { id: 'night', kind: 'tech', q: 2, r: 1, requires: ['oil'], robot: true },
+  /* Rhythm branch, off Timing Drills. */
+  { id: 'wind', kind: 'tech', q: 0, r: -2, requires: ['window'] },
+  { id: 'drill', kind: 'tech', q: -1, r: -1, requires: ['wind'] },
+  { id: 'longdrop', kind: 'tech', q: 2, r: -3, requires: ['window'] },
+  /* Meet prep, off Endurance Sets. */
+  { id: 'salts', kind: 'tech', q: 0, r: 2, requires: ['cap'] },
+  { id: 'grip', kind: 'tech', q: -2, r: 2, requires: ['cap'] },
 ];
 
 export type NodeState = 'owned' | 'available' | 'locked' | 'hidden';
@@ -418,6 +452,39 @@ export function nodeInfo(s: State, id: NodeId): NodeInfo {
       const full = { ...s, streak: streakCap(s), tech: s.tech.filter((t) => t !== 'mirror') };
       lines.push(`At a full streak: ${fmt(robotPayout(full))} → ${fmt(robotPayout({ ...full, tech: [...full.tech, 'mirror'] }))} every ${ROBOT_CYCLE_S} s`);
     }
+  } else if (id === 'oil') {
+    lines.push('Robot income +25%');
+    if (robotCount(s) > 0) {
+      const base = { ...s, tech: s.tech.filter((t) => t !== 'oil') };
+      lines.push(`Now: ${fmt(robotPayout(base))} → ${fmt(robotPayout({ ...base, tech: [...base.tech, 'oil'] }))} every ${ROBOT_CYCLE_S} s`);
+    }
+  } else if (id === 'line') {
+    lines.push('Robot price growth 1.15 → 1.12 per copy');
+    const cheap = ROBOTS.findIndex((_, t) => robotVisible(s, t) && s.robots[t] > 0);
+    const t = cheap < 0 ? 0 : cheap;
+    const base = { ...s, tech: s.tech.filter((x) => x !== 'line') };
+    lines.push(`Next ${ROBOTS[t].name}: ${fmt(robotCost(t, s.robots[t], base))} → ${fmt(robotCost(t, s.robots[t], { ...base, tech: [...base.tech, 'line'] }))}`);
+  } else if (id === 'overclock') {
+    lines.push('Vent bursts last 25 s instead of 15 s');
+    lines.push('Same ×3 on that tier (×2 on all for a Model S)');
+  } else if (id === 'night') {
+    lines.push(`Offline robots earn ${OFFLINE_RATE_NIGHT * 100}% instead of ${OFFLINE_RATE * 100}% of their rate`);
+    lines.push(`Away cap stays ${offlineCapS(s) / 3600} h`);
+  } else if (id === 'wind') {
+    lines.push('An off-beat halves your streak (rounded down) instead of resetting it to 0');
+    lines.push(`From a streak of ${Math.max(streakCap(s), 10)}: 0 → ${Math.floor(Math.max(streakCap(s), 10) / 2)}`);
+  } else if (id === 'drill') {
+    lines.push(`Robots join your beat at streak ${LOCKSTEP_AT_DRILLED} instead of ${LOCKSTEP_AT}`);
+    lines.push(`Each synced robot sprite adds +${LOCKSTEP_STEP * 100}% to your tap Gains (up to +20%)`);
+  } else if (id === 'longdrop') {
+    lines.push('Drop Set lasts 15 s instead of 10 s');
+    lines.push('Same faster beat, tighter windows and ×2 Perfects');
+  } else if (id === 'salts') {
+    lines.push('+1 Smelling Salts charge in the meet: 1 → 2');
+    lines.push('Each charge: needle ×1.25 slower, green ×1.2 wider');
+  } else if (id === 'grip') {
+    lines.push('Grind window 1.8 s → 2.5 s');
+    lines.push('The same presses to finish: 6 / 8 / 10');
   }
   let need: string | null = null;
   if (state === 'locked' || state === 'hidden') {
@@ -526,7 +593,7 @@ export function newRun(s: State, res: MeetResult): State {
     gains: 0,
     runGains: 0,
     equip: perks.includes('chalk') ? 1 : 0,
-    robots: [perks.includes('crew') ? 3 : 0, 0, 0, 0],
+    robots: ROBOTS.map((_, i) => (i === 0 && perks.includes('crew') ? 3 : 0)),
     tech: [],
     streak: 0,
     medals: s.medals + res.medals,
@@ -542,7 +609,7 @@ export function newRun(s: State, res: MeetResult): State {
 
 export const offlineCapS = (s: State) => (4 + (s.perks.includes('offline') ? 2 : 0)) * 3600;
 
-/** Robots keep lifting at half rate while you're away, up to the cap. */
+/** Robots keep lifting at half rate (¾ with Night Shift) while you're away, up to the cap. */
 export function offline(s: State, now: number): Away | null {
   const gone = (now - s.lastSeen) / 1000;
   const n = robotCount(s);
@@ -551,7 +618,7 @@ export function offline(s: State, now: number): Away | null {
   return {
     seconds: Math.min(gone, offlineCapS(s)),
     reps: cycles * n,
-    gains: Math.round(cycles * robotBase(s) * medalMult(s) * OFFLINE_RATE),
+    gains: Math.round(cycles * robotBase(s) * robotMult(s) * offlineRate(s)),
   };
 }
 

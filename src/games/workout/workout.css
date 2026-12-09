@@ -1721,3 +1721,17 @@
   .wk-battle[data-phase='grind'] .wk-bt-fighter.is-you .wk-bt-sprite { animation: none; }
   .wk-grind-fill { transition: none; }
 }
+
+/* Robot tiers 4 to 6 (Hydraulic Colossus, Forge Engine, Orbital Spotter) have no
+   drawing of their own yet: they reuse the Titan Frame art at its scale and are
+   told apart by a flat tint (sepia first, since the sprite is grey and hue-rotate
+   alone would do nothing). Placeholder until the owner draws them. */
+.wk-bot.is-t4 { --tint: sepia(1) hue-rotate(135deg) saturate(1.6); }
+.wk-bot.is-t5 { --tint: sepia(1) hue-rotate(220deg) saturate(1.5); }
+.wk-bot.is-t6 { --tint: sepia(1) hue-rotate(-12deg) saturate(2.4); }
+.wk-card-robot.is-t4 { filter: sepia(1) hue-rotate(135deg) saturate(1.6); }
+.wk-card-robot.is-t5 { filter: sepia(1) hue-rotate(220deg) saturate(1.5); }
+.wk-card-robot.is-t6 { filter: sepia(1) hue-rotate(-12deg) saturate(2.4); }
+.wk-bot.is-t4 img, .wk-bot.is-t5 img, .wk-bot.is-t6 img { filter: var(--tint) drop-shadow(0 8px 6px rgba(30, 50, 20, 0.25)); }
+/* Overheating shows red whatever the tier. */
+.wk-bot.is-hot.is-t4 img, .wk-bot.is-hot.is-t5 img, .wk-bot.is-hot.is-t6 img { filter: sepia(1) saturate(5) hue-rotate(-35deg) brightness(0.95) drop-shadow(0 0 8px rgba(255, 70, 40, 0.75)); }

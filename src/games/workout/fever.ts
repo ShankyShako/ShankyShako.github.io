@@ -18,6 +18,8 @@ export const HEAT_MAX_S = 60;
 export const HEAT_COOL_MS = 10_000;
 /** The burst a vent pays, and how long it lasts. */
 export const VENT_MS = 15_000;
+/** Overclock: bursts last this long instead. */
+export const VENT_MS_OVERCLOCKED = 25_000;
 export const VENT_MULT = 3;
 /** A Model S vent covers every tier, at a smaller multiplier (see the pacing note in DESIGN.md). */
 export const VENT_MULT_ALL = 2;
@@ -39,7 +41,7 @@ export type Burst = {
 };
 
 /** A vented robot of this tier: Model S (Robo-Helper with MODEL_S_AT or more) boosts all robots. */
-export const makeBurst = (tier: number, modelS: boolean, now: number): Burst => ({ tier, all: modelS && tier === 0, until: now + VENT_MS });
+export const makeBurst = (tier: number, modelS: boolean, now: number, ms = VENT_MS): Burst => ({ tier, all: modelS && tier === 0, until: now + ms });
 
 export const burstActive = (b: Burst | null, now: number): b is Burst => b !== null && now < b.until;
 
@@ -55,6 +57,8 @@ export function burstMult(b: Burst | null, tier: number, now: number) {
 /** Perfects (in a row, or a Good counted as half) that fill the Pump meter. */
 export const PUMP_PERFECTS = 15;
 export const DROP_MS = 10_000;
+/** Longer Drop Sets: 50% longer. */
+export const DROP_MS_LONG = 15_000;
 /** The beat comes this much faster. */
 export const DROP_TEMPO = 1.25;
 /** Perfect and Good windows shrink to this share. */

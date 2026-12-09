@@ -3,7 +3,7 @@ import type { CSSProperties } from 'react';
 import type { MeetResult, State, StipId } from './engine';
 import { battleResult, judgeLights, meetName, PERKS, pressMeter, tapesUnlocked } from './engine';
 import type { Side, Throw, Tier } from './battle';
-import { AMBER, applyCred, egoTier, foeLift, foePick, GRIND_MS, GRIND_NEED, SALTS_SWEEP, SALTS_ZONE, startCredFor, STIPS, stipsFor, uglyCred, foeThrow, handsPick, PLAYER, resolve, sweepFor, zoneWidthFor, rivalFor, rps, START_CRED, THROWS, TIERS, tierWeights } from './battle';
+import { AMBER, applyCred, egoTier, foeLift, foePick, GRIND_MS, GRIND_MS_GRIP, GRIND_NEED, SALTS_SWEEP, SALTS_ZONE, startCredFor, STIPS, stipsFor, uglyCred, foeThrow, handsPick, PLAYER, resolve, sweepFor, zoneWidthFor, rivalFor, rps, START_CRED, THROWS, TIERS, tierWeights } from './battle';
 import { sfx } from './audio';
 import { ChadSprite, RivalSprite } from './RivalSprite';
 import type { Rival } from './battle';
@@ -51,7 +51,7 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
   const [stip, setStip] = useState<StipId | null>(null);
   const [round, setRound] = useState(1);
   const [cred, setCred] = useState<Cred>({ you: START_CRED, foe: START_CRED });
-  const [saltsUsed, setSaltsUsed] = useState(false);
+  const [saltsUsed, setSaltsUsed] = useState(0);
   const [grindN, setGrindN] = useState(0);
   const [throws, setThrows] = useState<Partial<Record<Side, Throw>>>({});
   const [tier, setTier] = useState<Tier>(1);
@@ -81,7 +81,10 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
   const grindStop = useRef<() => void>(() => {});
   const lastKey = useRef(0);
   const ugly = useRef(false);
-  const saltsRef = useRef(false);
+  const saltsRef = useRef(0);
+  /* Meet prep from the skill tree (not in the Daily Exhibition, which is the same for everyone). */
+  const saltsMax = 1 + (!exhibition && s.tech.includes('salts') ? 1 : 0);
+  const grindMs = !exhibition && s.tech.includes('grip') ? GRIND_MS_GRIP : GRIND_MS;
   const startCred = startCredFor(stip);
   const raw = stip === 'raw';
   const sound = s.sound;
@@ -207,7 +210,6 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
     const lo = width / 2 + 0.06;
     setZone({ ...m, width, sweepS: sweepFor(m.sweepS, t, rival.quirk), c: lo + Math.random() * (1 - 2 * lo) });
     stopped.current = false;
-    saltsRef.current = false;
     ugly.current = false;
     started.current = performance.now();
     setPhase('lift');
@@ -237,14 +239,14 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
 
   /* Smelling Salts: slower needle, wider green, from where the needle is now. */
   const sniffSalts = () => {
-    if (phase !== 'lift' || stopped.current || saltsRef.current || raw) return;
-    saltsRef.current = true;
+    if (phase !== 'lift' || stopped.current || saltsRef.current >= saltsMax || raw) return;
+    saltsRef.current += 1;
     const now = performance.now();
     const u = ((now - started.current) / 1000 / zone.sweepS) % 2;
     const sweepS = zone.sweepS * SALTS_SWEEP;
     started.current = now - u * sweepS * 1000;
     setZone({ ...zone, sweepS, width: zone.width * SALTS_ZONE });
-    setSaltsUsed(true);
+    setSaltsUsed(saltsRef.current);
     if (sound) sfx.salts();
     say('Smelling salts! The needle slows and the green widens.');
     press.current?.focus({ preventScroll: true });
@@ -265,9 +267,9 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
       grindRef.current = { n: 0, need, whites, on: true };
       setGrindN(0);
       setPhase('grind');
-      if (sound) grindStop.current = sfx.grind(GRIND_MS);
-      say(`Sticking point! Mash GRIND! ${need} times in ${GRIND_MS / 1000} seconds.`);
-      grindTimer.current = window.setTimeout(() => endGrind(false), GRIND_MS);
+      if (sound) grindStop.current = sfx.grind(grindMs);
+      say(`Sticking point! Mash GRIND! ${need} times in ${grindMs / 1000} seconds.`);
+      grindTimer.current = window.setTimeout(() => endGrind(false), grindMs);
       return;
     }
     judge(whites, false);
@@ -580,7 +582,7 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
                 >
                   <span className="wk-grind-fill" style={{ transform: `scaleX(${Math.min(1, grindN / grindRef.current.need)})` }} />
                   <span className="wk-grind-text">GRIND! {grindN}/{grindRef.current.need}</span>
-                  <span className="wk-grind-clock" style={{ animationDuration: `${GRIND_MS}ms` }} />
+                  <span className="wk-grind-clock" style={{ animationDuration: `${grindMs}ms` }} />
                 </button>
               </div>
             ) : (
@@ -604,8 +606,8 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
                   {phase === 'lift' ? `Press ${weights[tier]} lb` : lights.you >= 2 ? 'Good lift!' : 'No lift'}
                 </button>
                 {phase === 'lift' && !raw && (
-                  <button type="button" className="wk-salts" disabled={saltsUsed} onClick={sniffSalts}>
-                    {saltsUsed ? 'Salts used' : 'Salts ×1'}
+                  <button type="button" className="wk-salts" disabled={saltsUsed >= saltsMax} onClick={sniffSalts}>
+                    {saltsUsed >= saltsMax ? 'Salts used' : `Salts ×${saltsMax - saltsUsed}`}
                   </button>
                 )}
               </div>
