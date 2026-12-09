@@ -5,6 +5,7 @@
 import type { State } from './engine';
 import { bodyStage, hasGold, meetName } from './engine';
 import { RIVALS } from './battle';
+import { getDaily, stampFor } from './dailyRival';
 import { baseSrc, bootsSrc, partSrc, skinLook } from './rivalArt';
 
 const W = 1080;
@@ -100,6 +101,58 @@ function fit(g: CanvasRenderingContext2D, text: string, max: number, size: numbe
   }
 }
 
+/** The Daily streak stamp for the best streak (3 / 7 / 14 / 30 days), drawn flat: only the highest one
+    earned. It sits low on the left over the bench leg, clear of CHAD's head (right of centre) and the title. */
+function drawStreakStamp(g: CanvasRenderingContext2D, best: number, fonts: { display: string; ui: string }) {
+  const tier = stampFor(best);
+  if (!tier) return;
+  const RED = '#d8402e';
+  g.save();
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  if (tier >= 14) {
+    /* Gold corner brackets just inside the border. */
+    g.strokeStyle = GOLD;
+    g.lineWidth = 8;
+    g.lineCap = 'square';
+    const m = 62;
+    const L = 90;
+    for (const [x, y, dx, dy] of [[m, m, 1, 1], [W - m, m, -1, 1], [m, H - m, 1, -1], [W - m, H - m, -1, -1]] as const) {
+      g.beginPath();
+      g.moveTo(x + dx * L, y);
+      g.lineTo(x, y);
+      g.lineTo(x, y + dy * L);
+      g.stroke();
+    }
+  }
+  g.translate(255, 880);
+  g.rotate(-0.17);
+  const label = tier >= 30 ? '30-DAY IRON' : tier >= 14 ? '14-DAY STREAK' : tier >= 7 ? '7-DAY RAT' : '3-DAY STREAK';
+  const col = tier >= 14 ? GOLD : RED;
+  const w = 380;
+  const h = 100;
+  if (tier >= 30) {
+    g.fillStyle = GOLD;
+    g.fillRect(-w / 2, -h / 2, w, h);
+    g.strokeStyle = BG_TOP;
+    g.lineWidth = 4;
+    g.strokeRect(-w / 2 + 9, -h / 2 + 9, w - 18, h - 18);
+    g.fillStyle = BG_TOP;
+  } else {
+    g.fillStyle = 'rgba(28, 21, 19, 0.72)';
+    g.fillRect(-w / 2, -h / 2, w, h);
+    g.strokeStyle = col;
+    g.lineWidth = 7;
+    g.strokeRect(-w / 2, -h / 2, w, h);
+    g.lineWidth = 2;
+    g.strokeRect(-w / 2 + 12, -h / 2 + 12, w - 24, h - 24);
+    g.fillStyle = col;
+  }
+  fit(g, label, w - 56, 54, fonts.display, '700');
+  g.fillText(label, 0, 4);
+  g.restore();
+}
+
 export async function drawPoster(s: State, fonts: { display: string; ui: string }): Promise<HTMLCanvasElement> {
   try {
     await Promise.all([document.fonts.load(`700 60px ${fonts.display}`), document.fonts.load(`600 30px ${fonts.ui}`)]);
@@ -158,6 +211,8 @@ export async function drawPoster(s: State, fonts: { display: string; ui: string 
     fit(g, value, bw - 30, 60, fonts.display, '700');
     g.fillText(value, x + bw / 2, y0 + 133);
   });
+
+  drawStreakStamp(g, getDaily(s)?.best ?? 0, fonts);
 
   g.fillStyle = 'rgba(245, 241, 232, 0.6)';
   g.font = `600 26px ${fonts.ui}`;

@@ -49,6 +49,22 @@ export const sfx = {
     tone(c, { f, dur: 0.32, type: 'triangle', gain: 0.2 });
     tone(c, { f: f * 2, dur: 0.16, gain: 0.045 });
   },
+  /** Lockstep, on the off-beat: a soft metallic clank (two inharmonic partials, low and quiet). */
+  clank() {
+    const c = ac();
+    if (!c) return;
+    tone(c, { f: 310, to: 270, dur: 0.1, type: 'triangle', gain: 0.05 });
+    tone(c, { f: 733, dur: 0.07, gain: 0.02 });
+  },
+  /** Lockstep broke: a short descending clatter. */
+  clatter() {
+    const c = ac();
+    if (!c) return;
+    [700, 560, 450, 360, 290].forEach((f, i) => {
+      tone(c, { f, to: f * 0.85, t: i * 0.055, dur: 0.09, type: 'triangle', gain: 0.045 });
+      tone(c, { f: f * 2.36, t: i * 0.055, dur: 0.05, gain: 0.014 });
+    });
+  },
   good() {
     const c = ac();
     if (c) tone(c, { f: 1800, to: 1200, dur: 0.04, type: 'square', gain: 0.04 });

@@ -72,7 +72,46 @@ export function remixRival(date: string): Rival {
 
 export type RoundMark = 'win' | 'loss' | 'even';
 export type DailyResult = 'W' | 'L' | 'D';
-export type DailyRecord = { date: string; result: DailyResult; recap: string };
+
+/* ---------- Streak (calendar days, never 24 h timestamps) ---------- */
+
+export type DailyStats = {
+  /** Consecutive finished days ending on `last`. */
+  streak: number;
+  best: number;
+  /** Finished days that were a W. */
+  wins: number;
+  /** Local date (YYYY-MM-DD) of the last finished day, '' if none. */
+  last: string;
+};
+
+export const NO_STATS: DailyStats = { streak: 0, best: 0, wins: 0, last: '' };
+
+/** The calendar day before a YYYY-MM-DD key. Built from local y/m/d, so month ends and DST can't skew it. */
+export function prevDay(date: string): string {
+  const [y, m, d] = date.split('-').map(Number);
+  return todayKey(new Date(y, m - 1, d - 1));
+}
+
+/** A finished Daily (W, L or D) on `date`. Yesterday finished: streak + 1; otherwise it restarts at 1. */
+export function advanceStats(st: DailyStats, date: string, result: DailyResult): DailyStats {
+  if (st.last === date) return st;
+  const streak = st.last === prevDay(date) ? st.streak + 1 : 1;
+  return { streak, best: Math.max(st.best, streak), wins: st.wins + (result === 'W' ? 1 : 0), last: date };
+}
+
+/** The streak as shown on `today`: alive if the last finish was today or yesterday, else 0. */
+export function liveStreak(st: DailyStats, today: string): number {
+  return st.last === today || st.last === prevDay(today) ? st.streak : 0;
+}
+
+/** Poster stamps unlock at these best streaks. */
+export const STAMP_AT = [3, 7, 14, 30] as const;
+/** The highest stamp earned at this best streak (0 for none). */
+export const stampFor = (best: number): number => STAMP_AT.reduce<number>((a, n) => (best >= n ? n : a), 0);
+
+/** `walked` marks the record saved at the first judged lift: that day isn't finished, so it doesn't count. */
+export type DailyRecord = { date: string; result: DailyResult; recap: string; walked?: boolean } & Partial<DailyStats>;
 
 /** The round's mark from the two lifts: you made it and he missed, or the reverse. */
 export const markFor = (youMade: boolean, foeMade: boolean): RoundMark => (youMade === foeMade ? 'even' : youMade ? 'win' : 'loss');
@@ -87,24 +126,40 @@ export function scoreDaily(marks: RoundMark[], cred: { you: number; foe: number 
   return { wins, losses, result };
 }
 
-export function recapFor(date: string, rival: Rival, marks: RoundMark[], cred: { you: number; foe: number }, url?: string): DailyRecord {
+export function recapFor(date: string, rival: Rival, marks: RoundMark[], cred: { you: number; foe: number }, url?: string, streak = 0): DailyRecord {
   const { wins, losses, result } = scoreDaily(marks, cred);
   const text =
     `Workout Daily ${date} vs ${rival.name} (${rival.quirk})\n` +
-    `🏋️${marks.map((m) => SQUARE[m]).join('')} ${result} ${wins}-${losses}` +
+    `🏋️${marks.map((m) => SQUARE[m]).join('')} ${result} ${wins}-${losses}${streak >= 2 ? ` 🔥 ${streak}` : ''}` +
     (url ? `\n${url}` : '');
   return { date, result, recap: text };
 }
 
 /* ---------- The save field (optional: old saves have none) ---------- */
 
+const count = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) && x >= 0 ? Math.min(100000, Math.floor(x)) : 0);
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
 export function parseDaily(x: unknown): DailyRecord | undefined {
   if (!x || typeof x !== 'object') return undefined;
   const r = x as Record<string, unknown>;
   if (typeof r.date !== 'string' || typeof r.recap !== 'string') return undefined;
   if (r.result !== 'W' && r.result !== 'L' && r.result !== 'D') return undefined;
-  return { date: r.date, result: r.result, recap: r.recap.slice(0, 400) };
+  const rec: DailyRecord = { date: r.date, result: r.result, recap: r.recap.slice(0, 400) };
+  if (r.walked === true) rec.walked = true;
+  /* Old saves have no streak fields: they count as no history. */
+  if (typeof r.last === 'string' && DATE.test(r.last)) {
+    rec.last = r.last;
+    rec.streak = count(r.streak);
+    rec.best = Math.max(count(r.best), rec.streak);
+    rec.wins = count(r.wins);
+  }
+  return rec;
 }
+
+/** The streak numbers a record carries (none for an old save). */
+export const statsOf = (rec: DailyRecord | undefined): DailyStats =>
+  rec && rec.last ? { streak: rec.streak ?? 0, best: rec.best ?? 0, wins: rec.wins ?? 0, last: rec.last } : NO_STATS;
 
 /* State (engine.ts) doesn't list `daily`, so these read and write it as an extra field. */
 export const getDaily = (s: State): DailyRecord | undefined => parseDaily((s as State & { daily?: unknown }).daily);
