@@ -69,6 +69,8 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
   const [ledger, setLedger] = useState<Cred | null>(null);
   const [lockFx, setLockFx] = useState<number | null>(null);
   const [ko, setKo] = useState<Side | null>(null);
+  /** His lift has started: the bar comes down to his chest while CHAD's lights show. */
+  const [foeGo, setFoeGo] = useState(false);
   const popId = useRef(0);
 
   const credRef = useRef(cred);
@@ -171,6 +173,7 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
     setPops([]);
     setLedger(null);
     setLockFx(null);
+    setFoeGo(false);
     setPhase('throw');
     say(
       n === 1
@@ -337,6 +340,7 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
         : `${youMade ? 'Good lift!' : 'No lift.'} ${whites} of 3 white lights. Now ${FOE}.`,
     );
 
+    later(550, () => setFoeGo(true));
     later(1300, () => {
       const foe = foeLift(tier, foeMeet, draw('lift', 1), draw('lift', 2), rival.quirk);
       setLights({ you: whites, foe: foe.whites });
@@ -446,6 +450,22 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
       />
     ));
 
+  /* The bar comes down (frame 2) for each lift: CHAD's while the needle
+     sweeps and he grinds, his once CHAD's lights are in. A made lift goes back
+     up; a missed one stays pinned through the outcome, and so does a knockout. */
+  const pinned = (n: number) => n >= 0 && n < 2 && (phase === 'judged' || phase === 'foeLift' || phase === 'outcome');
+  const down: Record<Side, boolean> = {
+    you: ko === 'you' || phase === 'lift' || phase === 'grind' || pinned(lights.you),
+    foe: ko === 'foe' || (phase === 'judged' && foeGo) || (phase !== 'judged' && pinned(lights.foe)),
+  };
+  /* Still pushing: the bar is down and the lift isn't judged yet. */
+  const strain: Record<Side, boolean> = { you: phase === 'lift' || phase === 'grind', foe: phase === 'judged' && foeGo };
+  const frames = (side: Side) =>
+    ([1, 2] as const).map((f) => {
+      const cls = `wk-bt-sprite${down[side] === (f === 2) ? ' is-on' : ''}`;
+      return side === 'foe' ? <RivalSprite key={f} rival={spriteRival} s={s} frame={f} className={cls} /> : <ChadSprite key={f} s={s} frame={f} className={cls} />;
+    });
+
   const fighter = (side: Side) => (
     <div
       key={fx && fx.side === side ? `${side}-${fx.kind}-${fx.n}` : side}
@@ -453,7 +473,7 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
     >
       <div className="wk-bt-pad">
         <span className="wk-bt-plat" aria-hidden="true" />
-        {side === 'foe' ? <RivalSprite rival={spriteRival} s={s} className="wk-bt-sprite" /> : <ChadSprite s={s} frame={1} className="wk-bt-sprite" />}
+        <div className={`wk-bt-frames${strain[side] ? ' is-strain' : ''}`}>{frames(side)}</div>
       </div>
       {side === 'you' && phase === 'judged' && lockFx !== null && (
         <span className="wk-bt-lockout" aria-hidden="true">

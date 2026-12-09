@@ -6,7 +6,7 @@
      <stage>-<frame>-shirt / -shorts   grey shading of the shirt and shorts
      <s?><stage>-<frame>-plates        grey shading of the bar and plates
      boot-patch                        the bench under CHAD's boots, boots painted out
-     <stage>-hair                      DAD's white tuft (frame 1 only)
+     <stage>-<frame>-hair              DAD's white tuft
    A tint multiplies a shading layer, so the part's main tone becomes the tint
    and the rim, bar and outlines keep their shading.
 

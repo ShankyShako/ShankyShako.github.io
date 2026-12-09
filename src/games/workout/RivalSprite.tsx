@@ -34,7 +34,7 @@ type ArtProps = {
 export function LifterArt({ stage, gold, frame, look, mirror, className, style }: ArtProps) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const boots = look.boots ? bootsSrc(look.boots) : undefined;
-  const hair = look.hair && frame === 1 ? partSrc(`${stage}-hair`) : undefined;
+  const hair = look.hair ? partSrc(`${stage}-${frame}-hair`) : undefined;
   const layer = (part: (typeof PARTS)[number]) => partSrc(`${part === 'plates' && gold ? 's' : ''}${stage}-${frame}-${part}`);
   return (
     <svg
@@ -73,14 +73,15 @@ export function LifterArt({ stage, gold, frame, look, mirror, className, style }
 }
 
 /** The meet's rival: his body stage, his look, mirrored. His glow (the only
-    filter over the whole sprite) is in workout.css, in his --bt-ink. */
-export function RivalSprite({ rival, s, className }: { rival: Rival; s: State; className?: string }) {
+    filter over the whole sprite) is in workout.css, in his --bt-ink.
+    Frame 2 is the bar lowered to his chest. */
+export function RivalSprite({ rival, s, frame = 1, className }: { rival: Rival; s: State; frame?: 1 | 2; className?: string }) {
   const { stage, gold } = rivalBody(rival, s);
   return (
     <LifterArt
       stage={stage}
       gold={gold}
-      frame={1}
+      frame={frame}
       look={LOOKS[rival.name] ?? {}}
       mirror
       className={`is-rival${className ? ` ${className}` : ''}`}

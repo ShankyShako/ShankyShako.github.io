@@ -1309,7 +1309,13 @@
   height: min(62cqh, 50cqw / 1.2245);
 }
 .wk-bt-pad { position: relative; width: 100%; height: 100%; }
-.wk-bt-pad > .wk-bt-sprite.wk-look { position: relative; display: block; width: 100%; height: 100%; }
+/* Both frames stacked: bar up (1) and bar lowered (2). Meet.tsx shows one. */
+.wk-bt-frames { position: relative; width: 100%; height: 100%; }
+.wk-bt-frames > .wk-bt-sprite.wk-look { position: absolute; inset: 0; display: block; width: 100%; height: 100%; opacity: 0; }
+.wk-bt-frames > .wk-bt-sprite.wk-look.is-on { opacity: 1; }
+/* Pushing the bar off his chest: a small tremble until the lights come in. */
+.wk-bt-frames.is-strain { animation: wk-strain 0.14s linear infinite alternate; }
+@keyframes wk-strain { from { transform: translate(-1.5px, 0.5px); } to { transform: translate(1.5px, -0.5px); } }
 /* A flat wooden lifting platform under each bench: rubber sides, a wood centre, an ink outline. */
 .wk-bt-plat {
   position: absolute;
@@ -2155,7 +2161,8 @@
 /* Reduce Motion: every shake, scale and slide becomes a fade or a colour flash. */
 @media (prefers-reduced-motion: reduce) {
   .wk-battle[data-phase='lift'] .wk-bt-fighter.is-you .wk-bt-sprite,
-  .wk-battle[data-phase='grind'] .wk-bt-fighter.is-you .wk-bt-sprite { animation: none; }
+  .wk-battle[data-phase='grind'] .wk-bt-fighter.is-you .wk-bt-sprite,
+  .wk-bt-frames.is-strain { animation: none; }
   .wk-bt-fighter.is-hit .wk-bt-pad { animation: wk-bt-hit 0.6s steps(1) both; }
   .wk-bt-fighter.is-ko .wk-bt-pad { transform: none; }
   .wk-bt-card.is-hit { animation: wk-card-flash 360ms steps(1); }
