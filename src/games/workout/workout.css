@@ -61,6 +61,23 @@
   filter: drop-shadow(0 18px 14px rgba(30, 50, 20, 0.28));
 }
 .wk-shake > img.is-on { opacity: 1; }
+/* Squash and stretch (WorkoutGame sets the scale per rep) gives from the floor. */
+.wk-shake > img { transform-origin: 50% 100%; }
+
+/* A soft ground shadow under the bench; it tightens a touch while the bar is up. */
+.wk-ground {
+  position: absolute;
+  left: 5%;
+  right: 3%;
+  bottom: 1%;
+  height: 30%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(22, 34, 14, 0.5), rgba(22, 34, 14, 0.24) 55%, transparent);
+  transform: scale(0.94, 0.9);
+  transition: transform 90ms var(--ease);
+  pointer-events: none;
+}
+.wk-ground.is-down { transform: none; }
 
 /* The gold target ring sits on the outer plate; the approach ring shrinks onto it. */
 .wk-target {
@@ -190,19 +207,60 @@
 .wk-field { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
 .wk-bot { position: absolute; display: block; aspect-ratio: 253 / 300; translate: -50% 0; }
 .wk-bot img { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 8px 6px rgba(30, 50, 20, 0.25)); }
-/* Each robot lifts once per 5 s cycle, staggered so they take turns. Only
-   one frame shows at a time: the frames are hard cuts, never both at once. */
+/* Each robot lifts once per 5 s cycle, each on its own random phase so they
+   never lift in lockstep. The lift opens the cycle, so every wrap
+   (animationiteration) is a lift: WorkoutGame throws antenna sparks on it.
+   Only one frame shows at a time: hard cuts, never both at once. */
 .wk-bot-up { animation: wk-bot-up 5s step-end infinite; animation-delay: var(--delay, 0s); }
 .wk-bot-down { opacity: 0; animation: wk-bot-down 5s step-end infinite; animation-delay: var(--delay, 0s); }
 @keyframes wk-bot-up {
-  0% { opacity: 1; }
-  81% { opacity: 0; }
-  96%, 100% { opacity: 1; }
+  0% { opacity: 0; }
+  15%, 100% { opacity: 1; }
 }
 @keyframes wk-bot-down {
-  0% { opacity: 0; }
-  81% { opacity: 1; }
-  96%, 100% { opacity: 0; }
+  0% { opacity: 1; }
+  15%, 100% { opacity: 0; }
+}
+/* Ground shadow, a little smaller while the bar is up. */
+.wk-bot::before {
+  content: '';
+  position: absolute;
+  left: 4%;
+  right: 4%;
+  bottom: -5%;
+  height: 16%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(22, 34, 14, 0.45), rgba(22, 34, 14, 0.18) 60%, transparent);
+  animation: wk-bot-shadow 5s step-end infinite;
+  animation-delay: var(--delay, 0s);
+}
+@keyframes wk-bot-shadow {
+  0% { transform: scale(0.86, 0.8); }
+  15%, 100% { transform: none; }
+}
+
+/* Particles (fx.ts): a pool of 16 divs, moved by transform and opacity only. */
+.wk-fx { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.wk-p { position: absolute; left: 0; top: 0; pointer-events: none; will-change: transform, opacity; }
+.wk-p.is-chalk {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.55) 55%, transparent);
+}
+.wk-p.is-sweat {
+  width: 6px;
+  height: 9px;
+  border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%;
+  background: linear-gradient(#eef8ff, #8ec9ff);
+  box-shadow: 0 0 0 1px rgba(42, 31, 28, 0.5);
+}
+.wk-p.is-spark {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #fff7c8;
+  box-shadow: 0 0 6px 2px rgba(255, 206, 64, 0.85);
 }
 .wk-robots.is-ghost { pointer-events: none; }
 .wk-ghost {
@@ -923,7 +981,10 @@
   height: 100%;
   min-height: 0;
   overflow: hidden;
+  /* Meet lighting: the hall is dimmed, with a vignette, so the spotlights read. */
   background:
+    radial-gradient(ellipse 85% 75% at 50% 42%, transparent 35%, rgba(8, 5, 4, 0.55) 100%),
+    linear-gradient(rgba(12, 7, 6, 0.4), rgba(12, 7, 6, 0.4)),
     radial-gradient(ellipse 50% 40% at 72% 30%, rgba(229, 72, 77, 0.22), transparent 70%),
     radial-gradient(ellipse 55% 45% at 28% 68%, color-mix(in srgb, var(--wk-gold) 22%, transparent), transparent 70%),
     linear-gradient(var(--canvas-top), var(--canvas-bottom));
@@ -977,6 +1038,37 @@
 .wk-bt-fighter.is-you .wk-bt-sprite { max-height: 330px; }
 .wk-bt-sprite.is-evil,
 .wk-vs-half img.is-evil { transform: scaleX(-1); filter: var(--bt-evil); }
+
+/* An overhead spotlight cone on each fighter: a blurred conic wedge, screened
+   onto the dimmed hall behind the sprite. CHAD's is warm white; the rival's
+   takes a little of his colour. */
+.wk-bt-fighter { --spot: rgba(255, 238, 208, 0.85); }
+.wk-bt-fighter.is-foe { --spot: color-mix(in srgb, var(--bt-ink, #ff6b70) 40%, rgba(255, 255, 255, 0.85)); }
+.wk-bt-fighter::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  background: conic-gradient(from 155deg at 50% 0%, transparent 0deg, var(--spot) 13deg, var(--spot) 37deg, transparent 50deg, transparent);
+  -webkit-mask-image: linear-gradient(rgba(0, 0, 0, 0.5), #000 50%, rgba(0, 0, 0, 0.55) 82%, transparent);
+  mask-image: linear-gradient(rgba(0, 0, 0, 0.5), #000 50%, rgba(0, 0, 0, 0.55) 82%, transparent);
+  filter: blur(8px);
+  mix-blend-mode: screen;
+  opacity: 0.85;
+  pointer-events: none;
+}
+/* Rim light: a tight offset silhouette on the top edge plus a soft glow. */
+.wk-bt-fighter.is-you .wk-bt-sprite { filter: drop-shadow(-2px -3px 0 rgba(255, 236, 204, 0.8)) drop-shadow(0 0 8px rgba(255, 224, 170, 0.4)); }
+.wk-bt-fighter.is-foe .wk-bt-sprite.is-evil {
+  filter: var(--bt-evil) drop-shadow(-2px -3px 0 color-mix(in srgb, var(--bt-ink, #ff6b70) 85%, transparent)) drop-shadow(0 -2px 8px var(--bt-ink, #ff6b70));
+}
+/* CHAD's rim breathes while the needle sweeps. */
+.wk-battle[data-phase='lift'] .wk-bt-fighter.is-you .wk-bt-sprite { animation: wk-rim 0.7s ease-in-out infinite alternate; }
+@keyframes wk-rim {
+  to { filter: drop-shadow(-3px -4px 0 rgba(255, 246, 226, 1)) drop-shadow(0 0 18px rgba(255, 224, 170, 0.85)); }
+}
 .wk-bt-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
 .wk-bt-lights { gap: 5px; }
 .wk-bt-lights .wk-light { width: 14px; height: 14px; border-color: color-mix(in srgb, var(--wk-ink) 35%, transparent); background: color-mix(in srgb, var(--wk-ink) 12%, transparent); }
@@ -1431,6 +1523,11 @@
   @keyframes wk-up { from { opacity: 0; } }
   .wk-tv-static,
   .wk-tv-static::after { animation: none; }
+  /* Juice off: no particles, no shadow motion, no rim pulse. */
+  .wk-fx { display: none; }
+  .wk-ground { transition: none; }
+  .wk-bot::before { animation: none; }
+  .wk-battle[data-phase='lift'] .wk-bt-fighter.is-you .wk-bt-sprite { animation: none; }
   .wk-card.is-ready:active,
   .wk-tile:active { transform: none; }
 }

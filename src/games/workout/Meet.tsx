@@ -307,7 +307,7 @@ export function Meet({ s, max, lifter, foeSrc, onDone, onCancel, onLock, announc
   };
 
   return (
-    <div className="wk-battle" ref={root} style={{ '--bt-evil': rival.filter, '--bt-ink': rival.ink } as CSSProperties}>
+    <div className="wk-battle" ref={root} data-phase={phase} style={{ '--bt-evil': rival.filter, '--bt-ink': rival.ink } as CSSProperties}>
       {phase === 'intro' && (
         <button type="button" className="wk-vs" onClick={skipIntro} aria-label={`${PLAYER} versus ${FOE}. Start the battle.`}>
           <span className="wk-vs-half is-you" aria-hidden="true">
