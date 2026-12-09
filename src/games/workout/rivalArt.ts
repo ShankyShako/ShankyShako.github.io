@@ -11,7 +11,8 @@
    and the rim, bar and outlines keep their shading.
 
    Boots (art/boots/<name>.webp): Gemini (Nano Banana) edits of CHAD's
-   Timberland cut-out, at the owner's request, cut out and aligned to it.
+   Timberland cut-out, at the owner's request, cut out and aligned to it;
+   MAD CHAD's are CHAD's own cut-out recoloured red and black.
 
    A rival you beat at a meet unlocks his look (tints + boots) for CHAD in
    the Locker; the save keeps it in the optional `skins` / `skin` fields. */
@@ -36,6 +37,8 @@ export const LOOKS: Record<string, Look> = {
   THAD: { shirt: '#26262c', shorts: '#e0b520', boots: 'thad' },
   PRATT: { shirt: '#4f7a3a', shorts: '#5a5f2c', plates: '#3f9a52', boots: 'pratt' },
   VLAD: { shirt: '#7440c4', shorts: '#2a2a30', boots: 'vlad' },
+  // The twin's boots are CHAD's own cut-out recoloured (workout_twinboots.py), not a Gemini edit.
+  /* The twin wears CHAD's own boot cut-out, recoloured (workout_twinboots.py). */
   'MAD CHAD': { shirt: '#c0242a', shorts: '#1c1c20', plates: '#b5262c', boots: 'madchad' },
 };
 
