@@ -1,0 +1,3 @@
+.wk-poster { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); min-width: 0; }
+.wk-poster-btn { min-height: 44px; min-width: 0; max-width: 100%; }
+.wk-poster-note { color: var(--wk-gold); font-size: 0.875rem; font-weight: 600; overflow-wrap: anywhere; }
