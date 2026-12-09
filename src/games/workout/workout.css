@@ -762,15 +762,16 @@
 .wk-tile-icon .wk-medal { width: 34px; height: 34px; font-size: 0.75rem; }
 
 /* The Robots icon: the head of the robot drawing, cropped from the sprite
-   (253 x 300) to x 60-162, y 0-79 and clipped round the head and antennas
-   so no shoulder shows. */
+   (253 x 300) to x 60-162, y 0-88 and clipped round the head and antennas.
+   The bottom is a V that follows the head's own lower edges down to the
+   neck, so no shoulder shows. */
 .wk-robohead {
   position: relative;
   display: block;
   width: 100%;
-  aspect-ratio: 102 / 79;
+  aspect-ratio: 102 / 88;
   overflow: hidden;
-  clip-path: polygon(0 44%, 17% 44%, 46.6% 19%, 47.8% 0, 61.3% 0, 60% 25%, 80.9% 31.7%, 83.3% 22%, 98% 19%, 98% 44%, 81.5% 55%, 81.5% 100%, 22% 100%, 22% 92%, 14.7% 79%, 0 63%);
+  clip-path: polygon(1% 47.7%, 9.8% 37.5%, 19.6% 39.8%, 43.1% 25%, 46.1% 0, 62.7% 0, 54.9% 15.9%, 62.7% 25%, 81.4% 37.5%, 88.2% 19.3%, 98% 22.7%, 98% 36.4%, 85.3% 43.2%, 81.5% 45.5%, 81.5% 81.8%, 45.1% 96.6%, 19.6% 87.5%, 19.6% 63.6%, 5.9% 56.8%, 1% 52.3%);
 }
 .wk-robohead img { position: absolute; left: -58.82%; top: 0; width: 248.04%; max-width: none; height: auto; }
 

@@ -997,7 +997,7 @@ function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () =
       sub: ready > 0 ? `${ready} ready` : Number.isFinite(nextCost) ? `Next at ${fmt(nextCost)}` : 'All learned',
       dot: ready > 0,
       icon: (
-        <svg className="wk-tree-icon" viewBox="-12 -12 24 24" width="40" height="40">
+        <svg className="wk-tree-icon" viewBox="-14.5 -14.5 29 29" width="40" height="40">
           <polygon points="5,0 2.5,4.33 -2.5,4.33 -5,0 -2.5,-4.33 2.5,-4.33" transform="translate(0 -4.4)" />
           <polygon points="5,0 2.5,4.33 -2.5,4.33 -5,0 -2.5,-4.33 2.5,-4.33" transform="translate(-7.5 4.4)" />
           <polygon points="5,0 2.5,4.33 -2.5,4.33 -5,0 -2.5,-4.33 2.5,-4.33" transform="translate(7.5 4.4)" />
