@@ -112,6 +112,13 @@ function load(): State {
   return { ...s, streak: 0, away, lastSeen: now };
 }
 
+/* One tab plays at a time. Each tab that opens the game writes its id here;
+   the tab it replaces saves once and steps aside, and the new tab picks up
+   that save. Without this, two tabs saving every 5 s overwrite each other. */
+const TAB_KEY = 'workout-sim:tab';
+/** How long after taking over a tab still picks up the old tab's last save. */
+const ADOPT_MS = 3000;
+
 function persist(s: State) {
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify({ ...s, streak: 0, lastSeen: Date.now() }));
@@ -137,13 +144,86 @@ type Tab = 'robots' | 'tree' | 'meet';
 type Hot = { idx: number; tier: number; until: number };
 
 export default function WorkoutGame() {
+  const [run, setRun] = useState(0);
+  const [elsewhere, setElsewhere] = useState(false);
+  const displaced = useCallback(() => setElsewhere(true), []);
+  const reload = useCallback(() => setRun((n) => n + 1), []);
+  if (elsewhere) {
+    return (
+      <Elsewhere
+        onPlay={() => {
+          setElsewhere(false);
+          reload();
+        }}
+      />
+    );
+  }
+  /* A new key remounts the game, so it loads the save afresh. */
+  return <Game key={run} onDisplaced={displaced} onStale={reload} />;
+}
+
+function Elsewhere({ onPlay }: { onPlay: () => void }) {
+  return (
+    <div className="wk-root">
+      <div className="wk-scene">
+        <GymBackdrop />
+      </div>
+      <div className="wk-overlay">
+        <div className="wk-away" role="dialog" aria-modal="true" aria-labelledby="wk-elsewhere">
+          <p className="wk-meet-kicker" id="wk-elsewhere">
+            Open in another tab
+          </p>
+          <p className="wk-meet-note">The game is running in another tab, so this one paused to keep your save safe.</p>
+          <button type="button" className="btn btn-solid wk-big" onClick={onPlay} autoFocus>
+            Play here
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () => void }) {
   const [s, setS] = useState<State>(load);
   const sRef = useRef(s);
+  /* False once another tab has the game: this one must not save again. */
+  const live = useRef(true);
   const commit = useCallback((next: State, save = false) => {
     sRef.current = next;
     setS(next);
-    if (save) persist(next);
+    if (save && live.current) persist(next);
   }, []);
+
+  useEffect(() => {
+    const id = Math.random().toString(36).slice(2);
+    const since = Date.now();
+    try {
+      localStorage.setItem(TAB_KEY, `${id}:${since}`);
+    } catch {
+      return;
+    }
+    /* Storage events only reach the other tabs, never the one that wrote. */
+    const on = (e: StorageEvent) => {
+      if (!live.current || !e.newValue) return;
+      if (e.key === TAB_KEY && !e.newValue.startsWith(`${id}:`)) {
+        persist(sRef.current);
+        live.current = false;
+        onDisplaced();
+      } else if (e.key === SAVE_KEY && Date.now() - since < ADOPT_MS) {
+        /* The old tab's last save. Write it back before reloading, in case this
+           tab saved its older copy over it in the meantime. */
+        live.current = false;
+        try {
+          localStorage.setItem(SAVE_KEY, e.newValue);
+        } catch {
+          /* Blocked storage: reload from what is there. */
+        }
+        onStale();
+      }
+    };
+    window.addEventListener('storage', on);
+    return () => window.removeEventListener('storage', on);
+  }, [onDisplaced, onStale]);
 
   const [lowered, setLowered] = useState(false);
   const [stamp, setStamp] = useState<{ id: number; judge: Judge } | null>(null);
@@ -436,7 +516,7 @@ export default function WorkoutGame() {
   /* ---------- Saving and offline time ---------- */
 
   useEffect(() => {
-    const save = () => persist(sRef.current);
+    const save = () => live.current && persist(sRef.current);
     let hiddenAt = 0;
     const vis = () => {
       if (document.visibilityState === 'hidden') {
