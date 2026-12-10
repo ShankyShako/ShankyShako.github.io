@@ -31,6 +31,9 @@ import {
   meetReq,
   MEDAL_PERKS,
   MODEL_S_AT,
+  MODEL_S_MULT,
+  isModelS,
+  tierOut,
   newRun,
   offline,
   offlineCapS,
@@ -121,8 +124,8 @@ const iconSet = (n: string) => ({ src: icon[`./art/icons/${n}.webp`], srcSet: `$
 const art = import.meta.glob('./art/*.webp', { eager: true, import: 'default' }) as Record<string, string>;
 const sprite = (name: string) => art[`./art/${name}.webp`];
 const lifterSrc = (s: State, frame: 1 | 2) => sprite(`${hasGold(s) ? 's' : ''}${bodyStage(s)}-${frame}`);
-/* Only Robo-Helpers become the yellow Model S; the bigger tiers stay grey. */
-const robotSrc = (s: State, frame: 1 | 2, tier = 0) => sprite(`${tier === 0 && s.robots[0] >= MODEL_S_AT ? 's' : ''}robot-${frame}`);
+/* Every tier turns into the yellow Model S drawing at MODEL_S_AT copies. */
+const robotSrc = (s: State, frame: 1 | 2, tier = 0) => sprite(`${isModelS(s, tier) ? 's' : ''}robot-${frame}`);
 
 /** Set by load(): the save was last seen 30+ min ago (Fresh Arms). */
 let longAway = false;
@@ -402,7 +405,7 @@ function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () =
     (h: Hot, auto: boolean) => {
       const cur = sRef.current;
       const ms = cur.tech.includes('overclock') ? VENT_MS_OVERCLOCKED : VENT_MS;
-      const b = makeBurst(h.tier, cur.robots[0] >= MODEL_S_AT, performance.now(), ms, cur.tech.includes('golden'), auto);
+      const b = makeBurst(h.tier, isModelS(cur, 0), performance.now(), ms, cur.tech.includes('golden'), auto);
       burstRef.current = b;
       setBurstState({ b, idx: h.idx });
       setHot(null);
@@ -985,7 +988,7 @@ function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () =
   const nextCost = TREE.filter((n) => n.kind !== 'root' && nodeCost(s, n.id) > s.gains).reduce((m, n) => Math.min(m, nodeCost(s, n.id)), Infinity);
   const canRobot = ROBOTS.some((_, t) => robotVisible(s, t) && s.gains >= robotCost(t, s.robots[t], s));
 
-  const modelS = s.robots[0] >= MODEL_S_AT;
+  const modelS = isModelS(s, 0);
   const tiles: { id: Tab; label: string; sub: string; dot: boolean; icon: ReactNode }[] = [
     {
       id: 'robots',
@@ -1107,7 +1110,7 @@ function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () =
             {bots.map((b, i) => (
               <span
                 key={i}
-                className={`wk-bot is-t${b.tier}${b.flip ? ' is-flip' : ''}${hot?.idx === i ? ' is-hot' : synced ? ' is-sync' : ''}`}
+                className={`wk-bot is-t${b.tier}${isModelS(s, b.tier) ? ' is-s' : ''}${b.flip ? ' is-flip' : ''}${hot?.idx === i ? ' is-hot' : synced ? ' is-sync' : ''}`}
                 style={{ left: b.x, bottom: b.bottom, height: b.height, zIndex: b.z, ['--delay' as string]: `${(phases.current[i] ??= -Math.random() * ROBOT_CYCLE_MAX).toFixed(2)}s` }}
               >
                 <img className="wk-bot-up" src={robotSrc(s, 1, b.tier)} alt="" draggable={false} />
@@ -1280,13 +1283,21 @@ function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () =
                   robotVisible(s, t) ? (
                     <Card
                       key={r.name}
-                      icon={<img className={`wk-card-robot is-t${t}`} src={sprite(t === 0 && modelS ? 'srobot-1' : 'robot-1')} alt="" />}
-                      name={t === 0 && modelS ? 'Robo-Helper Model S' : r.name}
+                      icon={<img className={`wk-card-robot is-t${t}${isModelS(s, t) ? ' is-s' : ''}`} src={sprite(isModelS(s, t) ? 'srobot-1' : 'robot-1')} alt="" />}
+                      name={isModelS(s, t) ? `${r.name} Model S` : r.name}
                       owned={s.robots[t]}
-                      effect={`+${fmt(Math.max(1, Math.round(r.out * robotMult(s))))} every ${cycleS} s each${t === 0 && !modelS ? ` · Model S at ${MODEL_S_AT}` : ''}`}
+                      effect={`+${fmt(Math.max(1, Math.round(tierOut(s, t) * robotMult(s))))} every ${cycleS} s each${isModelS(s, t) ? '' : ` · Model S (×${MODEL_S_MULT}) at ${MODEL_S_AT}`}`}
                       cost={robotCost(t, s.robots[t], s)}
                       gains={s.gains}
-                      onBuy={() => buy(buyRobot(sRef.current, t), `Bought a ${r.name}. You have ${sRef.current.robots[t] + 1}.`)}
+                      onBuy={() => {
+                        const n = sRef.current.robots[t] + 1;
+                        buy(
+                          buyRobot(sRef.current, t),
+                          n === MODEL_S_AT
+                            ? `Bought a ${r.name}. All ${n} are now ${r.name} Model S: each earns double.`
+                            : `Bought a ${r.name}. You have ${n}.`,
+                        );
+                      }}
                     />
                   ) : null,
                 )}

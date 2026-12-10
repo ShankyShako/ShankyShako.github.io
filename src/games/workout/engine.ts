@@ -163,8 +163,14 @@ export const ROBOTS = [
   { name: 'Forge Engine', base: 1040000, out: 32768 },
   { name: 'Orbital Spotter', base: 11900000, out: 262144 },
 ];
-/** At this many Robo-Helpers they become the Model S (the 2021 sprite swap). */
+/** At this many copies a robot tier becomes its Model S (the 2021 sprite swap,
+    first only for Robo-Helpers, now for every tier). */
 export const MODEL_S_AT = 10;
+/** A Model S tier pays this much per robot. */
+export const MODEL_S_MULT = 2;
+export const isModelS = (s: Pick<State, 'robots'>, tier: number) => s.robots[tier] >= MODEL_S_AT;
+/** One robot of this tier's output per cycle, before medals: doubled once the tier is Model S. */
+export const tierOut = (s: Pick<State, 'robots'>, tier: number) => ROBOTS[tier].out * (isModelS(s, tier) ? MODEL_S_MULT : 1);
 
 /** Price growth per copy owned; Assembly Line lowers it. */
 export const robotGrowth = (s?: State) => (s?.tech.includes('line') ? 1.12 : 1.15);
@@ -172,30 +178,32 @@ export const robotCost = (tier: number, owned: number, s?: State) => Math.ceil(R
 export const robotCount = (s: State) => s.robots.reduce((a, b) => a + b, 0);
 
 /** Gains per robot cycle, before medals and streak mirroring. */
-const robotBase = (s: State) => s.robots.reduce((a, n, t) => a + n * ROBOTS[t].out, 0);
+const robotBase = (s: State) => s.robots.reduce((a, n, t) => a + n * tierOut(s, t), 0);
 
 export const medalMult = (s: State) => 1 + MEDAL_BONUS * s.medals;
 /** Robot income: medals. */
 export const robotMult = (s: State) => medalMult(s);
 
 /** Gains one robot cycle pays, with the streak mirror if learned. The mirror
-    copies the best streak of the last 60 s (`mirrorStreak`), not the current one. */
-export function robotPayout(s: State, boost: (tier: number) => number = () => 1, mirrorStreak = s.streak) {
+    copies the best streak of the last 60 s (`mirrorStreak`), not the current one.
+    `only` limits it to one robot of one tier (Syncopated Surge). */
+export function robotPayout(s: State, boost: (tier: number) => number = () => 1, mirrorStreak = s.streak, only = -1) {
   const mirror = s.tech.includes('mirror') ? 0.25 * streakBonus(s, mirrorStreak) : 0;
   /* `boost` is a per-tier multiplier (a vented robot's burst, see fever.ts). */
-  const base = s.robots.reduce((a, n, t) => a + n * ROBOTS[t].out * boost(t), 0);
+  const base = s.robots.reduce((a, n, t) => a + (only < 0 ? n : t === only ? 1 : 0) * tierOut(s, t) * boost(t), 0);
   return Math.max(1, Math.round(base * robotMult(s) * (1 + mirror)));
 }
 export const robotRate = (s: State) => robotPayout(s) / robotCycleS(s);
 
-/** Syncopated Surge: one robot cycle from the highest tier you own (a bonus lift). */
+/** Syncopated Surge: one robot cycle from the highest tier you own (a bonus lift),
+    doubled if that tier is Model S. */
 export function surgePayout(s: State, boost: (tier: number) => number = () => 1, mirrorStreak = s.streak) {
   let top = -1;
   s.robots.forEach((n, t) => {
     if (n > 0) top = t;
   });
   if (top < 0) return 0;
-  return robotPayout({ ...s, robots: s.robots.map((_, t) => (t === top ? 1 : 0)) }, boost, mirrorStreak);
+  return robotPayout(s, boost, mirrorStreak, top);
 }
 
 /* ---------- Technique: one-time buys, this run only ---------- */
@@ -218,7 +226,7 @@ export const TECH: { id: TechId; name: string; effect: string; cost: number }[] 
   { id: 'momentum', name: 'Drop Set Momentum', effect: 'Each Perfect in a Drop Set adds 0.3 s, up to 4.5 s', cost: 4500 },
   { id: 'surge', name: 'Syncopated Surge', effect: 'In Lockstep, every 5th Perfect makes your best robot lift once more', cost: 5000 },
   { id: 'ammonia', name: 'Ammonia Rush', effect: 'A lift made on Smelling Salts restores 10 Cred', cost: 4000 },
-  { id: 'golden', name: 'Golden Chassis', effect: 'Model S vents pay ×2.5 instead of ×2', cost: 2200 },
+  { id: 'golden', name: 'Golden Chassis', effect: 'Robo-Helper Model S vents pay ×2.5 instead of ×2', cost: 2200 },
   { id: 'fresharms', name: 'Fresh Arms', effect: 'After 30+ min away: 12/15 Pump and ×2 tap Gains for 15 reps', cost: 1500 },
 ];
 
@@ -526,7 +534,7 @@ export function nodeInfo(s: State, id: NodeId): NodeInfo {
     lines.push(`Next ${ROBOTS[t].name}: ${fmt(robotCost(t, s.robots[t], base))} → ${fmt(robotCost(t, s.robots[t], { ...base, tech: [...base.tech, 'line'] }))}`);
   } else if (id === 'overclock') {
     lines.push('Vent bursts last 25 s instead of 15 s');
-    lines.push('Same ×3 on that tier (×2 on all for a Model S)');
+    lines.push('Same ×3 on that tier (×2 on all for a Robo-Helper Model S)');
   } else if (id === 'steam') {
     lines.push('Venting an overheating robot adds +5 Pump');
     lines.push('A Drop Set fills at 15, so a vent is a third of one');
@@ -543,7 +551,7 @@ export function nodeInfo(s: State, id: NodeId): NodeInfo {
     lines.push('Make a lift while Smelling Salts is active: +10 Cred');
     lines.push('Capped at the Cred you started the battle with');
   } else if (id === 'golden') {
-    lines.push('Model S vents pay ×2.5 on all robots instead of ×2');
+    lines.push('Robo-Helper Model S vents pay ×2.5 on all robots instead of ×2');
     lines.push('Only the vent multiplier changes; you still need 10 Robo-Helpers');
   } else if (id === 'fresharms') {
     lines.push('Back after 30+ min away: Pump starts at 12 of 15');

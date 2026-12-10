@@ -2579,6 +2579,15 @@
 .wk-card-robot.is-t5 { filter: sepia(1) hue-rotate(220deg) saturate(1.5); }
 .wk-card-robot.is-t6 { filter: sepia(1) hue-rotate(-12deg) saturate(2.4); }
 .wk-bot.is-t4 img, .wk-bot.is-t5 img, .wk-bot.is-t6 img { filter: var(--tint) drop-shadow(0 8px 6px rgba(30, 50, 20, 0.25)); }
+/* Their Model S tints the yellow drawing into the tier colour (richer than the
+   sepia tint on the plain robot) and adds a tight tier-colour outline, so each
+   tier's Model S reads apart from its plain robots and from the other tiers. */
+.wk-bot.is-s.is-t4 { --tint: hue-rotate(125deg) saturate(1.4) drop-shadow(0 0 1.5px #1fb3a0) drop-shadow(0 0 1.5px #1fb3a0); }
+.wk-bot.is-s.is-t5 { --tint: hue-rotate(210deg) saturate(1.3) drop-shadow(0 0 1.5px #8f5bff) drop-shadow(0 0 1.5px #8f5bff); }
+.wk-bot.is-s.is-t6 { --tint: hue-rotate(-30deg) saturate(1.6) drop-shadow(0 0 1.5px #ff6a1f) drop-shadow(0 0 1.5px #ff6a1f); }
+.wk-card-robot.is-s.is-t4 { filter: hue-rotate(125deg) saturate(1.4) drop-shadow(0 0 1px #1fb3a0) drop-shadow(0 0 1px #1fb3a0); }
+.wk-card-robot.is-s.is-t5 { filter: hue-rotate(210deg) saturate(1.3) drop-shadow(0 0 1px #8f5bff) drop-shadow(0 0 1px #8f5bff); }
+.wk-card-robot.is-s.is-t6 { filter: hue-rotate(-30deg) saturate(1.6) drop-shadow(0 0 1px #ff6a1f) drop-shadow(0 0 1px #ff6a1f); }
 /* Overheating shows red whatever the tier. */
 .wk-bot.is-hot.is-t4 img, .wk-bot.is-hot.is-t5 img, .wk-bot.is-hot.is-t6 img { filter: sepia(1) saturate(5) hue-rotate(-35deg) brightness(0.95) drop-shadow(0 0 8px rgba(255, 70, 40, 0.75)); }
 
