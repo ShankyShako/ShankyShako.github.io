@@ -88,9 +88,24 @@
   user-select: none;
   -webkit-user-select: none;
   touch-action: manipulation;
-  transition: right 220ms var(--wk-ease), bottom 220ms var(--wk-ease);
 }
-.wk-backdrop { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+/* Backdrop art (Painted.tsx): a box 1600 wide and --box tall that fills the
+   nearest size container, cropped from the top and sides. The picture is the part
+   of it between --from and --to. */
+.wk-paint {
+  --u: max(100cqw / 1600, 100cqh / var(--box));
+  position: absolute;
+  left: 50%;
+  top: calc(100cqh + (var(--from) - var(--box)) * var(--u));
+  width: calc(1600 * var(--u));
+  height: calc((var(--to) - var(--from)) * var(--u));
+  translate: -50% 0;
+  pointer-events: none;
+}
+.wk-paint > canvas,
+.wk-paint > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+/* The wall clock's hands, 80 units square around its middle at 146, 208. */
+.wk-paint > .wk-clock { inset: auto; left: 6.625%; top: 16.8%; width: 5%; height: 8%; }
 
 .wk-lifter {
   position: absolute;
@@ -99,6 +114,7 @@
   width: var(--lw);
   aspect-ratio: 540 / 441;
   translate: -50% 0;
+  transform-origin: 50% 100%;
   outline: none;
   border-radius: var(--r-lg);
 }
@@ -239,6 +255,7 @@
 
 /* First-run hint: just above the lifter, clear of the dock and the ring. */
 .wk-hint {
+  text-wrap: balance;
   position: absolute;
   left: var(--lx);
   bottom: calc(var(--lb) + var(--lw) * 0.8167 + 2cqh);
@@ -777,7 +794,7 @@
 }
 .wk-robohead img { position: absolute; left: -58.82%; top: 0; width: 248.04%; max-width: none; height: auto; }
 
-/* ---------- Drawers: a 400 px chalkboard on the right ---------- */
+/* ---------- Drawers: a 400 px chalkboard on the right, in a wood frame ---------- */
 .wk-drawer {
   position: absolute;
   z-index: 7;
@@ -787,9 +804,15 @@
   width: var(--drawer-w);
   display: flex;
   flex-direction: column;
+  padding-left: 9px;
   border-left: 2.5px solid var(--wk-line);
-  background: var(--wk-board);
-  box-shadow: -3px 0 0 rgba(20, 18, 16, 0.45);
+  /* Old chalk, wiped with the side of a hand. */
+  background:
+    linear-gradient(163deg, transparent 22%, rgba(245, 241, 232, 0.035) 26% 33%, transparent 38%),
+    linear-gradient(171deg, transparent 55%, rgba(245, 241, 232, 0.03) 60% 66%, transparent 72%),
+    radial-gradient(ellipse 70% 16% at 70% 88%, rgba(245, 241, 232, 0.05), transparent),
+    var(--wk-board);
+  box-shadow: -3px 0 0 rgba(20, 18, 16, 0.45), inset 7px 0 0 #a27a4d, inset 9.5px 0 0 var(--wk-line);
   color: var(--text-light);
   animation: wk-drawer-in 220ms var(--wk-ease);
 }
@@ -803,6 +826,14 @@
   padding: 12px 10px 6px 16px;
 }
 .wk-flyout-head h2 { margin: 0; color: var(--wk-cream); font-family: var(--wk-display); font-size: 1.15rem; font-weight: 400; letter-spacing: 0.02em; }
+.wk-flyout-head h2 { margin-right: auto; }
+/* Buy one, ten or as many as you can. */
+.wk-bulk { flex: none; display: flex; overflow: hidden; border: 2px solid rgba(245, 241, 232, 0.45); border-radius: 8px; }
+.wk-bulk button { min-width: 44px; height: 36px; padding: 0 10px; border: 0; background: transparent; color: var(--wk-paper); font: 700 0.8125rem var(--wk-label); cursor: pointer; }
+.wk-bulk button + button { border-left: 2px solid rgba(245, 241, 232, 0.45); }
+.wk-bulk button:hover { background: var(--surface-hover); }
+.wk-bulk button[aria-pressed='true'] { background: var(--wk-gold); color: var(--wk-ink); }
+.wk-bulk button:focus-visible { outline: 3px solid var(--wk-paper); outline-offset: -4px; }
 .wk-close {
   flex: none;
   display: grid;
@@ -1022,6 +1053,7 @@
 /* ---------- Robot cards: paper buttons ---------- */
 .wk-card {
   --fill: 0%;
+  flex: none;
   position: relative;
   display: grid;
   grid-template-columns: 44px minmax(0, 1fr) auto;
@@ -1174,12 +1206,8 @@
   min-height: 0;
   padding-bottom: 14px;
   overflow: hidden;
-  /* The hall: dimmed, a warm pool on CHAD's side, his colour on the rival's. */
-  background:
-    radial-gradient(ellipse 85% 75% at 50% 42%, transparent 35%, rgba(8, 5, 4, 0.55) 100%),
-    radial-gradient(ellipse 45% 40% at 70% 30%, color-mix(in srgb, var(--bt-ink) 14%, transparent), transparent 70%),
-    radial-gradient(ellipse 50% 45% at 30% 68%, color-mix(in srgb, var(--wk-gold) 14%, transparent), transparent 70%),
-    linear-gradient(#1b1917, #121110);
+  /* The venue (MeetBackdrop.tsx) covers this, floor included. */
+  background: #151312;
   color: var(--wk-cream);
   font-family: var(--wk-label);
 }
@@ -1266,7 +1294,8 @@
   min-height: 0;
   container: arena / size;
 }
-/* A dim back wall with faint rack silhouettes, full width behind the arena. */
+/* The venue (MeetBackdrop.tsx), full width behind the arena. This box is the
+   wall; the art's floor runs on below it, behind the command deck. */
 .wk-bt-wall {
   position: absolute;
   top: 0;
@@ -1274,20 +1303,28 @@
   width: 100vw;
   height: 56%;
   translate: -50% 0;
-  background: linear-gradient(rgba(10, 9, 8, 0.55), rgba(26, 23, 20, 0.7));
-  border-bottom: 3px solid rgba(10, 9, 8, 0.8);
-  box-shadow: 0 1px 0 rgba(245, 241, 232, 0.06);
+  container: wall / size;
   pointer-events: none;
 }
-.wk-bt-wall svg {
-  position: absolute;
-  left: 50%;
-  bottom: 0;
-  width: min(980px, 100%);
-  height: 100%;
-  translate: -50% 0;
-  fill: rgba(245, 241, 232, 0.05);
+.wk-bt-dim,
+.wk-bt-pools { position: absolute; top: 0; left: 0; right: 0; height: 200vh; }
+/* A warm pool on CHAD's side, his colour on the rival's, dark at the edges. */
+.wk-bt-pools {
+  height: 318cqh;
+  background:
+    radial-gradient(ellipse 34% 30% at 68% 26%, color-mix(in srgb, var(--bt-ink) 20%, transparent), transparent 70%),
+    radial-gradient(ellipse 38% 34% at 34% 48%, color-mix(in srgb, var(--wk-gold) 16%, transparent), transparent 70%),
+    radial-gradient(ellipse 80% 76% at 50% 36%, transparent 40%, rgba(8, 5, 6, 0.6) 100%);
 }
+/* The crowd: still until a good lift, then the two rows jump out of step. They
+   move in drawn steps: every move makes the browser blend the lights and the
+   fighters over them again. */
+.wk-crowd { position: absolute; inset: 0; }
+.wk-crowd .wk-arms { opacity: 0; }
+.wk-battle[data-cheer] .wk-crowd .wk-arms { opacity: 1; }
+.wk-battle[data-cheer] .wk-crowd { will-change: transform; animation: wk-crowd-hop 190ms steps(3) infinite alternate; }
+.wk-battle[data-cheer] .wk-crowd.is-back { animation-delay: -130ms; animation-duration: 230ms; }
+@keyframes wk-crowd-hop { to { transform: translateY(-5.7cqh); } }
 .wk-bt-field { position: absolute; inset: 0; }
 
 /* Fighters: placed in the arena, sized by its height (+25% on the old desktop size). */
@@ -1599,7 +1636,7 @@
 .wk-clash.is-lose .wk-clash-stamp { background: var(--wk-buy); color: #fff; }
 
 /* ---------- The lift meter: floats 12 px above the deck ---------- */
-.wk-bt-meterslot { grid-row: 3; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 12px; min-height: 0; }
+.wk-bt-meterslot { position: relative; z-index: 1; grid-row: 3; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 12px; min-height: 0; }
 .wk-meter { position: relative; width: min(680px, 72%); height: 36px; animation: wk-fade 160ms ease-out both; }
 .wk-meter::before {
   content: '';
@@ -1648,6 +1685,8 @@
 
 /* ---------- The command deck ---------- */
 .wk-bt-box {
+  position: relative;
+  z-index: 1;
   grid-row: 4;
   justify-self: center;
   display: grid;
@@ -1836,16 +1875,21 @@
   75% { transform: translate(-3px, -1px); }
 }
 .wk-vs-half { position: absolute; inset: 0; display: block; }
+/* Flat rays in each side's colour, out from behind the lifter. */
 .wk-vs-half.is-you {
+  --at: 22% 69%;
+  --ray: color-mix(in srgb, var(--wk-gold) 22%, var(--wk-board));
   background:
-    radial-gradient(ellipse 60% 60% at 25% 70%, color-mix(in srgb, var(--wk-gold) 18%, transparent), transparent 70%),
-    var(--wk-board);
+    repeating-conic-gradient(from 4deg at var(--at), var(--ray) 0 7.4deg, transparent 7.6deg 14.9deg, var(--ray) 15deg),
+    color-mix(in srgb, var(--wk-gold) 9%, var(--wk-board));
   clip-path: polygon(0 0, 58% 0, 42% 100%, 0 100%);
   animation: wk-vs-in-l 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 .wk-vs-half.is-foe {
+  --at: 78% 31%;
+  --ray: color-mix(in srgb, var(--bt-ink) 29%, #141210);
   background:
-    radial-gradient(ellipse 60% 60% at 75% 30%, color-mix(in srgb, var(--bt-ink) 30%, transparent), transparent 70%),
+    repeating-conic-gradient(from 4deg at var(--at), var(--ray) 0 7.4deg, transparent 7.6deg 14.9deg, var(--ray) 15deg),
     color-mix(in srgb, var(--bt-ink) 16%, #141210);
   clip-path: polygon(58% 0, 100% 0, 100% 100%, 42% 100%);
   animation: wk-vs-in-r 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
@@ -2067,8 +2111,8 @@
 
 /* ---------- Portrait stages: the VS diagonal runs across, the rival on top ---------- */
 @container wk (max-aspect-ratio: 1 / 1) {
-  .wk-vs-half.is-you { clip-path: polygon(0 56%, 100% 44%, 100% 100%, 0 100%); }
-  .wk-vs-half.is-foe { clip-path: polygon(0 0, 100% 0, 100% 44%, 0 56%); }
+  .wk-vs-half.is-you { --at: 33% 79%; clip-path: polygon(0 56%, 100% 44%, 100% 100%, 0 100%); }
+  .wk-vs-half.is-foe { --at: 66% 20%; clip-path: polygon(0 0, 100% 0, 100% 44%, 0 56%); }
   .wk-vs-seam { clip-path: polygon(0 55.3%, 100% 43.3%, 100% 44.7%, 0 56.7%); }
   .wk-vs-half :is(img, .wk-look) { width: min(64cqw, 30cqh * 1.22); }
   .wk-vs-half.is-foe :is(img, .wk-look) { right: 3cqw; top: 9cqh; }
@@ -2162,7 +2206,8 @@
 @media (prefers-reduced-motion: reduce) {
   .wk-battle[data-phase='lift'] .wk-bt-fighter.is-you .wk-bt-sprite,
   .wk-battle[data-phase='grind'] .wk-bt-fighter.is-you .wk-bt-sprite,
-  .wk-bt-frames.is-strain { animation: none; }
+  .wk-bt-frames.is-strain,
+  .wk-battle[data-cheer] .wk-crowd { animation: none; }
   .wk-bt-fighter.is-hit .wk-bt-pad { animation: wk-bt-hit 0.6s steps(1) both; }
   .wk-bt-fighter.is-ko .wk-bt-pad { transform: none; }
   .wk-bt-card.is-hit { animation: wk-card-flash 360ms steps(1); }
@@ -2371,16 +2416,18 @@
     width: auto;
     bottom: var(--tab-h);
     height: var(--sheet-h);
+    padding: 7px 0 0;
     border-left: 0;
     border-top: 2.5px solid var(--wk-line);
     border-radius: 12px 12px 0 0;
-    box-shadow: 0 -3px 0 rgba(20, 18, 16, 0.45);
+    box-shadow: 0 -3px 0 rgba(20, 18, 16, 0.45), inset 0 5px 0 #a27a4d, inset 0 7.5px 0 var(--wk-line);
     animation-name: wk-sheet-in;
   }
   @keyframes wk-sheet-in { from { transform: translateY(100%); } }
   .wk-flyout-head { padding: 8px 8px 4px 14px; }
   .wk-flyout-head h2 { font-size: 1rem; }
   .wk-close { width: 36px; height: 36px; }
+  .wk-bulk button { height: 32px; }
   .wk-panel { padding: 4px 12px 14px; }
   .wk-meet-progress { display: flex; }
 
@@ -2594,7 +2641,6 @@
 /* Reduce Motion: drawers appear in place, the scene resizes without easing,
    and the Drop Set pulse and vignette hold still. */
 @media (prefers-reduced-motion: reduce) {
-  .wk-scene { transition: none; }
   .wk-drawer { animation: none; }
   .wk-pump.is-drop .wk-pump-bar { animation: none; box-shadow: 0 0 0 3px var(--wk-orange); }
   .wk-root.is-drop .wk-scene::after { animation: none; }

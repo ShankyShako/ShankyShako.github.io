@@ -5,6 +5,7 @@ import { battleResult, judgeLights, meetName, PERKS, pressMeter, tapesUnlocked }
 import type { Side, Throw, Tier } from './battle';
 import { AMBER, AMMONIA_CRED, applyCred, UGLY_COST, egoTier, foeLift, foePick, GRIND_MS, GRIND_MS_GRIP, GRIND_NEED, SALTS_SWEEP, SALTS_ZONE, startCredFor, STIPS, stipsFor, uglyCred, foeThrow, handsPick, randomThrow, PLAYER, resolve, sweepFor, zoneWidthFor, rivalFor, rps, START_CRED, THROWS, TIERS, tierWeights } from './battle';
 import { sfx } from './audio';
+import { MeetBackdrop } from './MeetBackdrop';
 import { ChadSprite, RivalSprite } from './RivalSprite';
 import type { Rival } from './battle';
 import { keyedRandom, markFor } from './dailyRival';
@@ -541,6 +542,8 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
   };
 
   const youWin = throws.you && throws.foe ? rps(throws.you, throws.foe) : null;
+  /* The crowd goes up for any good lift, his too, and for a place at the end. */
+  const cheer = (phase === 'judged' && lights.you >= 2) || (phase === 'foeLift' && lights.foe >= 2) || (phase === 'done' && !!result && result.place > 0);
   const canLeave = !locked.current && (phase === 'throw' || phase === 'rules');
   const stakeLine =
     picker.current === 'you'
@@ -552,6 +555,7 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
       className={`wk-battle${done ? ' is-done' : ''}`}
       ref={root}
       data-phase={phase}
+      data-cheer={cheer || undefined}
       style={{ '--bt-evil': rival.filter, '--bt-ink': rival.ink } as CSSProperties}
     >
       {phase === 'intro' && (
@@ -605,41 +609,7 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
       </header>
 
       <div className="wk-bt-arena" aria-hidden={done || undefined}>
-        <div className="wk-bt-wall" aria-hidden="true">
-          <svg viewBox="0 0 980 220" preserveAspectRatio="xMidYMax slice" focusable="false">
-            {/* A power rack with a bar on the hooks. */}
-            <g>
-              <rect x="70" y="20" width="12" height="200" />
-              <rect x="218" y="20" width="12" height="200" />
-              <rect x="64" y="14" width="172" height="10" />
-              <rect x="40" y="96" width="220" height="6" />
-              <rect x="30" y="74" width="14" height="50" rx="3" />
-              <rect x="256" y="74" width="14" height="50" rx="3" />
-            </g>
-            {/* A dumbbell rack. */}
-            <g>
-              <rect x="380" y="150" width="230" height="8" />
-              <rect x="390" y="158" width="8" height="62" />
-              <rect x="592" y="158" width="8" height="62" />
-              {[400, 440, 480, 520, 560].map((x) => (
-                <g key={x}>
-                  <rect x={x} y="132" width="10" height="18" rx="2" />
-                  <rect x={x + 10} y="138" width="12" height="6" />
-                  <rect x={x + 22} y="132" width="10" height="18" rx="2" />
-                </g>
-              ))}
-            </g>
-            {/* A plate tree and a second rack. */}
-            <g>
-              <rect x="742" y="60" width="8" height="160" />
-              <circle cx="746" cy="96" r="26" />
-              <circle cx="746" cy="150" r="32" />
-              <rect x="840" y="30" width="12" height="190" />
-              <rect x="950" y="30" width="12" height="190" />
-              <rect x="834" y="24" width="134" height="10" />
-            </g>
-          </svg>
-        </div>
+        <MeetBackdrop meet={exhibition ? null : s.meet} />
         <div className="wk-bt-field">
           {card('foe')}
           {fighter('foe')}

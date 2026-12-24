@@ -191,7 +191,7 @@ export function robotPayout(s: State, boost: (tier: number) => number = () => 1,
   const mirror = s.tech.includes('mirror') ? 0.25 * streakBonus(s, mirrorStreak) : 0;
   /* `boost` is a per-tier multiplier (a vented robot's burst, see fever.ts). */
   const base = s.robots.reduce((a, n, t) => a + (only < 0 ? n : t === only ? 1 : 0) * tierOut(s, t) * boost(t), 0);
-  return Math.max(1, Math.round(base * robotMult(s) * (1 + mirror)));
+  return base ? Math.max(1, Math.round(base * robotMult(s) * (1 + mirror))) : 0;
 }
 export const robotRate = (s: State) => robotPayout(s) / robotCycleS(s);
 
@@ -316,12 +316,28 @@ export function buyEquip(s: State): State | null {
   return { ...s, gains: s.gains - c, equip: s.equip + 1 };
 }
 
-export function buyRobot(s: State, tier: number): State | null {
-  const c = robotCost(tier, s.robots[tier], s);
-  if (s.gains < c) return null;
+export type Bulk = 1 | 10 | 'max';
+
+/** What a bulk buy of this tier gets and costs. Ten needs the price of all ten;
+    Max is as many as the Gains cover, or the price of one when that is none. */
+export function robotBulk(s: State, tier: number, bulk: Bulk): { n: number; cost: number } {
+  const owned = s.robots[tier];
+  let n = 1;
+  let cost = robotCost(tier, owned, s);
+  for (;;) {
+    const more = cost + robotCost(tier, owned + n, s);
+    if (bulk === 'max' ? more > s.gains : n >= bulk) return { n, cost };
+    cost = more;
+    n += 1;
+  }
+}
+
+export function buyRobot(s: State, tier: number, bulk: Bulk = 1): State | null {
+  const { n, cost } = robotBulk(s, tier, bulk);
+  if (s.gains < cost) return null;
   const robots = s.robots.slice();
-  robots[tier] += 1;
-  return { ...s, gains: s.gains - c, robots };
+  robots[tier] += n;
+  return { ...s, gains: s.gains - cost, robots };
 }
 
 export function buyTech(s: State, id: TechId): State | null {

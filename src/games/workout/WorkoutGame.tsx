@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { AnimationEvent, KeyboardEvent, PointerEvent, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import type { Judge, MeetResult, MedalId, NodeId, State } from './engine';
+import type { Bulk, Judge, MeetResult, MedalId, NodeId, State } from './engine';
 import {
   BEAT_MS,
   bodyStage,
@@ -44,6 +44,7 @@ import {
   repBase,
   restore,
   rep,
+  robotBulk,
   robotCost,
   robotCount,
   robotPayout,
@@ -124,6 +125,10 @@ const iconSet = (n: string) => ({ src: icon[`./art/icons/${n}.webp`], srcSet: `$
 const art = import.meta.glob('./art/*.webp', { eager: true, import: 'default' }) as Record<string, string>;
 const sprite = (name: string) => art[`./art/${name}.webp`];
 const lifterSrc = (s: State, frame: 1 | 2) => sprite(`${hasGold(s) ? 's' : ''}${bodyStage(s)}-${frame}`);
+const BULKS: Bulk[] = [1, 10, 'max'];
+/** Where the lifter stands by layout, whatever is animating: the middle of his floor line, and his width. */
+const lifterBox = (el: HTMLElement) => ({ x: el.offsetLeft, y: el.offsetTop + el.offsetHeight, w: el.offsetWidth });
+
 /* Every tier turns into the yellow Model S drawing at MODEL_S_AT copies. */
 const robotSrc = (s: State, frame: 1 | 2, tier = 0) => sprite(`${isModelS(s, tier) ? 's' : ''}robot-${frame}`);
 
@@ -272,6 +277,8 @@ function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () =
   const [shock, setShock] = useState<{ id: number; judge: Judge } | null>(null);
   const [floaters, setFloaters] = useState<Floater[]>([]);
   const [panel, setPanel] = useState<Tab | null>(null);
+  const lifterAt = useRef<ReturnType<typeof lifterBox> | null>(null);
+  const [bulk, setBulk] = useState<Bulk>(1);
   const [fs, setFs] = useState(false);
   const [meet, setMeet] = useState<{ max: number } | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
@@ -841,6 +848,17 @@ function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () =
     if (h) ventHot(h, false);
   };
 
+  const buyRobots = (t: number) => {
+    const cur = sRef.current;
+    const next = buyRobot(cur, t, bulk);
+    if (!next) return;
+    const { name } = ROBOTS[t];
+    const n = next.robots[t];
+    const got = n - cur.robots[t];
+    const bought = got === 1 ? `Bought a ${name}.` : `Bought ${got} × ${name}.`;
+    buy(next, !isModelS(cur, t) && isModelS(next, t) ? `${bought} All ${n} are now ${name} Model S: each earns double.` : `${bought} You have ${n}.`);
+  };
+
   const buyFirstRobot = () => buy(buyRobot(sRef.current, 0), 'Bought a Robo-Helper. You have 1.');
 
   const collect = () => {
@@ -907,8 +925,9 @@ function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () =
     let raf = 0;
     const measure = () => {
       const sc = el.getBoundingClientRect();
-      const lf = gym.current?.getBoundingClientRect();
+      const lf = gym.current;
       if (!lf || !sc.width) return;
+      lifterAt.current = lifterBox(lf);
       const blocks = [...(root.current?.querySelectorAll<HTMLElement>('.wk-dock') ?? [])]
         .map((b) => b.getBoundingClientRect())
         .filter((r) => r.width && r.bottom > sc.bottom - 40)
@@ -917,8 +936,8 @@ function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () =
       setStage({
         w: sc.width,
         h: sc.height,
-        lifterL: lf.left - sc.left,
-        lifterR: lf.right - sc.left,
+        lifterL: lf.offsetLeft - lf.offsetWidth / 2,
+        lifterR: lf.offsetLeft + lf.offsetWidth / 2,
         blocks,
         rh: narrow ? Math.min(sc.height * 0.11, 84) : Math.min(sc.height * 0.15, 120),
         pad: Math.min(24, Math.max(12, sc.width * 0.02)),
@@ -934,6 +953,22 @@ function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () =
       cancelAnimationFrame(raf);
     };
   }, []);
+
+  /* The scene takes its new size beside a drawer in one step: resizing it a
+     little every frame would lay the whole game out again each time. The lifter
+     glides from where he stood. */
+  useLayoutEffect(() => {
+    const el = gym.current;
+    const a = lifterAt.current;
+    if (!el || !a) return;
+    const b = lifterBox(el);
+    lifterAt.current = b;
+    if (reduced() || !b.w || (a.x === b.x && a.y === b.y && a.w === b.w)) return;
+    el.animate([{ transform: `translate(${a.x - b.x}px, ${a.y - b.y}px) scale(${a.w / b.w})` }, { transform: 'none' }], {
+      duration: 220,
+      easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
+    });
+  }, [panel]);
 
   /* Escape closes an open shop panel. */
   useEffect(() => {
@@ -1057,7 +1092,7 @@ function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () =
       {/* The scene: the whole stage is the tap target. It shrinks beside (or
           above) an open drawer, so the lifter and the ring are never covered. */}
       <div className="wk-scene" ref={scene} onPointerDown={onPointer}>
-        <GymBackdrop />
+        <GymBackdrop meets={s.meet} />
         <GymTV unlocked={tapesUnlocked(s)} interactive={s.reps > 0} paused={meet !== null} />
         <div
           ref={gym}
@@ -1266,6 +1301,15 @@ function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () =
         <section className="wk-drawer wk-flyout" id="wk-flyout" aria-label={TITLES[panel]}>
           <header className="wk-flyout-head">
             <h2>{TITLES[panel]}</h2>
+            {panel === 'robots' && !meet && (
+              <div className="wk-bulk" role="group" aria-label="How many to buy at once">
+                {BULKS.map((b) => (
+                  <button key={b} type="button" aria-pressed={bulk === b} onClick={() => setBulk(b)}>
+                    {b === 'max' ? 'Max' : `×${b}`}
+                  </button>
+                ))}
+              </div>
+            )}
             <button type="button" className="wk-close" aria-label="Close" onClick={() => setPanel(null)}>
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
                 <path d="M6 6l12 12M18 6 6 18" />
@@ -1286,18 +1330,11 @@ function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () =
                       icon={<img className={`wk-card-robot is-t${t}${isModelS(s, t) ? ' is-s' : ''}`} src={sprite(isModelS(s, t) ? 'srobot-1' : 'robot-1')} alt="" />}
                       name={isModelS(s, t) ? `${r.name} Model S` : r.name}
                       owned={s.robots[t]}
-                      effect={`+${fmt(Math.max(1, Math.round(tierOut(s, t) * robotMult(s))))} every ${cycleS} s each${isModelS(s, t) ? '' : ` · Model S (×${MODEL_S_MULT}) at ${MODEL_S_AT}`}`}
-                      cost={robotCost(t, s.robots[t], s)}
+                      effect={`+${fmt(Math.max(1, Math.round(tierOut(s, t) * robotMult(s))))} a lift${isModelS(s, t) ? '' : ` · Model S (×${MODEL_S_MULT}) at ${MODEL_S_AT}`}`}
+                      cost={robotBulk(s, t, bulk).cost}
+                      count={robotBulk(s, t, bulk).n}
                       gains={s.gains}
-                      onBuy={() => {
-                        const n = sRef.current.robots[t] + 1;
-                        buy(
-                          buyRobot(sRef.current, t),
-                          n === MODEL_S_AT
-                            ? `Bought a ${r.name}. All ${n} are now ${r.name} Model S: each earns double.`
-                            : `Bought a ${r.name}. You have ${n}.`,
-                        );
-                      }}
+                      onBuy={() => buyRobots(t)}
                     />
                   ) : null,
                 )}
@@ -1438,6 +1475,7 @@ function Card({
   cost,
   gains,
   owned,
+  count = 1,
   onBuy,
 }: {
   icon: ReactNode;
@@ -1446,6 +1484,8 @@ function Card({
   cost: number;
   gains: number;
   owned?: number;
+  /** How many the price buys. */
+  count?: number;
   onBuy: () => void;
 }) {
   const can = gains >= cost;
@@ -1472,7 +1512,7 @@ function Card({
         </span>
       </span>
       <span className="wk-card-cost">
-        {fmt(cost)} <small>Gains</small>
+        {fmt(cost)} <small>{count > 1 ? `Gains for ${count}` : 'Gains'}</small>
       </span>
     </button>
   );
