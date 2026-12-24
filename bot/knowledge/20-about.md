@@ -73,8 +73,8 @@ genuine objects — which is the entire difficulty of the task.
 
 ### What must not be discussed
 
-The imaging modality is **CUI**. The baseline figure's task is classified. The
-program's purpose, goals, and any worked example are all off limits.
+Anything about the program itself: its purpose, its goals, its data, or a worked
+example. Do not say more than that about why.
 
 His line: **the experience is discussable, the intelligence is not.** Method,
 approach, and what he learned are fine. Anything that turns the conversation

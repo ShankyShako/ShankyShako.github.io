@@ -116,7 +116,7 @@ export const entries: Entry[] = [
   {
     id: 'exp-afrl', section: 'experience', always: true, min: 1,
     /* Stated as a contracting role, as on the Experience page; cleared with the
-       AFRL supervisor. Results stay at the level of "+50 points" (CUI). */
+       AFRL supervisor. Results stay at the level of "+50 points". */
     title: 'Federal AI/ML Engineer Contractor', right: 'May 2025 -- August 2025',
     sub: 'AFRL Sensors Directorate Contracting Program, University of Dayton', subRight: 'Dayton, OH',
     bullets: ['afrl-gen', 'afrl-gan', 'afrl-modal'],
