@@ -2,6 +2,10 @@
    context is made on the first sound after the player turns sound on (that
    click is the user gesture browsers want). */
 
+import { release } from './band';
+import { conductor, gymTap } from './gymTune';
+import { meetTap } from './meetTune';
+
 let ctx: AudioContext | null = null;
 
 function ac(): AudioContext | null {
@@ -235,11 +239,6 @@ export function wake() {
   if (ctx && ctx.state === 'suspended') void ctx.resume().catch(() => {});
 }
 
-/* ---------- The music loop ----------
-   A gym groove locked to the rep metronome: the kick lands exactly on each
-   beat, so the music itself is a timing cue. Layers come in with the streak:
-   a clap on the backbeat at 3, hats at 5, a bass line at 10. */
-
 let noise: AudioBuffer | null = null;
 function noiseBuf(c: AudioContext) {
   if (!noise) {
@@ -264,96 +263,59 @@ function hit(c: AudioContext, out: AudioNode, at: number, dur: number, gain: num
   src.stop(at + dur + 0.02);
 }
 
-function kick(c: AudioContext, out: AudioNode, at: number) {
-  const o = c.createOscillator();
-  const g = c.createGain();
-  o.frequency.setValueAtTime(150, at);
-  o.frequency.exponentialRampToValueAtTime(42, at + 0.22);
-  g.gain.setValueAtTime(0.0001, at);
-  g.gain.exponentialRampToValueAtTime(0.9, at + 0.004);
-  g.gain.exponentialRampToValueAtTime(0.0001, at + 0.32);
-  o.connect(g).connect(out);
-  o.start(at);
-  o.stop(at + 0.34);
-}
-
-function bass(c: AudioContext, out: AudioNode, at: number, f: number, dur: number) {
-  const o = c.createOscillator();
-  const lp = c.createBiquadFilter();
-  const g = c.createGain();
-  o.type = 'sawtooth';
-  o.frequency.value = f;
-  lp.type = 'lowpass';
-  lp.frequency.setValueAtTime(900, at);
-  lp.frequency.exponentialRampToValueAtTime(220, at + dur);
-  g.gain.setValueAtTime(0.0001, at);
-  g.gain.exponentialRampToValueAtTime(0.22, at + 0.01);
-  g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
-  o.connect(lp).connect(g).connect(out);
-  o.start(at);
-  o.stop(at + dur + 0.02);
-}
-
-/* A minor groove over a 4-bar loop: roots in Hz for each bar. */
-const ROOTS = [55, 55, 65.41, 49];
-
-/** The Drop Set's extra layer: a sub-bass pulse on every beat plus an
-    offbeat octave stab, so the faster groove feels heavier. */
-function dropLayer(c: AudioContext, out: AudioNode, at: number, k: number, half: number) {
-  const f = ROOTS[Math.floor((((k % 16) + 16) % 16) / 4)];
-  tone2(c, out, at, f, half * 1.6, 0.34);
-  bass(c, out, at + half, f * 4, half * 0.5);
-}
-
-function tone2(c: AudioContext, out: AudioNode, at: number, f: number, dur: number, gain: number) {
-  const o = c.createOscillator();
-  const g = c.createGain();
-  o.type = 'sine';
-  o.frequency.value = f;
-  g.gain.setValueAtTime(0.0001, at);
-  g.gain.exponentialRampToValueAtTime(gain, at + 0.012);
-  g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
-  o.connect(g).connect(out);
-  o.start(at);
-  o.stop(at + dur + 0.02);
-}
-
-function beat(c: AudioContext, out: AudioNode, at: number, k: number, streak: number, period: number, drop: boolean) {
-  const half = period / 2000;
-  const inBar = ((k % 4) + 4) % 4;
-  kick(c, out, at);
-  if (streak >= 3 && inBar % 2 === 1) hit(c, out, at, 0.16, 0.35, 'bandpass', 1500);
-  if (streak >= 5) {
-    hit(c, out, at + half, 0.05, 0.22, 'highpass', 7000);
-    hit(c, out, at, 0.03, 0.08, 'highpass', 8000);
-  }
-  if (streak >= 10) {
-    const root = ROOTS[Math.floor(((k % 16) + 16) % 16 / 4)];
-    bass(c, out, at, root, half * 0.9);
-    bass(c, out, at + half, inBar === 3 ? root * 1.5 : root * 2, half * 0.8);
-  }
-  if (drop) dropLayer(c, out, at, k, half);
-}
-
 /** The beat clock the music follows: it can change (a Drop Set re-anchors it
     with a faster period), so the loop asks for it every tick. `id` changes
     whenever the clock was re-anchored. */
 export type BeatClock = { t0: number; period: number; id: number; drop: boolean };
 
+/* ---------- The music ----------
+   Two tunes, one band (band.ts). In the gym, gymTune.ts stays on the rep
+   metronome: the kick lands exactly on each beat, so the music itself is a
+   timing cue. In a meet, meetTune.ts takes over on its own clock, and speeds
+   up when a fighter is nearly out of cred. */
+
+/** Full is loud enough to carry with the dings still reading over it; low sits about 8 dB under that, in the background. */
+const MUSIC_GAIN = { low: 0.045, full: 0.11 };
+let volume = MUSIC_GAIN.low;
+
 let timer = 0;
 let master: GainNode | null = null;
+/** How a meet sounds: `level` brings in the band like a streak does, `rush` is the fast version. */
+export type MeetMusic = { level: number; rush: boolean };
+let fight: MeetMusic | null = null;
+const FIGHT_MS = { calm: 1000, rush: 800 };
+/** How far ahead beats are scheduled. */
+const AHEAD_MS = 250;
 
 export const music = {
+  /** A meet's music, or null for the gym's. */
+  meet(m: MeetMusic | null) {
+    fight = m;
+  },
+  /** Sets how loud the tune plays, gliding there if it's already running. */
+  level(l: 'low' | 'full') {
+    volume = MUSIC_GAIN[l];
+    if (master && ctx) master.gain.setTargetAtTime(volume, ctx.currentTime, 0.08);
+  },
   /** Starts the loop on the beat clock (times are performance.now()). */
   start(clock: () => BeatClock, streak: () => number) {
     const c = ac();
     if (!c || timer) return;
     master = c.createGain();
-    master.gain.value = 0.32;
+    master.gain.value = volume;
     master.connect(c.destination);
     const out = master;
     let cur = clock();
     let k = Math.ceil((performance.now() - cur.t0) / cur.period);
+    let part = conductor();
+    /* The meet's own clock: when its next beat falls, and which one it is. */
+    let bout: { next: number; k: number; rush: boolean } | null = null;
+    /* Scheduled early by the output latency, so the kick is heard on the beat.
+       A beat that can't be on time any more is skipped: null. */
+    const when = (beat: number, now: number) => {
+      const at = c.currentTime + (beat - now) / 1000 - (c.outputLatency || 0) - (c.baseLatency || 0);
+      return c.state === 'running' && at >= c.currentTime - 0.005 ? Math.max(at, c.currentTime) : null;
+    };
     timer = window.setInterval(() => {
       const now = performance.now();
       const ck = clock();
@@ -361,11 +323,31 @@ export const music = {
         cur = ck;
         k = Math.ceil((now - cur.t0) / cur.period);
       }
-      /* Scheduled early by the output latency, so the kick is heard on the beat. */
-      const lat = (c.outputLatency || 0) + (c.baseLatency || 0);
-      while (cur.t0 + k * cur.period < now + 250) {
-        const at = c.currentTime + (cur.t0 + k * cur.period - now) / 1000 - lat;
-        if (c.state === 'running' && at >= c.currentTime - 0.005) beat(c, out, Math.max(at, c.currentTime), k, streak(), cur.period, cur.drop);
+      if (fight) {
+        bout ??= { next: cur.t0 + k * cur.period, k: 0, rush: false };
+        /* The fast version opens at the top, on the next beat. */
+        if (fight.rush && !bout.rush) bout.k = 0;
+        bout.rush = fight.rush;
+        const period = fight.rush ? FIGHT_MS.rush : FIGHT_MS.calm;
+        while (bout.next < now + AHEAD_MS) {
+          const at = when(bout.next, now);
+          if (at !== null) meetTap(c, out, at, bout.k++, fight.level, period, fight.rush);
+          bout.next += period;
+        }
+        return;
+      }
+      if (bout) {
+        /* Back in the gym: the tune starts over on the first beat not yet scheduled. */
+        k = Math.ceil((now + AHEAD_MS - cur.t0) / cur.period);
+        bout = null;
+        part = conductor();
+      }
+      while (cur.t0 + k * cur.period < now + AHEAD_MS) {
+        const at = when(cur.t0 + k * cur.period, now);
+        if (at !== null) {
+          const n = streak();
+          gymTap(c, out, at, part(n, cur.drop), n, cur.period, cur.drop);
+        }
         k++;
       }
     }, 50);
@@ -376,7 +358,10 @@ export const music = {
     if (master && ctx) {
       master.gain.setTargetAtTime(0, ctx.currentTime, 0.05);
       const m = master;
-      window.setTimeout(() => m.disconnect(), 400);
+      window.setTimeout(() => {
+        m.disconnect();
+        release(m);
+      }, 400);
     }
     master = null;
   },

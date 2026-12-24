@@ -2,6 +2,8 @@
    pacing simulation can import this file in Node as is. Keep it to erasable
    TypeScript (no enums), so Node can strip the types. */
 
+export type MusicLevel = 'off' | 'low' | 'full';
+
 export const SAVE_KEY = 'workout-sim:v1';
 /** One beat of the approach ring. */
 export const BEAT_MS = 1000;
@@ -59,9 +61,10 @@ export type State = {
   perks: PerkId[];
   bestLift: number;
   reps: number;
-  /** Sound effects and the music loop: separate, both off by default. */
+  /** Sound effects, off by default. */
   sound: boolean;
-  music: boolean;
+  /** The player's music choice, or null until they make one. */
+  music: MusicLevel | null;
   lastSeen: number;
   /** Offline gains waiting for the Collect button. */
   away: Away | null;
@@ -93,7 +96,7 @@ export const fresh = (): State => ({
   bestLift: 0,
   reps: 0,
   sound: false,
-  music: false,
+  music: null,
   lastSeen: Date.now(),
   away: null,
   inMeet: false,
@@ -120,7 +123,8 @@ export function restore(raw: unknown): State {
   s.bestLift = num(r.bestLift, 0);
   s.reps = Math.floor(num(r.reps, 0));
   s.sound = r.sound === true;
-  s.music = r.music === true;
+  /* Older saves held true or false: on becomes low, about as loud as the old loop was. */
+  s.music = r.music === 'low' || r.music === 'full' || r.music === 'off' ? r.music : r.music === true ? 'low' : r.music === false ? 'off' : null;
   s.lastSeen = num(r.lastSeen, Date.now());
   s.inMeet = r.inMeet === true;
   if (Array.isArray(r.skins)) s.skins = r.skins.filter((x): x is string => typeof x === 'string').slice(0, 32);

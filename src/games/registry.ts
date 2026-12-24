@@ -5,6 +5,6 @@ import type { ComponentType, LazyExoticComponent } from 'react';
    the rest of the site never downloads game code. Add one as:
      'workout-simulator': lazy(() => import('./workout/WorkoutGame')),
    and set its status in src/data/games.ts to 'playable'. */
-export const gameComponents: Record<string, LazyExoticComponent<ComponentType>> = {
+export const gameComponents: Record<string, LazyExoticComponent<ComponentType<{ siteMusic?: boolean }>>> = {
   'workout-simulator': lazy(() => import('./workout/WorkoutGame')),
 };

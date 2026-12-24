@@ -55,6 +55,9 @@ function useTakeover(active: boolean) {
 function Stage({ game: g, onStart }: { game: Game; onStart?: () => void }) {
   const [running, setRunning] = useState(false);
   const stage = useRef<HTMLDivElement>(null);
+  const { started, muted, volume } = useAudio();
+  /* Whether the site's music was playing at Play, before the game quiets it. */
+  const siteMusic = useRef(false);
   useQuietSiteMusic(running);
   useTakeover(running && g.kind === 'react');
 
@@ -85,6 +88,7 @@ function Stage({ game: g, onStart }: { game: Game; onStart?: () => void }) {
           type="button"
           className="btn btn-solid game-play"
           onClick={() => {
+            siteMusic.current = started && !muted && volume > 0;
             setRunning(true);
             if (g.kind === 'react') onStart?.();
           }}
@@ -119,7 +123,7 @@ function Stage({ game: g, onStart }: { game: Game; onStart?: () => void }) {
   return createPortal(
     <div className="game-stage is-running is-react is-full" ref={stage}>
       <Suspense fallback={<p className="game-stage-note">Loading…</p>}>
-        {Component ? <Component /> : <p className="game-stage-note">This game is missing.</p>}
+        {Component ? <Component siteMusic={siteMusic.current} /> : <p className="game-stage-note">This game is missing.</p>}
       </Suspense>
     </div>,
     document.body,

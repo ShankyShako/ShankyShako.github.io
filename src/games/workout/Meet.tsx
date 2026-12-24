@@ -4,7 +4,7 @@ import type { MeetResult, State, StipId } from './engine';
 import { battleResult, judgeLights, meetName, PERKS, pressMeter, tapesUnlocked } from './engine';
 import type { Side, Throw, Tier } from './battle';
 import { AMBER, AMMONIA_CRED, applyCred, UGLY_COST, egoTier, foeLift, foePick, GRIND_MS, GRIND_MS_GRIP, GRIND_NEED, SALTS_SWEEP, SALTS_ZONE, startCredFor, STIPS, stipsFor, uglyCred, foeThrow, handsPick, randomThrow, PLAYER, resolve, sweepFor, zoneWidthFor, rivalFor, rps, START_CRED, THROWS, TIERS, tierWeights } from './battle';
-import { sfx } from './audio';
+import { music, sfx } from './audio';
 import { MeetBackdrop } from './MeetBackdrop';
 import { ChadSprite, RivalSprite } from './RivalSprite';
 import type { Rival } from './battle';
@@ -38,6 +38,8 @@ type Cred = Record<Side, number>;
 const PLACE = ['No place', '1st place', '2nd place', '3rd place'];
 const THROW_NAME: Record<Throw, string> = { rock: 'Rock', paper: 'Paper', scissors: 'Scissors' };
 const INTRO_MS = 1900;
+/* At this share of his starting Cred or less, a fighter's bar is red. */
+const LOW_CRED = 0.3;
 /* Phases with no buttons: the narration gets the box. */
 const TALK: Phase[] = ['reveal', 'foePick', 'foeLift', 'outcome'];
 /* A Cred pop over a fighter card: a loss, a gain, or the Ammonia Rush. */
@@ -136,6 +138,18 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
     setMsg(m);
     announce(m);
   };
+
+  /* ---------- Music ---------- */
+  /* The meet tune: light on the VS screen, the full band for the battle, quiet over the scorecard. Once either
+     Cred bar turns red it speeds up, and stays that way to the end, even if the Cred comes back. */
+  const rushed = useRef(false);
+  const fighting = phase !== 'rules' && phase !== 'intro' && phase !== 'done';
+  if (fighting && Math.min(cred.you, cred.foe) <= LOW_CRED * startCred) rushed.current = true;
+  const rush = fighting && rushed.current;
+  useEffect(() => {
+    music.meet({ level: fighting ? 12 : phase === 'done' ? 0 : 3, rush });
+  }, [fighting, phase === 'done', rush]);
+  useEffect(() => () => music.meet(null), []);
 
   /* ---------- Intro: the VS screen ---------- */
   const startIntro = () => {
@@ -487,7 +501,7 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
   const card = (side: Side) => {
     const c = cred[side];
     const pct = (c / startCred) * 100;
-    const level = pct > 60 ? 'is-high' : pct > 30 ? 'is-mid' : 'is-low';
+    const level = pct > 60 ? 'is-high' : pct > LOW_CRED * 100 ? 'is-mid' : 'is-low';
     const hit = fx && fx.side === side && fx.kind === 'hit';
     const heal = fx && fx.side === side && fx.kind === 'heal';
     return (

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { AnimationEvent, KeyboardEvent, PointerEvent, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import type { Bulk, Judge, MeetResult, MedalId, NodeId, State } from './engine';
+import type { Bulk, Judge, MeetResult, MedalId, MusicLevel, NodeId, State } from './engine';
 import {
   BEAT_MS,
   bodyStage,
@@ -190,7 +190,7 @@ const STAMP: Record<Judge, string> = { perfect: 'PERFECT!', good: 'GOOD', off: '
 type Tab = 'robots' | 'tree' | 'meet';
 type Hot = { idx: number; tier: number; until: number };
 
-export default function WorkoutGame() {
+export default function WorkoutGame({ siteMusic = false }: { siteMusic?: boolean }) {
   const [run, setRun] = useState(0);
   const [elsewhere, setElsewhere] = useState(false);
   const displaced = useCallback(() => setElsewhere(true), []);
@@ -206,7 +206,7 @@ export default function WorkoutGame() {
     );
   }
   /* A new key remounts the game, so it loads the save afresh. */
-  return <Game key={run} onDisplaced={displaced} onStale={reload} />;
+  return <Game key={run} siteMusic={siteMusic} onDisplaced={displaced} onStale={reload} />;
 }
 
 function Elsewhere({ onPlay }: { onPlay: () => void }) {
@@ -230,7 +230,7 @@ function Elsewhere({ onPlay }: { onPlay: () => void }) {
   );
 }
 
-function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () => void }) {
+function Game({ siteMusic, onDisplaced, onStale }: { siteMusic: boolean; onDisplaced: () => void; onStale: () => void }) {
   const [s, setS] = useState<State>(load);
   const sRef = useRef(s);
   /* False once another tab has the game: this one must not save again. */
@@ -792,7 +792,13 @@ function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () =
 
   /* ---------- Music: locked to the beat clock, after a gesture ---------- */
 
-  const musicOn = s.music;
+  /* Until the player picks a level, follow the rest of the site: low if they
+     had its music playing when they pressed Play, otherwise off. */
+  const musicLevel = s.music ?? (siteMusic ? 'low' : 'off');
+  const musicOn = musicLevel !== 'off';
+  useEffect(() => {
+    if (musicLevel !== 'off') music.level(musicLevel);
+  }, [musicLevel]);
   useEffect(() => {
     if (!musicOn) return;
     const start = () => music.start(() => clock.current, () => sRef.current.streak);
@@ -1257,10 +1263,20 @@ function Game({ onDisplaced, onStale }: { onDisplaced: () => void; onStale: () =
         </button>
 
         <div className="wk-controls">
-          <Toggle on={s.music} label="Music" onClick={() => commit({ ...s, music: !s.music }, true)}>
-            <path d="M9 18V5l11-2v13" />
-            <circle cx="6" cy="18" r="3" />
-            <circle cx="17" cy="16" r="3" />
+          <Toggle on={musicOn} label="Music" state={musicLevel} onClick={() => commit({ ...s, music: NEXT_MUSIC[musicLevel] }, true)}>
+            {musicLevel === 'low' ? (
+              <>
+                <path d="M12 18V4c0 4 6 4 6 9" />
+                <circle cx="9" cy="18" r="3" />
+              </>
+            ) : (
+              <>
+                <path d="M9 18V5l11-2v13" />
+                <circle cx="6" cy="18" r="3" />
+                <circle cx="17" cy="16" r="3" />
+              </>
+            )}
+            {!musicOn && <path d="M3 3l18 18" />}
           </Toggle>
           <Toggle on={s.sound} label="Sound effects" onClick={() => commit({ ...s, sound: !s.sound }, true)}>
             <path d="M11 5 6 9H2v6h4l5 4V5z" />
@@ -1458,9 +1474,13 @@ function RoboHead({ src }: { src: string }) {
   );
 }
 
-function Toggle({ on, label, onClick, children, className }: { on: boolean; label: string; onClick: () => void; children: ReactNode; className?: string }) {
+/** The music button steps through its levels. */
+const NEXT_MUSIC: Record<MusicLevel, MusicLevel> = { off: 'low', low: 'full', full: 'off' };
+
+/** On or off, or a named `state` for a button with more than two. */
+function Toggle({ on, label, state, onClick, children, className }: { on: boolean; label: string; state?: string; onClick: () => void; children: ReactNode; className?: string }) {
   return (
-    <button type="button" className={`wk-toggle${on ? ' is-on' : ''}${className ? ` ${className}` : ''}`} aria-pressed={on} aria-label={label} title={`${label} ${on ? 'on' : 'off'}`} onClick={onClick}>
+    <button type="button" className={`wk-toggle${on ? ' is-on' : ''}${className ? ` ${className}` : ''}`} aria-pressed={state ? undefined : on} aria-label={state ? `${label}: ${state}` : label} title={`${label} ${state ?? (on ? 'on' : 'off')}`} onClick={onClick}>
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         {children}
       </svg>
