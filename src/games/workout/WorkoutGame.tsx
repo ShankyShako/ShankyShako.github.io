@@ -58,8 +58,8 @@ import {
   treeNode,
   treeReady,
 } from './engine';
-import { music, sfx, shutdown, wake } from './audio';
-import type { BeatClock } from './audio';
+import { music, sfx, shutdown, TEMPO_NOTICE_MS, wake } from './audio';
+import type { BeatClock, MusicClock } from './audio';
 import {
   ACTIVE_MS,
   burstActive,
@@ -189,6 +189,9 @@ type Floater = { id: number; text: string; kind: 'perfect' | 'good' | 'off' | 'r
 const STAMP: Record<Judge, string> = { perfect: 'PERFECT!', good: 'GOOD', off: 'MISS' };
 type Tab = 'robots' | 'tree' | 'meet';
 type Hot = { idx: number; tier: number; until: number };
+
+/** The first beat at or after `t`. */
+const nextBeat = (ck: BeatClock, t: number) => ck.t0 + Math.ceil((t - ck.t0) / ck.period) * ck.period;
 
 export default function WorkoutGame({ siteMusic = false }: { siteMusic?: boolean }) {
   const [run, setRun] = useState(0);
@@ -372,6 +375,15 @@ function Game({ siteMusic, onDisplaced, onStale }: { siteMusic: boolean; onDispl
     };
   }, []);
 
+  /** The beat clock for the music, with any tempo change that's coming. The end
+      of a Drop Set is known before it's queued. */
+  const musicClock = useCallback((): MusicClock => {
+    const ck = clock.current;
+    if (pending.current) return { ...ck, next: pending.current.next };
+    if (ck.drop && dropEnd.current) return { ...ck, next: { t0: nextBeat(ck, dropEnd.current), period: BEAT_MS, drop: false } };
+    return ck;
+  }, []);
+
   /** Back to the plain beat at once, with no Drop Set and no hot robot. */
   const cancelFever = useCallback(() => {
     pending.current = null;
@@ -428,7 +440,8 @@ function Game({ siteMusic, onDisplaced, onStale }: { siteMusic: boolean; onDispl
         if (pumpFull(pump.current)) {
           const ck = clock.current;
           const t = performance.now();
-          const anchor = ck.t0 + Math.ceil((t - ck.t0) / ck.period + 0.001) * ck.period;
+          /* The next beat the music hasn't written yet. */
+          const anchor = nextBeat(ck, t + TEMPO_NOTICE_MS);
           startDrop(cur, anchor);
         }
       }
@@ -635,10 +648,11 @@ function Game({ siteMusic, onDisplaced, onStale }: { siteMusic: boolean; onDispl
           pumpBar.current.style.width = `${Math.max(0, Math.min(1, w)) * 100}%`;
         }
         if (dropEnd.current && now >= dropEnd.current) {
+          /* The same beat musicClock promised, even if this frame came late. */
+          const next = nextBeat(ck, dropEnd.current);
           dropEnd.current = 0;
           dropStart.current = 0;
           setDropOn(false);
-          const next = ck.t0 + Math.ceil((now - ck.t0) / ck.period) * ck.period;
           retime(next, { period: BEAT_MS, drop: false });
           announce('Drop Set over. The beat is back to normal.');
           if (sRef.current.sound) sfx.drop(false);
@@ -801,7 +815,7 @@ function Game({ siteMusic, onDisplaced, onStale }: { siteMusic: boolean; onDispl
   }, [musicLevel]);
   useEffect(() => {
     if (!musicOn) return;
-    const start = () => music.start(() => clock.current, () => sRef.current.streak);
+    const start = () => music.start(musicClock, () => sRef.current.streak);
     if (gestured.current) start();
     else {
       const first = () => {

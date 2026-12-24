@@ -267,6 +267,11 @@ function hit(c: AudioContext, out: AudioNode, at: number, dur: number, gain: num
     with a faster period), so the loop asks for it every tick. `id` changes
     whenever the clock was re-anchored. */
 export type BeatClock = { t0: number; period: number; id: number; drop: boolean };
+/** The clock, and the one that takes over at `next.t0` if a change is coming.
+    The game swaps clocks a little after that beat, once its taps are in; the
+    music has to know before it, to write that beat at the new speed. */
+export type MusicClock = BeatClock & { next?: Omit<BeatClock, 'id'> };
+const sameClock = (a: Omit<BeatClock, 'id'>, b?: Omit<BeatClock, 'id'>) => !!b && a.t0 === b.t0 && a.period === b.period;
 
 /* ---------- The music ----------
    Two tunes, one band (band.ts). In the gym, gymTune.ts stays on the rep
@@ -284,8 +289,10 @@ let master: GainNode | null = null;
 export type MeetMusic = { level: number; rush: boolean };
 let fight: MeetMusic | null = null;
 const FIGHT_MS = { calm: 1000, rush: 800 };
-/** How far ahead beats are scheduled. */
+/** How far ahead beats are scheduled. A tempo change needs to be known this long before its beat, plus one tick. */
 const AHEAD_MS = 250;
+const TICK_MS = 50;
+export const TEMPO_NOTICE_MS = AHEAD_MS + TICK_MS;
 
 export const music = {
   /** A meet's music, or null for the gym's. */
@@ -298,14 +305,16 @@ export const music = {
     if (master && ctx) master.gain.setTargetAtTime(volume, ctx.currentTime, 0.08);
   },
   /** Starts the loop on the beat clock (times are performance.now()). */
-  start(clock: () => BeatClock, streak: () => number) {
+  start(clock: () => MusicClock, streak: () => number) {
     const c = ac();
     if (!c || timer) return;
     master = c.createGain();
     master.gain.value = volume;
     master.connect(c.destination);
     const out = master;
-    let cur = clock();
+    let cur: Omit<BeatClock, 'id'> = clock();
+    /* The last gym beat written, so a re-anchored clock never writes it twice. */
+    let last = -Infinity;
     let k = Math.ceil((performance.now() - cur.t0) / cur.period);
     let part = conductor();
     /* The meet's own clock: when its next beat falls, and which one it is. */
@@ -319,9 +328,9 @@ export const music = {
     timer = window.setInterval(() => {
       const now = performance.now();
       const ck = clock();
-      if (ck.id !== cur.id) {
+      if (!sameClock(cur, ck) && !sameClock(cur, ck.next)) {
         cur = ck;
-        k = Math.ceil((now - cur.t0) / cur.period);
+        k = Math.ceil((Math.max(now, last + cur.period / 2) - cur.t0) / cur.period);
       }
       if (fight) {
         bout ??= { next: cur.t0 + k * cur.period, k: 0, rush: false };
@@ -343,14 +352,20 @@ export const music = {
         part = conductor();
       }
       while (cur.t0 + k * cur.period < now + AHEAD_MS) {
-        const at = when(cur.t0 + k * cur.period, now);
+        /* The beat where the tempo changes already belongs to the new clock. */
+        if (ck.next && !sameClock(cur, ck.next) && cur.t0 + k * cur.period >= ck.next.t0 - 1) {
+          cur = ck.next;
+          k = 0;
+        }
+        last = cur.t0 + k * cur.period;
+        const at = when(last, now);
         if (at !== null) {
           const n = streak();
           gymTap(c, out, at, part(n, cur.drop), n, cur.period, cur.drop);
         }
         k++;
       }
-    }, 50);
+    }, TICK_MS);
   },
   stop() {
     window.clearInterval(timer);

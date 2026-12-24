@@ -59,7 +59,8 @@ export function gymTap(c: BaseAudioContext, out: AudioNode, at: number, k: numbe
 
   // drums
   const bigFill = inSec === 15, smallFill = inSec === 7;
-  kick(c, b, at, 1); if (!bigFill && !calm && (drop || s < 3)) kick(c, b, x(2), drop ? 0.72 : 0.55);
+  // under a streak of 3 the kick is only on the rep beat: with no snare between, a second one sounds like the beat doubled
+  kick(c, b, at, 1); if (!bigFill && !calm && drop) kick(c, b, x(2), 0.72);
   if (s >= 3 && !drop && !bigFill && !calm && !climb && (t & 1) === 0) kick(c, b, x(3), 0.78);
   if (s >= 3 && !bigFill && !calm && !climb && (t & 3) === 1) kick(c, b, x(3), 0.55);
   if (s >= 3 && !calm && !halt) { snare(c, b, x(2), drop ? 1.1 : climb ? 0.75 : 1, 0.1 + (t % 5) * 0.13); if (s >= 5 && (chorus || corner || drop) || s >= 15 && !bigFill) clap(c, b, x(2), 1); }
