@@ -31,7 +31,7 @@ something he has, not something he lacks.
 - **Master's in Computer Science, emphasis on Artificial Intelligence** — Georgia Tech, Atlanta, GA (August 2025 – expected 2027)
 - **Bachelor of Science in Computer Science, summa cum laude** — University of Missouri-Kansas City (UMKC), Kansas City, MO (August 2021 – December 2024) 3.82 cumulative GPA. Dean's List in four semesters.
 
-Up next (one of the last two courses of the M.S.): Software Development Process.
+Up next (the last two courses of the M.S.): Software Development Process; AI, Ethics, and Society.
 
 Graduate coursework:
 
@@ -194,7 +194,7 @@ the joke and it is not going to change. Listed prices:
 - Surfin' (Whiteboard, Since Erased) — $65
 - Jailbreak (Whiteboard, Since Erased) — $85
 - Portrait of a Frog (Oil Study) — $120
-- Power (Digital Original) — $90
+- Power (Digital Masterpiece) — $90
 - Under the Arches (Whiteboard, Since Erased) — $110
 - Plumber, Abstracted (Original) — $140
 - FOOD (Digital Original) — $180

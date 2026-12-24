@@ -44,7 +44,7 @@ export function Education() {
 
       <Reveal>
         <h2 className="fx-heading">
-          Up next <small>One of the last two courses of the M.S.</small>
+          Up next <small>The last two courses of the M.S.</small>
         </h2>
         <CourseRows courses={upNext} />
       </Reveal>

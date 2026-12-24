@@ -25,7 +25,7 @@ export const products: Product[] = [
   { title: 'Portrait of a Frog (Oil Study)', short: 'Portrait of a Frog', price: '$120',
     image: '/image/store/kermit.jpg',
     alt: 'Kermit, whole, slumped at a table sipping orange juice through a straw, a plate of spaghetti in front' },
-  { title: 'Power (Digital Original)', short: 'Power', price: '$90',
+  { title: 'Power (Digital Masterpiece)', short: 'Power', price: '$90',
     image: '/image/store/power.webp', focus: '50% 55%',
     alt: 'Digital poster titled Power: Luigi from behind, a jeweled gauntlet on one hand, walking a path toward a waving Mario and a castle' },
   { title: 'Under the Arches (Whiteboard, Since Erased)', short: 'Under the Arches', price: '$110',

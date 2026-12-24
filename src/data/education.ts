@@ -26,10 +26,11 @@ export const degrees: Degree[] = [
   },
 ];
 
-/** Registered for, not started. The other of the last two is Digital Marketing
-    (waitlisted) or AI, Ethics, and Society: add it once the seat is settled. */
+/** The last two, not started. AI, Ethics, and Society gives way to Digital
+    Marketing if that waitlist seat opens. */
 export const upNext: Course[] = [
   { name: 'Software Development Process', points: [] },
+  { name: 'AI, Ethics, and Society', points: [] },
 ];
 
 /* Newest first. */

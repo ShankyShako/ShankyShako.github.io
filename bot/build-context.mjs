@@ -80,7 +80,7 @@ for (const d of degrees) {
   w(`- **${d.degree}** — ${d.school} (${d.date})${d.note ? ` ${d.note}` : ''}`);
 }
 w();
-w(`Up next (one of the last two courses of the M.S.): ${upNext.map((c) => c.name).join(', ')}.`);
+w(`Up next (the last two courses of the M.S.): ${upNext.map((c) => c.name).join('; ')}.`);
 if (!COMPACT) w();
 if (COMPACT) {
   w(`Graduate coursework: ${graduateCoursework.map((c) => c.name).join(', ')}.`);
