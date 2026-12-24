@@ -49,6 +49,12 @@
       "label": "Shop"
     },
     {
+      "key": "/games",
+      "kind": "route",
+      "href": "/games",
+      "label": "Games"
+    },
+    {
       "key": "/contact",
       "kind": "route",
       "href": "/contact",
@@ -101,24 +107,6 @@
       "kind": "external",
       "href": "https://github.com/ShankyShako/Federated-BlockChain",
       "label": "Federated Blockchain: Model Registry (repo)"
-    },
-    {
-      "key": "racket-parser",
-      "kind": "external",
-      "href": "https://github.com/ShankyShako/Racket-Parser",
-      "label": "Racket Parser (repo)"
-    },
-    {
-      "key": "phonebook-management",
-      "kind": "external",
-      "href": "https://github.com/ShankyShako/PhoneBook",
-      "label": "Phonebook Management System (repo)"
-    },
-    {
-      "key": "sos-game",
-      "kind": "external",
-      "href": "https://github.com/ShankyShako/SOS-Game",
-      "label": "SOS Game Implementation (repo)"
     },
     {
       "key": "securing-virtual",
@@ -205,6 +193,12 @@
       "label": "CheckpointKC: Homelessness Resource Map"
     },
     {
+      "key": "/projects#unbound-family-portal",
+      "kind": "route",
+      "href": "/projects#unbound-family-portal",
+      "label": "Unbound Family Portal"
+    },
+    {
       "key": "/projects#aws-deepracer-reward",
       "kind": "route",
       "href": "/projects#aws-deepracer-reward",
@@ -235,34 +229,16 @@
       "label": "Recursive Ray Tracer"
     },
     {
+      "key": "/projects#implicit-surface-hand",
+      "kind": "route",
+      "href": "/projects#implicit-surface-hand",
+      "label": "Implicit Surface Hand"
+    },
+    {
       "key": "/projects#federated-blockchain-model",
       "kind": "route",
       "href": "/projects#federated-blockchain-model",
       "label": "Federated Blockchain: Model Registry"
-    },
-    {
-      "key": "/projects#unbound-family-portal",
-      "kind": "route",
-      "href": "/projects#unbound-family-portal",
-      "label": "Unbound Family Portal"
-    },
-    {
-      "key": "/projects#racket-parser",
-      "kind": "route",
-      "href": "/projects#racket-parser",
-      "label": "Racket Parser"
-    },
-    {
-      "key": "/projects#phonebook-management-system",
-      "kind": "route",
-      "href": "/projects#phonebook-management-system",
-      "label": "Phonebook Management System"
-    },
-    {
-      "key": "/projects#sos-game-implementation",
-      "kind": "route",
-      "href": "/projects#sos-game-implementation",
-      "label": "SOS Game Implementation"
     }
   ]
 }

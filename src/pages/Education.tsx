@@ -1,7 +1,6 @@
 import {
   degrees,
-  inProgress,
-  inProgressTerm,
+  upNext,
   graduateCoursework,
   undergraduateCoursework,
 } from '../data/education';
@@ -45,9 +44,9 @@ export function Education() {
 
       <Reveal>
         <h2 className="fx-heading">
-          In progress <small>{inProgressTerm}</small>
+          Up next <small>One of the last two courses of the M.S.</small>
         </h2>
-        <CourseRows courses={inProgress} />
+        <CourseRows courses={upNext} />
       </Reveal>
 
       <Reveal>

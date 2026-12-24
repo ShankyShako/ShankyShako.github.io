@@ -43,7 +43,7 @@ Contrast (measured): white 7.2:1 on #b00e20; `--accent` 4.9:1 there; soft text 5
 ## Education, Skills, Projects, Research: featured + index (2026-10-24)
 
 **Decision.** All four pages share one structure, option A of three ("featured + index"): a page leads with its two or three strongest items given room, and everything else is a compact index row (title, years, first sentence) that opens in place to the full write-up. Picks:
-- **Projects:** LegacyScribe (large, with its product-page link), AWS DeepRacer and Care Beyond featured; the other nine are index rows. The tag filter stays, quieter, above the index.
+- **Projects:** LegacyScribe (large, with its product-page link), CheckpointKC and Unbound featured; the other seven are index rows. (Until 2026-12-23 DeepRacer was featured in Unbound's place; three small class projects were cut then.) The filter sits above the index and uses the five `areas` in `projects.ts`, not the per-project tags.
 - **Research:** the publications featured; the research projects are index rows.
 - **Education:** the two degrees featured; in-progress and graduate courses are index rows; undergraduate stays as area lines. The single card that wrapped the page goes.
 - **Skills:** ML & Data and Specialized Skills featured; the rest are compact rows.
@@ -98,7 +98,9 @@ Why: every item was weighted the same (LegacyScribe got the same card as the pho
 **As built (2026-10-24), changes from the spec:**
 - **Index rows** follow the accordion pattern: `h3 > button`, not a button holding the heading (that is invalid HTML and flattens the heading for screen readers). The button's `::after` covers the row, so anywhere on it toggles, and the focus ring outlines the whole row.
 - **Featured projects and publications** show their first two sentences (`leadSentences`) with a More/Less toggle. The full write-ups (132–166 words) rebuilt the walls of text the change was meant to remove, and two papers side by side need to balance.
-- **Publications** (2026-10-24): an accepted paper is listed once, at its latest stage. Its meta reads "2026 · Accepted", the venue line says "to appear", and its earlier presentation sits on a line inside the entry (`history`), not in a second entry. There is no DOI link until it has one, and the citation drops the DOI. The home stat reads "2 IEEE papers / 2025, and one accepted for 2026"; switch it to "2025 and 2026" once the paper is out in December 2026.
+- **Publications** (2026-10-24): an accepted paper is listed once, at its latest stage. Its meta reads "2026 · Accepted", the citation ends in "(accepted)", and its earlier presentation sits on a line inside the entry (`history`), not in a second entry. There is no DOI link until it has one, and the citation drops the DOI. The home stat reads "2 IEEE papers / 2025, and one accepted for 2026"; switch it to "2025 and 2026" once the paper is out in December 2026.
+- **Nav** (2026-12-23): Shop and Games sit under "More", a native popover, so the work pages have the row to themselves. The list is `moreRoutes` in `site.ts`.
+- **Copy length** (2026-12-23): project blurbs are about two sentences, so featured cards show the whole text and need no More toggle. Detail only the chat bot needs goes in `bot/knowledge/20-about.md`.
 - **Education course rows** are static, with both points inline joined by " · ". A toggle that revealed one more line was more cost than content (the risk the spec named).
 - The filter's first chip reads "All (9)", counting the index it filters. Tag hover is neutral.
 - The real anchor for the conversational-design study is `#cognitive-load-aware`.

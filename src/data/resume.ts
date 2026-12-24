@@ -191,9 +191,9 @@ export const defaultBullets = [
 export const fragments: Fragment[] = [
   // Geometry NeuroScience
   { id: 'ghw-port', priority: 5, tags: ['health', 'mobile', 'signal'], skills: ['MATLAB', 'iOS'],
-    text: 'Ported clinically validated mobility assessments from MATLAB prototypes to a production iOS app, within 0.56% of the clinical reference on a 15-biomarker postural-sway test and exact on 10-meter-walk gait speed.' },
-  { id: 'ghw-dsp', priority: 5, tags: ['health', 'mobile', 'signal'], skills: ['Swift', 'CoreMotion', 'Butterworth filtering', 'PCA'],
-    text: 'Built the on-device biomarker pipeline in Swift: 100 Hz CoreMotion capture, gravity removal, zero-phase Butterworth band-pass filtering, double integration, and PCA into 15 biomarkers with quality flags.' },
+    text: 'Ported clinically validated mobility assessments from MATLAB prototypes to a production iOS app, within a fraction of a percent of the clinical reference.' },
+  { id: 'ghw-dsp', priority: 5, tags: ['health', 'mobile', 'signal'], skills: ['Swift', 'CoreMotion', 'Signal processing'],
+    text: 'Built the on-device biomarker signal-processing pipeline in Swift, from CoreMotion capture to biomarkers with automated quality flags.' },
   { id: 'ghw-speech', priority: 4, tags: ['ml', 'health', 'speech', 'llm', 'mobile'], skills: ['Apple Speech', 'Whisper', 'LLM'],
     text: 'Built a speech assessment pipeline pairing on-device Apple Speech for live partials with a Whisper backend and LLM transcript normalization, with a patient-review panel, to catch the communication deficits that affect one in three stroke survivors.' },
   { id: 'ghw-llm', priority: 5, tags: ['ml', 'health', 'llm', 'web'], skills: ['LLM', 'PubMed', 'Entrez', 'Ollama', 'DeepSeek-V2', 'Flask', 'REST', 'WebSocket'],
@@ -235,7 +235,7 @@ export const fragments: Fragment[] = [
 
   // Publications and presentations
   { id: 'pub-bigdata', priority: 5, fixed: true, tags: ['ml', 'security', 'research'], skills: ['Explainable AI', 'IEEE Big Data'],
-    text: 'Mongalo, G. (2026). An Explainable Machine Learning Approach and Provenance Registry for Real-Time Ransomware Detection in ICS. IEEE Big Data 2026, accepted, to appear Dec. 2026 (sole author).' },
+    text: 'Mongalo, G. (2026). An Explainable Machine Learning Approach and Provenance Registry for Real-Time Ransomware Detection in ICS. IEEE Big Data 2026, accepted (sole author).' },
   { id: 'pub-tdsc', priority: 4, fixed: true, tags: ['research', 'security', 'xr'], skills: ['Explainable AI'],
     text: 'Kundu, R. K., Denton, M., Mongalo, G., et al. (2025). Securing Virtual Reality Experiences: Unveiling and Tackling Cybersickness Attacks With Explainable AI. IEEE Trans. Dependable Secure Comput., 22(6).' },
 

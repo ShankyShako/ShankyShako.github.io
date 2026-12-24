@@ -27,10 +27,10 @@ export const publications: Publication[] = [
       'An Explainable Machine Learning Approach and Provenance Registry for Real-Time Ransomware Detection in ICS',
     authors: ['Genova Mongalo'],
     venue: 'IEEE International Conference on Big Data',
-    where: 'to appear, December 2026',
+    where: 'December 2026',
     year: '2026',
     status: 'accepted',
-    history: 'First presented at IEEE Big Data 2024, Washington, D.C.',
+    history: 'First presented at IEEE Big Data 2024.',
     tags: ['Explainable ML', 'Ransomware Detection', 'ICS Security', 'Provenance'],
     blurb:
       'Detects ransomware inside industrial control systems, the computers that run power plants and water treatment: 99% accuracy telling malicious from benign, 91% naming the specific family.',
@@ -52,7 +52,7 @@ export const publications: Publication[] = [
     preprint: 'https://arxiv.org/abs/2503.13419',
     tags: ['Adversarial ML', 'Explainable AI', 'Virtual Reality', 'Security', 'Deep Learning'],
     blurb:
-      "In modern VR, a deep-learning model decides when cybersickness mitigation fires, so fooling that model is enough to break the experience. The paper introduces the cybersickness attack, a perturbation of the input small enough that the person wearing the headset never sees it, but large enough to suppress detection, so mitigation never triggers and the user stays sick. It then proposes an explainable-AI-guided framework that catches the attack and restores the right mitigation. Evaluated on two open-source cybersickness datasets, Simulation 2021 and Gameplay, then confirmed on a custom VR roller-coaster testbed running on an HTC Vive Pro Eye, with a user study measuring both the damage to the experience and the recovery. The work grew out of the NSF REU in Consumer Networking at the University of Missouri.",
+      "In VR, a deep-learning model decides when to step in against cybersickness, so a change to its input too small for the wearer to notice can switch that help off. The paper introduces this attack and an explainable-AI defense that catches it and restores the right mitigation, tested on two public datasets and a VR roller coaster with a user study.",
   },
 ];
 
@@ -70,5 +70,5 @@ export function cite(p: Publication): string {
 
   return p.doi
     ? `${authors}, "${p.title}," ${p.venue}, ${p.where}, ${p.year}, doi: ${p.doi}.`
-    : `${authors}, "${p.title}," ${p.venue}, ${p.where}.`;
+    : `${authors}, "${p.title}," ${p.venue}, ${p.where}${p.status === 'accepted' ? ' (accepted)' : ''}.`;
 }

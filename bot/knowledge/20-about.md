@@ -130,7 +130,7 @@ co-authored and point them at it rather than guessing at the division of work.
 
 ## Ransomware detection — IEEE Big Data 2024
 
-Solo author, presented at IEEE Big Data 2024 in Washington D.C. as an
+Sole author, presented at IEEE Big Data 2024 by pre-recorded talk, as an
 undergraduate. Detects and classifies ransomware from Windows API-call features
 at three levels at once: binary, coarse family group, and specific family.
 
@@ -204,6 +204,21 @@ of the work instead — do not guess at numbers.
 That last piece is the direct ancestor of the bot the visitor is talking to —
 he had already built a self-hosted LLM service in production before building
 this one.
+
+## LegacyScribe — details the site leaves out
+
+The dictation engine is swappable. Cohere Transcribe on MLX gets 5.3% word
+error rate on his voice against 8.8% for the default Parakeet, and transcribes
+10 seconds of audio in about a third of a second. If every model endpoint
+fails, the raw transcript is pasted anyway, so a bad network never costs a
+dictation. It learns vocabulary from what he actually sent after editing.
+
+## Unbound family portal — details the site leaves out
+
+Web engineer, August to December 2024, on ASP.NET Razor and Azure. The hard
+constraint was the family's connection: if the page does not load, a child
+waits for a reply that never shows up, so the app had to stay light. He also
+set up the risk management and cross-browser testing.
 
 ## Federated blockchain registry
 

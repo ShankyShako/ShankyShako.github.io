@@ -38,9 +38,6 @@ const EXTRA: Record<string, string[]> = {
   'dysarthria-speech-understanding': ['dysarthria', 'Team LEGACY', 'TORGO', 'UA-Speech'],
   'federated-blockchain-model': ['federated blockchain', 'model registry'],
   'aws-deepracer-reward': ['DeepRacer', 'AWS DeepRacer'],
-  'racket-parser': [],
-  'phonebook-management-system': ['phonebook'],
-  'sos-game-implementation': ['SOS game'],
 };
 
 function build(): Entity[] {

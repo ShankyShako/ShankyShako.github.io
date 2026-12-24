@@ -26,10 +26,14 @@ export const degrees: Degree[] = [
   },
 ];
 
-/** Taken right now. `term` is stated rather than implied: a dated label that
-    goes stale is honest, an undated "currently" that goes stale is not. */
-export const inProgressTerm = 'Fall 2026';
-export const inProgress: Course[] = [
+/** Registered for, not started. The other of the last two is Digital Marketing
+    (waitlisted) or AI, Ethics, and Society: add it once the seat is settled. */
+export const upNext: Course[] = [
+  { name: 'Software Development Process', points: [] },
+];
+
+/* Newest first. */
+export const graduateCoursework: Course[] = [
   { name: 'Computer Graphics', points: [
     'Rasterization, transforms, shading, and the rendering pipeline end to end',
     'The theory behind the ray tracer on the Projects page' ] },
@@ -39,9 +43,6 @@ export const inProgress: Course[] = [
   { name: 'Bayesian Statistics', points: [
     'Priors, posterior inference, and hierarchical models',
     'MCMC sampling and credible intervals' ] },
-];
-
-export const graduateCoursework: Course[] = [
   { name: 'Deep Learning', points: [
     'CNNs, RNNs, and transformers',
     'Training, optimizing, and regularizing deep models' ] },

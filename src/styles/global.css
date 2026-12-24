@@ -255,6 +255,24 @@ img {
   box-shadow: var(--shadow-sm);
 }
 
+button.tab { font-family: inherit; line-height: inherit; }
+
+/* Under "More". Fixed and placed from Nav.tsx; hidden by the browser until
+   opened, so no display rule here outside :popover-open. */
+.tab-menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: var(--sp-1);
+  list-style: none;
+  background: var(--canvas-top);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-lg);
+}
+
+.tab-menu .tab { display: block; padding: 0.6rem 1.2rem; }
+
 /* ==========================================================================
    Typography
    ========================================================================== */
@@ -461,7 +479,9 @@ ul.sub-bullet li::before {
     overscroll-behavior-x: contain;
     scroll-snap-type: x proximity;
     scrollbar-width: none;
-    padding: 0.45rem var(--sp-4);
+    /* Room at the end so "More" scrolls clear of the pet, which hangs over
+       the top-right corner and takes the taps there. */
+    padding: 0.45rem 6rem 0.45rem var(--sp-4);
     margin: 0 calc(var(--sp-4) * -1);
     scroll-padding: 0 var(--sp-4);
   }

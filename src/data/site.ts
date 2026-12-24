@@ -35,6 +35,11 @@ export const nav: NavItem[] = [
     description: 'Get in touch with Genova Mongalo.' },
 ];
 
+/* Tabs that sit under "More" instead of in the row. Listed here rather than
+   flagged on each entry: prerender-meta.mjs reads the entries above with a
+   regex that allows no extra fields. */
+export const moreRoutes = ['/shop', '/games'];
+
 /* Routes that exist and are indexed but are not tabs in the nav (the product
    page has its own chrome). Same entry shape as `nav`: scripts/prerender-meta.mjs
    reads this file with a regex and bakes each entry into its own HTML. */

@@ -1078,13 +1078,6 @@
 .tag-static { cursor: default; font-size: 0.75rem; color: var(--text-faint); }
 .tag-static:hover { border-color: var(--border); color: var(--text-faint); }
 
-.empty-note {
-  text-align: center;
-  color: var(--text-muted);
-  font-style: italic;
-  padding: var(--sp-7) 0;
-}
-
 /* ==========================================================================
    Experience — a timeline
 
@@ -2360,15 +2353,6 @@ html.has-game-takeover body { overflow: hidden; overscroll-behavior: none; }
   .chat-typing i { animation: none; opacity: 0.6; }
   .chat-log { scroll-behavior: auto; }
 }
-
-/* The expander is a control, not another filter value — dashed so it never
-   reads as a tag you could be filtering by. */
-.tag-more {
-  border-style: dashed;
-  color: var(--text-faint);
-}
-
-.tag-more:hover { border-style: dashed; color: var(--text-light); border-color: var(--border-strong); }
 
 /* ==========================================================================
    Desktop pet

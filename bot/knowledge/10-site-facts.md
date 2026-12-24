@@ -31,16 +31,13 @@ something he has, not something he lacks.
 - **Master's in Computer Science, emphasis on Artificial Intelligence** — Georgia Tech, Atlanta, GA (August 2025 – expected 2027)
 - **Bachelor of Science in Computer Science, summa cum laude** — University of Missouri-Kansas City (UMKC), Kansas City, MO (August 2021 – December 2024) 3.82 cumulative GPA. Dean's List in four semesters.
 
-Taking in Fall 2026: Computer Graphics, Machine Learning for Trading, Bayesian Statistics.
+Up next (one of the last two courses of the M.S.): Software Development Process.
 
-In progress (Fall 2026):
+Graduate coursework:
 
 - Computer Graphics: Rasterization, transforms, shading, and the rendering pipeline end to end; The theory behind the ray tracer on the Projects page
 - Machine Learning for Trading: Supervised and reinforcement learning applied to market data; Backtesting, and catching strategies that only work in hindsight
 - Bayesian Statistics: Priors, posterior inference, and hierarchical models; MCMC sampling and credible intervals
-
-Graduate coursework:
-
 - Deep Learning: CNNs, RNNs, and transformers; Training, optimizing, and regularizing deep models
 - Reinforcement Learning: Markov decision processes, value-based and policy-gradient methods; Reward design, the hard part of the DeepRacer project
 - Machine Learning: Supervised and unsupervised learning; Evaluating a model and telling when it overfits
@@ -61,37 +58,37 @@ Undergraduate coursework:
 ### Founding AI/ML Product Engineer — Geometry NeuroScience
 *September 2025 – Present*
 
-Founding engineer on a clinical mobility platform, from MVP to production. I ported clinically validated mobility assessments out of research prototypes and into a production iOS app, matching the clinical reference to within a fraction of a percent. I wrote the on-device biomarker signal-processing pipeline in Swift, along with the in-house data-collection app that produces the labeled datasets those models are validated against. I also built an end-to-end LLM workflow for a context-aware clinical assistant, covering data preparation, patient context retrieval, and lookup of peer-reviewed evidence, running on a self-hosted deployment that streams responses in under a second. I own the architecture and the sprint cycle. The methodology itself is proprietary, so the details stay off this page.
+Founding engineer on a clinical mobility platform, from MVP to production. I own the architecture and the sprint cycle. I ported clinically validated mobility tests to a production iOS app, within a fraction of a percent of the clinical reference, and wrote the on-device biomarker signal processing in Swift, plus the app that collects its validation data. I also built a self-hosted clinical LLM assistant that looks up patient context and peer-reviewed evidence and streams answers in under a second.
 
 ### Federal AI/ML Engineer Contractor — AFRL Sensors Directorate Internship Program, University of Dayton
 *May 2025 – August 2025*
 
-I built generative models for AFRL and DoD priorities. The goal was a CNN classifier that could recognize real objects after training on nothing but generated data, with transfer learning carrying it over. I adapted state-of-the-art PyTorch classifiers to imaging modalities they were never designed for and ran large batches in parallel on Slurm. The biggest result came from a game-theoretic approach to GAN training I worked out. The generator got far better than standard training could make it, and its output raised downstream classifier accuracy by 50 percentage points over the baseline.
+Built generative models for AFRL and DoD priorities, so a CNN could recognize real objects after training on generated data alone. My game-theoretic approach to GAN training raised the classifier's accuracy 50 percentage points over the baseline. I also adapted state-of-the-art PyTorch classifiers to imaging modalities they weren't designed for, running the jobs in parallel on Slurm.
 
 ### AI/ML Engineer Intern — NSF REU AI-Empowered Cybersecurity, University of Missouri Kansas City
 *June 2024 – December 2024*
 
-Built a large language model that detects ransomware inside industrial control systems: 99% accuracy telling malicious from benign, 91% naming the specific family. I presented it at IEEE Big Data 2024 in Washington, D.C. as the solo author, with mentor guidance, and the paper has since been accepted for publication at IEEE Big Data 2026.
+Built a transformer-based model that detects ransomware inside industrial control systems: 99% accuracy telling malicious from benign, 91% naming the specific family. I presented it at IEEE Big Data 2024 as the sole author, with mentor guidance, and the paper was accepted for IEEE Big Data 2026.
 
 ### Research Intern — NSF REU in Consumer Networking, University of Missouri Columbia
 *May 2023 – July 2023*
 
-Built a transformer model that predicts cybersickness severity on a 1 to 10 scale, at 85% accuracy. The lab's work carried into a co-authored 2025 paper in IEEE Transactions on Dependable and Secure Computing, on adversarial attacks against cybersickness detection models and an explainable-AI defense against them.
+Built a transformer that predicts cybersickness severity on a 1 to 10 scale, at 85% accuracy. The lab's work carried into a 2025 paper I co-authored in IEEE Transactions on Dependable and Secure Computing, on attacks against cybersickness detectors and an explainable-AI defense.
 
 ### Research Intern — NASA Missouri Space Grant Consortium
 *December 2021 – April 2022*
 
-Simulated space-bound transmissions for a NASA-funded study of signal propagation, working out which frequency bands hold up under which conditions. Built an interactive interface that shows transmission strength and recommends a frequency for whatever environment you give it.
+Simulated space-bound transmissions for a NASA-funded study of which frequency bands hold up under which conditions. Built an interactive tool that shows transmission strength and recommends a frequency for the conditions you enter.
 
 ### Web Master — SPCN - 2020 and IEEE Brain Initiative BDBC Conference, Taiwan
 *August 2020 – September 2020*
 
-Built and ran the website for the 5th International Symposium on Audio and Video Signal Processing in the Context of Neurotechnology, keeping content and announcements current while the conference ran remotely across several countries.
+Built and ran the website for the 5th International Symposium on Audio and Video Signal Processing in the Context of Neurotechnology, which ran remotely across several countries.
 
 ## Publications
 
 ### An Explainable Machine Learning Approach and Provenance Registry for Real-Time Ransomware Detection in ICS (2026)
-G. Mongalo, "An Explainable Machine Learning Approach and Provenance Registry for Real-Time Ransomware Detection in ICS," IEEE International Conference on Big Data, to appear, December 2026.
+G. Mongalo, "An Explainable Machine Learning Approach and Provenance Registry for Real-Time Ransomware Detection in ICS," IEEE International Conference on Big Data, December 2026 (accepted).
 Tags: Explainable ML, Ransomware Detection, ICS Security, Provenance
 
 Detects ransomware inside industrial control systems, the computers that run power plants and water treatment: 99% accuracy telling malicious from benign, 91% naming the specific family.
@@ -100,86 +97,82 @@ Detects ransomware inside industrial control systems, the computers that run pow
 R. K. Kundu, M. Denton, G. Mongalo, P. Calyam and K. A. Hoque, "Securing Virtual Reality Experiences: Unveiling and Tackling Cybersickness Attacks With Explainable AI," IEEE Transactions on Dependable and Secure Computing, vol. 22, no. 6, pp. 6040–6057, 2025, doi: 10.1109/TDSC.2025.3579969.
 Tags: Adversarial ML, Explainable AI, Virtual Reality, Security, Deep Learning
 
-In modern VR, a deep-learning model decides when cybersickness mitigation fires, so fooling that model is enough to break the experience. The paper introduces the cybersickness attack, a perturbation of the input small enough that the person wearing the headset never sees it, but large enough to suppress detection, so mitigation never triggers and the user stays sick. It then proposes an explainable-AI-guided framework that catches the attack and restores the right mitigation. Evaluated on two open-source cybersickness datasets, Simulation 2021 and Gameplay, then confirmed on a custom VR roller-coaster testbed running on an HTC Vive Pro Eye, with a user study measuring both the damage to the experience and the recovery. The work grew out of the NSF REU in Consumer Networking at the University of Missouri.
+In VR, a deep-learning model decides when to step in against cybersickness, so a change to its input too small for the wearer to notice can switch that help off. The paper introduces this attack and an explainable-AI defense that catches it and restores the right mitigation, tested on two public datasets and a VR roller coaster with a user study.
 
 ## Research
 
 ### Ransomware Detection for Critical Infrastructures (2024–2026)
 Repo: https://github.com/ShankyShako/RansomWare-Detection-Models — PyTorch, ALBERT, RoBERTa, CNN, Security
 
-A comparative study of deep-learning and transformer models for spotting and classifying ransomware from Windows API-call features, aimed at industrial control systems, the computers that run power plants and water treatment. Each model predicts at three levels at once: benign against malicious, coarse family group, and specific family across 12 classes. Each is then evaluated under three feature-engineering setups, baseline, autoencoder, and K-Means clustering. The pipeline puts a DNN, a 1-D CNN, and RoBERTa- and ALBERT-style transformers against classical baselines, using chi-squared selection to cut roughly 31,000 features down to the most informative 1,000, and class weighting to keep rare families from disappearing. The reproducible PyTorch and scikit-learn pipeline reaches about 98% accuracy on binary detection, with early stopping and ALBERT weight sharing holding back overfitting on a small dataset. GPU-accelerated on Apple Silicon through Metal.
+Compares a DNN, a 1-D CNN, and RoBERTa- and ALBERT-style transformers at spotting ransomware from Windows API calls, aimed at the systems that run power plants and water treatment. Cutting about 31,000 features to the 1,000 most informative helped reach about 98% accuracy on binary detection; telling rare families apart is still the hard part.
 
 ### Dysarthria Speech Understanding: Heterogeneous Multi-Task Learning (2026)
 Tags: PyTorch, Whisper, wav2vec2, Multi-Task Learning, Speech, Clinical ML
 
-Speech recognition trained on healthy speakers collapses on dysarthric speech, which is exactly the population that most needs it, since post-stroke motor impairment tends to rule out typing too. The system transcribes a patient's speech for their care team and scores the same recording on two clinical axes, so one recording is both a message and a passive biomarker of recovery. A frozen pretrained encoder feeds two task-specific heads: intelligibility regression on UA-Speech, four-class severity classification on TORGO. Those corpora label disjoint things, so the heads train by masked loss routing, where each clip contributes gradient only to the head it actually has a label for. Evaluation is leave-one-speaker-out across all 43 speakers. Whisper's encoder beats wav2vec2 on both tasks, at 10.44 MAE on intelligibility and 46.7% raw severity accuracy against a 0.809 quadratic weighted kappa, so it lands adjacent when it is wrong. The MFCC+SVM baseline scores a kappa of exactly 0.000, because it only ever tracks the class prior. So the pretrained encoder is what does the work. Two findings were worth the trouble. Transcription degrades roughly thirteen-fold from control to impaired speakers on identical prompts and identical hardware, and the two encoders fail in opposite directions. Whisper invents fluent English that is wrong, and wav2vec2 produces visibly broken text. When the output is a patient's request to a nurse, the failure a reader can see is the safer one. Georgia Tech CS 7643 with Team LEGACY. My part was the ASR evaluation harness, the FDA severity parser, the Whisper multi-task grid, and the full 43-fold multi-task LOSO run.
+Speech recognition trained on healthy speakers collapses on dysarthric speech, and many stroke patients who need it can't type either. This system transcribes a patient's speech for their care team and scores intelligibility and severity from the same recording. Across 43 speakers, each held out in turn, Whisper's encoder beat wav2vec2 on both scores, but its errors read as fluent English where wav2vec2's are visibly broken. A Georgia Tech project with Team LEGACY: I built the speech-recognition evaluation, the severity parser, and the Whisper experiments, and ran the full 43-speaker test.
 
 ### Cognitive-Load-Aware Conversational Design (2025)
 Tags: Cognitive Science, LLM, HCI, Design Analysis
 
-A design analysis of a deployed clinical conversational agent, reading its interface and dialogue decisions against four cognitive-science frameworks: cognitive load theory, Baddeley's working-memory model, dual-process theory, and Levelt's model of speech production. There were no human subjects or participant data. Every finding comes out of the frameworks. Georgia Tech CS 6795.
+Reads a deployed clinical chat agent's interface and dialogue against four cognitive-science frameworks, from cognitive load theory to Levelt's model of speech production. A design analysis, with no human subjects or participant data.
 
 ## Projects
 
 ### LegacyScribe: On-Device Dictation for macOS (2026)
 Repo: https://github.com/ShankyShako/LegacyScribe — Swift, SwiftUI, Speech Recognition, MLX, LLMs
 
-A macOS dictation app I use all day: hold a key, talk, and the text is pasted into whatever app has focus. Speech recognition runs on-device, with a choice of engines; Cohere Transcribe on MLX gets 5.3% word error rate on my voice against 8.8% for the default Parakeet, and transcribes 10 seconds of audio in about a third of a second. An optional LLM pass cleans up the transcript or reshapes a long spoken ramble into a structured prompt for a coding agent, and it can merge new dictation into a draft already sitting in the text box. If every model endpoint fails, the raw transcript is pasted anyway, so a bad network never costs a dictation. It also reads back what I actually sent after editing, which feeds vocabulary suggestions, and has a read-aloud practice mode built from 280 sentences covering all 39 English sounds and 881 sound pairs. Written in SwiftUI with The Composable Architecture, as a fork of Kit Langton's open-source Hex.
+A Mac dictation app I use all day: hold a key, talk, and the text lands in whatever app has focus. It's built in SwiftUI on Kit Langton's open-source Hex, with on-device speech recognition that gets 5.3% word error rate on my voice and an optional LLM pass that turns a ramble into a prompt for a coding agent.
 
 ### CheckpointKC: Homelessness Resource Map (2025)
 Repo: https://www.checkpointkc.com/ — React, Leaflet, Node.js, Express, Geospatial
 
-A live map of food, shelter, clothing, and medical resources from local organizations, so someone with nowhere to sleep tonight can find the nearest shelter from a library computer. Care Beyond is one of the organizations that posts on it. Search by street address or ZIP, filter by distance, and read the color-coded markers by resource type. Anyone can read the community feed. Only verified organizations can post, and they sign in with a one-time email code instead of a password.
-
-### AWS DeepRacer: Reward Shaping (2026)
-Tags: Reinforcement Learning, TD3, Reward Shaping, Docker, Simulation
-
-A reinforcement-learning agent for the AWS DeepRacer environment, a 1/18-scale autonomous car on a simulated physics track. A TD3 policy trains in a containerized local stack (Docker/Apptainer, GPU-accelerated on Apple Silicon through Metal) instead of in the cloud. Most of my time went into the reward function, which I shaped by hand. It bands reward by distance from the center line, rewards pointing toward the next waypoints, trades speed against steering angle, and penalizes leaving the track or crashing. The learning algorithm is off the shelf. The reward is where DeepRacer gets hard, because a badly shaped one gives you a car that drives smoothly and never finishes a lap. Graduate coursework for CS 7642, Reinforcement Learning and Decision Making, at Georgia Tech. The repository is private under the university's academic-honesty policy.
-
-### LunarLander: Continuous Control Study (2026)
-Tags: Reinforcement Learning, PyTorch, TD3, Gymnasium, Weights & Biases
-
-Five reinforcement-learning algorithms trained and compared on Gymnasium's LunarLanderContinuous, where two continuous thrusters trade landing stability against fuel. Includes a hyperparameter sweep, an architecture experiment on the TD3 actor-critic, and Weights & Biases run tracking. Graduate coursework for CS 7642. The repository is private under the university's academic-honesty policy.
-
-### Overcooked: Cooperative Multi-Agent RL (2026)
-Tags: Reinforcement Learning, PPO, Multi-Agent, Python
-
-PPO agents trained on the Overcooked-AI benchmark, where two cooks share a cramped kitchen and reward only arrives once a soup goes out the door. So the hard part is getting the two to coordinate. I trained by self-play, evaluated each kitchen layout separately, and tested how a policy holds up next to a partner it never trained with. Graduate coursework for CS 7642. The repository is private under the university's academic-honesty policy.
-
-### Classical AI Algorithm Suite (2026)
-Tags: Python, Search, Bayesian Networks, HMM, Expectation Maximization
-
-Six graduate assignments, each written from scratch with no library doing the core algorithm: bidirectional and tridirectional A* over the Atlanta road network, alpha-beta adversarial search for a rook-isolation variant, Bayesian networks sampled with Gibbs and Metropolis-Hastings, decision trees and random forests, Gaussian-mixture image segmentation by expectation-maximization, and hidden Markov models for sign recognition. Georgia Tech CS 6601. The repository is private under the university's academic-honesty policy.
-
-### Recursive Ray Tracer (2025)
-Tags: Java, Computer Graphics, Rendering
-
-A ray tracer built up from the intersection math: ray-sphere, ray-triangle, and axis-aligned box tests, Phong shading with shadow rays, recursive reflection, instanced and moving surfaces, and a bounding-volume hierarchy so scenes render in something short of forever. Written in Java against a renderer interface, with a test suite per part. Graduate computer-graphics coursework. The repository is private under the university's academic-honesty policy.
-
-### Federated Blockchain: Model Registry (2025–2026)
-Repo: https://github.com/ShankyShako/Federated-BlockChain — Solidity, React, IPFS, Hardhat, Web3
-
-A federated-learning model registry on Ethereum. Nodes can share and audit machine-learning models without putting large weights on-chain. Solidity smart contracts (FederatedModelStorage, FederatedLedger, and an ERC-20 FederatedToken), deployed with Hardhat and tested on Ganache, record each model's IPFS content ID on-chain. Trained models, including the ALBERT ransomware classifier from my research, are exported as self-describing bundles, uploaded to IPFS, and registered through either a Node.js script or a React/Vite frontend wired to MetaMask. An automated Hardhat suite checks that a model CID round-trips through all three contracts.
+A live map of food, shelter, clothing, and medical help from local organizations like Care Beyond, so someone with nowhere to sleep tonight can find the nearest shelter from a library computer. Search by address or ZIP; only verified organizations can post.
 
 ### Unbound Family Portal (2024)
 Tags: ASP.NET Razor, Microsoft Azure, C#, Low-Bandwidth Web, Access Control
 
-Unbound pairs sponsors with families around the world, and the letters between them are what make a sponsorship feel like a relationship instead of a bank transfer. A kid writes about school. A sponsor writes back. Photos and videos go both ways. I was a web engineer on the portal that carries all of it. The hard constraint was the connection on the family's end, which is often slow and drops out. If the page won't load there, a child waits for a reply that never shows up, so the app had to stay light and keep working on bad networks. The messages are private too, and a lot of them come from children. I led the security and permissions logic that keeps each message between the people it was written for, across thousands of families. I also set up the risk management and testing that kept it consistent across the devices and browsers people actually used. ASP.NET Razor on Microsoft Azure, August to December 2024.
+The portal where Unbound's sponsors and families around the world write to each other, often over connections that are slow and drop out. I led the security and permissions logic that keeps each letter, many of them from children, between the people it was written for, across thousands of families.
 
-### Racket Parser (2024)
-Repo: https://github.com/ShankyShako/Racket-Parser — Racket, Compilers, Parsing
+### AWS DeepRacer: Reward Shaping (2026)
+Tags: Reinforcement Learning, TD3, Reward Shaping, Docker, Simulation
+Georgia Tech coursework. The repo is private under the university's academic-honesty policy.
 
-A parser written in Racket for a small artificial language modeled on FORTRAN. It reads .txt source files, checks them against a defined grammar, and reports the exact line where an invalid construct shows up. Built and debugged in DrRacket.
+A reinforcement-learning agent that drives a simulated 1/18-scale car, trained locally in Docker with TD3. The algorithm is off the shelf; I shaped the reward by hand, because a bad one gives you a car that drives smoothly and never finishes a lap.
 
-### Phonebook Management System (2024)
-Repo: https://github.com/ShankyShako/PhoneBook — Java, SQL, CRUD
+### LunarLander: Continuous Control Study (2026)
+Tags: Reinforcement Learning, PyTorch, TD3, Gymnasium, Weights & Biases
+Georgia Tech coursework. The repo is private under the university's academic-honesty policy.
 
-A Java phonebook application backed by Dolphin SQL for storage. It handles user registration with hashed passwords, adding, updating and deleting contacts, search, and CSV export. Built in Eclipse.
+Five reinforcement-learning algorithms compared on Gymnasium's LunarLanderContinuous, where two thrusters trade landing stability against fuel. Includes a hyperparameter sweep and an architecture experiment on the TD3 actor-critic.
 
-### SOS Game Implementation (2023)
-Repo: https://github.com/ShankyShako/SOS-Game — Python, Scrum, Testing
+### Overcooked: Cooperative Multi-Agent RL (2026)
+Tags: Reinforcement Learning, PPO, Multi-Agent, Python
+Georgia Tech coursework. The repo is private under the university's academic-honesty policy.
 
-The SOS paper-and-pencil game in Python. I mostly wrote it to practice Scrum, one sprint at a time, with automated tests next to the game logic.
+PPO agents that learn to cook together in a cramped kitchen, where the reward only arrives once a soup goes out the door. I trained them by self-play, then tested how each one holds up next to a partner it never trained with.
+
+### Classical AI Algorithm Suite (2026)
+Tags: Python, Search, Bayesian Networks, HMM, Expectation Maximization
+Georgia Tech coursework. The repo is private under the university's academic-honesty policy.
+
+Six assignments with every core algorithm written from scratch. They cover A* search over the Atlanta road network, alpha-beta game play, Bayesian networks, random forests, image segmentation by expectation-maximization, and hidden Markov models for sign recognition.
+
+### Recursive Ray Tracer (2025)
+Tags: Java, Computer Graphics, Rendering
+Georgia Tech coursework. The repo is private under the university's academic-honesty policy.
+
+A Java ray tracer built up from the intersection math to Phong shading, shadow rays, recursive reflection, and moving surfaces. A bounding-volume hierarchy lets scenes render in something short of forever.
+
+### Implicit Surface Hand (2026)
+Tags: Computer Graphics, Rendering
+Georgia Tech coursework. The repo is private under the university's academic-honesty policy.
+
+A raised hand with a spring of rings spinning off its fingertip, modeled entirely as an implicit surface. Spheres, capsules, and ellipsoids blend into one connected skin, and Marching Cubes turns the result into a triangle mesh.
+
+### Federated Blockchain: Model Registry (2025–2026)
+Repo: https://github.com/ShankyShako/Federated-BlockChain — Solidity, React, IPFS, Hardhat, Web3
+
+An Ethereum registry for sharing and auditing machine-learning models without putting the weights on-chain. Solidity contracts record each model's IPFS address, including the ransomware classifier from my research, and a React front end registers new ones through MetaMask.
 
 ## Skills
 
@@ -198,13 +191,22 @@ the joke and it is not going to change. Listed prices:
 
 - Smurfed (Handcut Felt Sticker) — $14
 - Moyai (Original, 1 of 1) — $45
+- Surfin' (Whiteboard, Since Erased) — $65
+- Jailbreak (Whiteboard, Since Erased) — $85
 - Portrait of a Frog (Oil Study) — $120
-- Strings (Ink Study) — $90
+- Power (Digital Original) — $90
+- Under the Arches (Whiteboard, Since Erased) — $110
 - Plumber, Abstracted (Original) — $140
 - FOOD (Digital Original) — $180
+- Daydream (Contour Drawing) — $220
+- Mr. Knot (Whiteboard, Since Erased) — $250
+- Ice Age (Graphite) — $320
+- Round Glasses (Graphite Portrait) — $400
+- Lion (Graphite) — $600
 - Paradise (Oil on Canvas) — $750
 - Not My Problem (Digital Collage, 1 of 1) — $999
 - The Whole Collection — $1,999
+- Gyro (Digital Fan Art) — $300
 
 ## Links you can attach
 
@@ -220,6 +222,7 @@ Any other value is discarded, so inventing one just loses you the button.
 - `/research` — Research
 - `/experience` — Experience
 - `/shop` — Shop
+- `/games` — Games
 - `/contact` — Contact
 - `resume-pdf` — Download the resume (PDF)
 - `github` — GitHub profile
@@ -229,9 +232,6 @@ Any other value is discarded, so inventing one just loses you the button.
 - `legacyscribe-on` — LegacyScribe: On-Device Dictation for macOS (repo)
 - `checkpointkc-homelessness` — CheckpointKC: Homelessness Resource Map (repo)
 - `federated-blockchain` — Federated Blockchain: Model Registry (repo)
-- `racket-parser` — Racket Parser (repo)
-- `phonebook-management` — Phonebook Management System (repo)
-- `sos-game` — SOS Game Implementation (repo)
 - `securing-virtual` — Securing Virtual Reality Experiences: Unveiling and Tackling Cybersickness Attacks With Explainable AI (paper, DOI)
 - `/experience#geometry-neuroscience` — Geometry NeuroScience
 - `/experience#afrl-sensors-directorate` — AFRL Sensors Directorate Internship Program
@@ -246,16 +246,14 @@ Any other value is discarded, so inventing one just loses you the button.
 - `/research#cognitive-load-aware` — Cognitive-Load-Aware Conversational Design
 - `/projects#legacyscribe-device-dictation` — LegacyScribe: On-Device Dictation for macOS
 - `/projects#checkpointkc-homelessness-resource` — CheckpointKC: Homelessness Resource Map
+- `/projects#unbound-family-portal` — Unbound Family Portal
 - `/projects#aws-deepracer-reward` — AWS DeepRacer: Reward Shaping
 - `/projects#lunarlander-continuous-control` — LunarLander: Continuous Control Study
 - `/projects#overcooked-cooperative-multi` — Overcooked: Cooperative Multi-Agent RL
 - `/projects#classical-ai-algorithm` — Classical AI Algorithm Suite
 - `/projects#recursive-ray-tracer` — Recursive Ray Tracer
+- `/projects#implicit-surface-hand` — Implicit Surface Hand
 - `/projects#federated-blockchain-model` — Federated Blockchain: Model Registry
-- `/projects#unbound-family-portal` — Unbound Family Portal
-- `/projects#racket-parser` — Racket Parser
-- `/projects#phonebook-management-system` — Phonebook Management System
-- `/projects#sos-game-implementation` — SOS Game Implementation
 
 Attach one when it saves the visitor a hunt ("where is the resume?"), not
 as decoration on every message.

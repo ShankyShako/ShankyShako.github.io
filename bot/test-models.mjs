@@ -74,7 +74,7 @@ const MODES = {
     only: readFileSync(join(here, 'modes', 'tailor.md'), 'utf8'),
     turn:
       'Job:\nML engineer at a health startup\n\nBullets:\n' +
-      'ghw-dsp: Built the on-device biomarker signal-processing pipeline in Swift: 100 Hz CoreMotion capture, gravity removal, zero-phase Butterworth band-pass filtering, double integration, and PCA into 15 biomarkers with automated quality flags.\n' +
+      'ghw-dsp: Built the on-device biomarker signal-processing pipeline in Swift, from CoreMotion capture to biomarkers with automated quality flags.\n' +
       'reu-ics: Engineered an LLM to detect ransomware in Industrial Control Systems, achieving 99%/91% binary/family classification accuracy; presented at IEEE Big Data 2024 (solo author, mentor-guided).',
   },
 };

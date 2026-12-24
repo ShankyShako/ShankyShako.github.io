@@ -1,3 +1,10 @@
+/* In the order the filter shows them. 'Georgia Tech' marks coursework, whose
+   repos must stay private under the academic-honesty policy. */
+export const areas = [
+  'Machine learning', 'Reinforcement learning', 'Web', 'Graphics', 'Georgia Tech',
+] as const;
+export type Area = (typeof areas)[number];
+
 export type Project = {
   title: string;
   /** Public repo. Absent for coursework, which must not be published. */
@@ -5,6 +12,9 @@ export type Project = {
   years: string;
   blurb: string;
   tags: string[];
+  /** What the Projects page filters by. A handful of buckets, unlike `tags`,
+      which name each project's own tools. */
+  areas?: Area[];
   /** Internal route of a dedicated page for this project. */
   page?: string;
   /** Given room at the top of the Projects page; everything else is an index row. */
@@ -21,8 +31,9 @@ export const projects: Project[] = [
     page: '/LegacyScribe',
     years: '2026',
     tags: ['Swift', 'SwiftUI', 'Speech Recognition', 'MLX', 'LLMs'],
+    areas: ['Machine learning'],
     blurb:
-      "A macOS dictation app I use all day: hold a key, talk, and the text is pasted into whatever app has focus. Speech recognition runs on-device, with a choice of engines; Cohere Transcribe on MLX gets 5.3% word error rate on my voice against 8.8% for the default Parakeet, and transcribes 10 seconds of audio in about a third of a second. An optional LLM pass cleans up the transcript or reshapes a long spoken ramble into a structured prompt for a coding agent, and it can merge new dictation into a draft already sitting in the text box. If every model endpoint fails, the raw transcript is pasted anyway, so a bad network never costs a dictation. It also reads back what I actually sent after editing, which feeds vocabulary suggestions, and has a read-aloud practice mode built from 280 sentences covering all 39 English sounds and 881 sound pairs. Written in SwiftUI with The Composable Architecture, as a fork of Kit Langton's open-source Hex.",
+      "A Mac dictation app I use all day: hold a key, talk, and the text lands in whatever app has focus. It's built in SwiftUI on Kit Langton's open-source Hex, with on-device speech recognition that gets 5.3% word error rate on my voice and an optional LLM pass that turns a ramble into a prompt for a coding agent.",
   },
   {
     title: 'CheckpointKC: Homelessness Resource Map',
@@ -30,91 +41,76 @@ export const projects: Project[] = [
     href: 'https://www.checkpointkc.com/',
     years: '2025',
     tags: ['React', 'Leaflet', 'Node.js', 'Express', 'Geospatial'],
+    areas: ['Web'],
     blurb:
-      'A live map of food, shelter, clothing, and medical resources from local organizations, so someone with nowhere to sleep tonight can find the nearest shelter from a library computer. Care Beyond is one of the organizations that posts on it. Search by street address or ZIP, filter by distance, and read the color-coded markers by resource type. Anyone can read the community feed. Only verified organizations can post, and they sign in with a one-time email code instead of a password.',
+      "A live map of food, shelter, clothing, and medical help from local organizations like Care Beyond, so someone with nowhere to sleep tonight can find the nearest shelter from a library computer. Search by address or ZIP; only verified organizations can post.",
+  },
+  {
+    title: 'Unbound Family Portal',
+    featured: true,
+    years: '2024',
+    tags: ['ASP.NET Razor', 'Microsoft Azure', 'C#', 'Low-Bandwidth Web', 'Access Control'],
+    areas: ['Web'],
+    blurb:
+      "The portal where Unbound's sponsors and families around the world write to each other, often over connections that are slow and drop out. I led the security and permissions logic that keeps each letter, many of them from children, between the people it was written for, across thousands of families.",
   },
   {
     title: 'AWS DeepRacer: Reward Shaping',
-    featured: true,
     years: '2026',
     tags: ['Reinforcement Learning', 'TD3', 'Reward Shaping', 'Docker', 'Simulation'],
+    areas: ['Machine learning', 'Reinforcement learning', 'Georgia Tech'],
     blurb:
-      "A reinforcement-learning agent for the AWS DeepRacer environment, a 1/18-scale autonomous car on a simulated physics track. A TD3 policy trains in a containerized local stack (Docker/Apptainer, GPU-accelerated on Apple Silicon through Metal) instead of in the cloud. Most of my time went into the reward function, which I shaped by hand. It bands reward by distance from the center line, rewards pointing toward the next waypoints, trades speed against steering angle, and penalizes leaving the track or crashing. The learning algorithm is off the shelf. The reward is where DeepRacer gets hard, because a badly shaped one gives you a car that drives smoothly and never finishes a lap. Graduate coursework for CS 7642, Reinforcement Learning and Decision Making, at Georgia Tech. The repository is private under the university's academic-honesty policy.",
+      "A reinforcement-learning agent that drives a simulated 1/18-scale car, trained locally in Docker with TD3. The algorithm is off the shelf; I shaped the reward by hand, because a bad one gives you a car that drives smoothly and never finishes a lap.",
   },
   {
     title: 'LunarLander: Continuous Control Study',
     years: '2026',
     tags: ['Reinforcement Learning', 'PyTorch', 'TD3', 'Gymnasium', 'Weights & Biases'],
+    areas: ['Machine learning', 'Reinforcement learning', 'Georgia Tech'],
     blurb:
-      "Five reinforcement-learning algorithms trained and compared on Gymnasium's LunarLanderContinuous, where two continuous thrusters trade landing stability against fuel. Includes a hyperparameter sweep, an architecture experiment on the TD3 actor-critic, and Weights & Biases run tracking. Graduate coursework for CS 7642. The repository is private under the university's academic-honesty policy.",
+      "Five reinforcement-learning algorithms compared on Gymnasium's LunarLanderContinuous, where two thrusters trade landing stability against fuel. Includes a hyperparameter sweep and an architecture experiment on the TD3 actor-critic.",
   },
   {
     title: 'Overcooked: Cooperative Multi-Agent RL',
     years: '2026',
     tags: ['Reinforcement Learning', 'PPO', 'Multi-Agent', 'Python'],
+    areas: ['Machine learning', 'Reinforcement learning', 'Georgia Tech'],
     blurb:
-      "PPO agents trained on the Overcooked-AI benchmark, where two cooks share a cramped kitchen and reward only arrives once a soup goes out the door. So the hard part is getting the two to coordinate. I trained by self-play, evaluated each kitchen layout separately, and tested how a policy holds up next to a partner it never trained with. Graduate coursework for CS 7642. The repository is private under the university's academic-honesty policy.",
+      "PPO agents that learn to cook together in a cramped kitchen, where the reward only arrives once a soup goes out the door. I trained them by self-play, then tested how each one holds up next to a partner it never trained with.",
   },
   {
     title: 'Classical AI Algorithm Suite',
     years: '2026',
     tags: ['Python', 'Search', 'Bayesian Networks', 'HMM', 'Expectation Maximization'],
+    areas: ['Machine learning', 'Georgia Tech'],
     blurb:
-      "Six graduate assignments, each written from scratch with no library doing the core algorithm: bidirectional and tridirectional A* over the Atlanta road network, alpha-beta adversarial search for a rook-isolation variant, Bayesian networks sampled with Gibbs and Metropolis-Hastings, decision trees and random forests, Gaussian-mixture image segmentation by expectation-maximization, and hidden Markov models for sign recognition. Georgia Tech CS 6601. The repository is private under the university's academic-honesty policy.",
+      "Six assignments with every core algorithm written from scratch. They cover A* search over the Atlanta road network, alpha-beta game play, Bayesian networks, random forests, image segmentation by expectation-maximization, and hidden Markov models for sign recognition.",
   },
   {
     title: 'Recursive Ray Tracer',
     years: '2025',
     tags: ['Java', 'Computer Graphics', 'Rendering'],
+    areas: ['Graphics', 'Georgia Tech'],
     blurb:
-      'A ray tracer built up from the intersection math: ray-sphere, ray-triangle, and axis-aligned box tests, Phong shading with shadow rays, recursive reflection, instanced and moving surfaces, and a bounding-volume hierarchy so scenes render in something short of forever. Written in Java against a renderer interface, with a test suite per part. Graduate computer-graphics coursework. The repository is private under the university\'s academic-honesty policy.',
+      "A Java ray tracer built up from the intersection math to Phong shading, shadow rays, recursive reflection, and moving surfaces. A bounding-volume hierarchy lets scenes render in something short of forever.",
   },
   {
     title: 'Implicit Surface Hand',
     years: '2026',
     tags: ['Computer Graphics', 'Rendering'],
+    areas: ['Graphics', 'Georgia Tech'],
     media: { folder: '/files/implicit-hand/', label: 'a raised hand with a spring of rings at its fingertip' },
     blurb:
-      "A raised index finger with a spring of rings spinning off its tip, modeled entirely as an implicit surface for Georgia Tech's computer graphics course. Each part of the hand is a sphere, capsule or ellipsoid field with a smooth fall-off, summed so the parts blend into one connected skin; twist and taper deformations shape the finger and the coil, and Marching Cubes turns the field into a triangle mesh. Vertex colors are blended from each part's field contribution, so skin, nails and the blue gradient of the rings mix where they meet.",
+      "A raised hand with a spring of rings spinning off its fingertip, modeled entirely as an implicit surface. Spheres, capsules, and ellipsoids blend into one connected skin, and Marching Cubes turns the result into a triangle mesh.",
   },
   {
     title: 'Federated Blockchain: Model Registry',
     href: 'https://github.com/ShankyShako/Federated-BlockChain',
     years: '2025–2026',
     tags: ['Solidity', 'React', 'IPFS', 'Hardhat', 'Web3'],
+    areas: ['Machine learning', 'Web'],
     blurb:
-      "A federated-learning model registry on Ethereum. Nodes can share and audit machine-learning models without putting large weights on-chain. Solidity smart contracts (FederatedModelStorage, FederatedLedger, and an ERC-20 FederatedToken), deployed with Hardhat and tested on Ganache, record each model's IPFS content ID on-chain. Trained models, including the ALBERT ransomware classifier from my research, are exported as self-describing bundles, uploaded to IPFS, and registered through either a Node.js script or a React/Vite frontend wired to MetaMask. An automated Hardhat suite checks that a model CID round-trips through all three contracts.",
-  },
-  {
-    title: 'Unbound Family Portal',
-    years: '2024',
-    tags: ['ASP.NET Razor', 'Microsoft Azure', 'C#', 'Low-Bandwidth Web', 'Access Control'],
-    blurb:
-      "Unbound pairs sponsors with families around the world, and the letters between them are what make a sponsorship feel like a relationship instead of a bank transfer. A kid writes about school. A sponsor writes back. Photos and videos go both ways. I was a web engineer on the portal that carries all of it. The hard constraint was the connection on the family's end, which is often slow and drops out. If the page won't load there, a child waits for a reply that never shows up, so the app had to stay light and keep working on bad networks. The messages are private too, and a lot of them come from children. I led the security and permissions logic that keeps each message between the people it was written for, across thousands of families. I also set up the risk management and testing that kept it consistent across the devices and browsers people actually used. ASP.NET Razor on Microsoft Azure, August to December 2024.",
-  },
-  {
-    title: 'Racket Parser',
-    href: 'https://github.com/ShankyShako/Racket-Parser',
-    years: '2024',
-    tags: ['Racket', 'Compilers', 'Parsing'],
-    blurb:
-      'A parser written in Racket for a small artificial language modeled on FORTRAN. It reads .txt source files, checks them against a defined grammar, and reports the exact line where an invalid construct shows up. Built and debugged in DrRacket.',
-  },
-  {
-    title: 'Phonebook Management System',
-    href: 'https://github.com/ShankyShako/PhoneBook',
-    years: '2024',
-    tags: ['Java', 'SQL', 'CRUD'],
-    blurb:
-      'A Java phonebook application backed by Dolphin SQL for storage. It handles user registration with hashed passwords, adding, updating and deleting contacts, search, and CSV export. Built in Eclipse.',
-  },
-  {
-    title: 'SOS Game Implementation',
-    href: 'https://github.com/ShankyShako/SOS-Game',
-    years: '2023',
-    tags: ['Python', 'Scrum', 'Testing'],
-    blurb:
-      'The SOS paper-and-pencil game in Python. I mostly wrote it to practice Scrum, one sprint at a time, with automated tests next to the game logic.',
+      "An Ethereum registry for sharing and auditing machine-learning models without putting the weights on-chain. Solidity contracts record each model's IPFS address, including the ransomware classifier from my research, and a React front end registers new ones through MetaMask.",
   },
 ];
 
@@ -125,21 +121,20 @@ export const research: Project[] = [
     years: '2024–2026',
     tags: ['PyTorch', 'ALBERT', 'RoBERTa', 'CNN', 'Security'],
     blurb:
-      'A comparative study of deep-learning and transformer models for spotting and classifying ransomware from Windows API-call features, aimed at industrial control systems, the computers that run power plants and water treatment. Each model predicts at three levels at once: benign against malicious, coarse family group, and specific family across 12 classes. Each is then evaluated under three feature-engineering setups, baseline, autoencoder, and K-Means clustering. The pipeline puts a DNN, a 1-D CNN, and RoBERTa- and ALBERT-style transformers against classical baselines, using chi-squared selection to cut roughly 31,000 features down to the most informative 1,000, and class weighting to keep rare families from disappearing. The reproducible PyTorch and scikit-learn pipeline reaches about 98% accuracy on binary detection, with early stopping and ALBERT weight sharing holding back overfitting on a small dataset. GPU-accelerated on Apple Silicon through Metal.',
+      "Compares a DNN, a 1-D CNN, and RoBERTa- and ALBERT-style transformers at spotting ransomware from Windows API calls, aimed at the systems that run power plants and water treatment. Cutting about 31,000 features to the 1,000 most informative helped reach about 98% accuracy on binary detection; telling rare families apart is still the hard part.",
   },
   {
     title: 'Dysarthria Speech Understanding: Heterogeneous Multi-Task Learning',
     years: '2026',
     tags: ['PyTorch', 'Whisper', 'wav2vec2', 'Multi-Task Learning', 'Speech', 'Clinical ML'],
     blurb:
-      "Speech recognition trained on healthy speakers collapses on dysarthric speech, which is exactly the population that most needs it, since post-stroke motor impairment tends to rule out typing too. The system transcribes a patient's speech for their care team and scores the same recording on two clinical axes, so one recording is both a message and a passive biomarker of recovery. A frozen pretrained encoder feeds two task-specific heads: intelligibility regression on UA-Speech, four-class severity classification on TORGO. Those corpora label disjoint things, so the heads train by masked loss routing, where each clip contributes gradient only to the head it actually has a label for. Evaluation is leave-one-speaker-out across all 43 speakers. Whisper's encoder beats wav2vec2 on both tasks, at 10.44 MAE on intelligibility and 46.7% raw severity accuracy against a 0.809 quadratic weighted kappa, so it lands adjacent when it is wrong. The MFCC+SVM baseline scores a kappa of exactly 0.000, because it only ever tracks the class prior. So the pretrained encoder is what does the work. Two findings were worth the trouble. Transcription degrades roughly thirteen-fold from control to impaired speakers on identical prompts and identical hardware, and the two encoders fail in opposite directions. Whisper invents fluent English that is wrong, and wav2vec2 produces visibly broken text. When the output is a patient's request to a nurse, the failure a reader can see is the safer one. Georgia Tech CS 7643 with Team LEGACY. My part was the ASR evaluation harness, the FDA severity parser, the Whisper multi-task grid, and the full 43-fold multi-task LOSO run.",
-
+      "Speech recognition trained on healthy speakers collapses on dysarthric speech, and many stroke patients who need it can't type either. This system transcribes a patient's speech for their care team and scores intelligibility and severity from the same recording. Across 43 speakers, each held out in turn, Whisper's encoder beat wav2vec2 on both scores, but its errors read as fluent English where wav2vec2's are visibly broken. A Georgia Tech project with Team LEGACY: I built the speech-recognition evaluation, the severity parser, and the Whisper experiments, and ran the full 43-speaker test.",
   },
   {
     title: 'Cognitive-Load-Aware Conversational Design',
     years: '2025',
     tags: ['Cognitive Science', 'LLM', 'HCI', 'Design Analysis'],
     blurb:
-      "A design analysis of a deployed clinical conversational agent, reading its interface and dialogue decisions against four cognitive-science frameworks: cognitive load theory, Baddeley's working-memory model, dual-process theory, and Levelt's model of speech production. There were no human subjects or participant data. Every finding comes out of the frameworks. Georgia Tech CS 6795.",
+      "Reads a deployed clinical chat agent's interface and dialogue against four cognitive-science frameworks, from cognitive load theory to Levelt's model of speech production. A design analysis, with no human subjects or participant data.",
   },
 ];

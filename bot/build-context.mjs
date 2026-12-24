@@ -19,7 +19,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const src = (f) => join(here, '..', 'src', 'data', f);
 
 const { site, nav } = await import(src('site.ts'));
-const { degrees, inProgress, inProgressTerm, graduateCoursework, undergraduateCoursework } =
+const { degrees, upNext, graduateCoursework, undergraduateCoursework } =
   await import(src('education.ts'));
 const { experience } = await import(src('experience.ts'));
 const { projects, research } = await import(src('projects.ts'));
@@ -80,16 +80,12 @@ for (const d of degrees) {
   w(`- **${d.degree}** — ${d.school} (${d.date})${d.note ? ` ${d.note}` : ''}`);
 }
 w();
-w(`Taking in ${inProgressTerm}: ${inProgress.map((c) => c.name).join(', ')}.`);
-w();
+w(`Up next (one of the last two courses of the M.S.): ${upNext.map((c) => c.name).join(', ')}.`);
+if (!COMPACT) w();
 if (COMPACT) {
   w(`Graduate coursework: ${graduateCoursework.map((c) => c.name).join(', ')}.`);
   for (const g of undergraduateCoursework) w(`Undergrad, ${g.area}: ${g.courses.join(', ')}.`);
 } else {
-  w(`In progress (${inProgressTerm}):`);
-  w();
-  for (const c of inProgress) w(`- ${c.name}: ${c.points.join('; ')}`);
-  w();
   w('Graduate coursework:');
   w();
   for (const c of graduateCoursework) w(`- ${c.name}: ${c.points.join('; ')}`);
@@ -136,6 +132,7 @@ w();
 for (const p of projects) {
   w(`### ${p.title} (${p.years})`);
   w(p.href ? `Repo: ${p.href} — ${p.tags.join(', ')}` : `Tags: ${p.tags.join(', ')}`);
+  if (p.areas?.includes('Georgia Tech')) w("Georgia Tech coursework. The repo is private under the university's academic-honesty policy.");
   w();
   w(clip(p.blurb, 340));
   w();

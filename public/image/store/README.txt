@@ -6,7 +6,7 @@ placeholder, so the page never looks broken.
 
   among-us.jpg   -> the felt "Among Us" cutout
   moai.jpg       -> the Moai napkin drawing
-  strings.jpg    -> the two stringed-instruments ink sketch
+  power.webp     -> the "Power" Luigi poster
   kermit.jpg     -> the Kermit portrait
   fpdd.jpg       -> the "FPDD" figure-on-chair piece
   paradise.jpg   -> the palm-tree oil painting

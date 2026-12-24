@@ -11,8 +11,7 @@ const heading = (
   <>
     <h1>Experience</h1>
     <p className="page-intro">
-      Six years of research and engineering roles, most of them in defense, security, or clinical
-      settings. Newest first.
+      Research and engineering, mostly in defense, security, and clinical settings. Newest first.
     </p>
   </>
 );
