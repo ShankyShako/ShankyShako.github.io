@@ -88,7 +88,7 @@ function parseChain(name, spec) {
    same key covers the first one's per-minute ceiling. */
 const CHAT_CHAIN = parseChain(
   'BOT_CHAT_CHAIN',
-  process.env.BOT_CHAT_CHAIN ?? 'groq:qwen/qwen3.6-27b,groq:llama-3.3-70b-versatile',
+  process.env.BOT_CHAT_CHAIN ?? 'groq:qwen/qwen3.8-27b,groq:openai/gpt-oss-120b',
 );
 
 /* Job-description matching is the one answer where being wrong is expensive —
@@ -99,17 +99,18 @@ const CHAT_CHAIN = parseChain(
 const JD_CHAIN = parseChain(
   'BOT_JD_CHAIN',
   process.env.BOT_JD_CHAIN ??
-    'openrouter:nvidia/nemotron-3-super-120b-a12b:free,groq:qwen/qwen3.6-27b,groq:llama-3.3-70b-versatile',
+    'openrouter:nvidia/nemotron-3-ultra-550b-a55b:free,groq:qwen/qwen3.8-27b,groq:openai/gpt-oss-120b',
 );
 
 /* Resume tailoring (/tailor) rewrites a handful of bullets while the visitor
    watches, so speed matters more than depth: Groq first. Measured 2026-09-22
    on nine bullets: gpt-oss-120b on Groq, first line in ~1s and done in ~2s;
-   nemotron on OpenRouter's free tier, ~11s to the first token. */
+   nemotron-3-super on OpenRouter's free tier, ~11s to the first token (since
+   replaced by nemotron-3-ultra, not timed yet). */
 const TAILOR_CHAIN = parseChain(
   'BOT_TAILOR_CHAIN',
   process.env.BOT_TAILOR_CHAIN ??
-    'groq:openai/gpt-oss-120b,groq:llama-3.3-70b-versatile,openrouter:nvidia/nemotron-3-super-120b-a12b:free',
+    'groq:openai/gpt-oss-120b,groq:qwen/qwen3.8-27b,openrouter:nvidia/nemotron-3-ultra-550b-a55b:free',
 );
 const TAILOR_MAX_TOKENS = Number(process.env.BOT_TAILOR_MAX_TOKENS ?? 1200);
 
