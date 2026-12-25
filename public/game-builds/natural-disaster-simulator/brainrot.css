@@ -1,0 +1,23 @@
+/* The pop-ups of the Brain Rot round (brainrot.js). They are meant to look like the worst corner of the web. Sizes are in em; the script sets the font size from the height of the window. */
+#rot { position: absolute; inset: 0; overflow: hidden; pointer-events: none; font-family: Verdana, Tahoma, "DejaVu Sans", sans-serif; }
+#rot.dark { filter: brightness(0); transition: filter .95s linear; }
+.pop { position: absolute; display: flex; flex-direction: column; background: #fff; color: #161616; border: .12em solid #14213f; box-shadow: .22em .28em 0 rgba(0, 0, 0, .38); overflow: hidden; line-height: 1.28; animation: rot-in .16s cubic-bezier(.2, 1.5, .5, 1) both; contain: layout paint; }
+.pop.out { animation: rot-out .14s ease-in both; }
+.pop.shy { animation: rot-shy .22s linear; }
+@keyframes rot-in { from { transform: scale(.35); opacity: 0; } }
+@keyframes rot-out { to { transform: scale(1.12); opacity: 0; } }
+@keyframes rot-shy { 25% { transform: translateX(-.7em); } 60% { transform: translateX(.7em); } }
+@keyframes rot-blink { 50% { opacity: .35; } }
+.pop .bar { flex: none; display: flex; align-items: center; height: 1.75em; padding: 0 .3em 0 .55em; background: var(--c, #1d4fd7); color: var(--k, #fff); font-weight: 700; }
+.pop .bar b { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: .88em; }
+.pop .bar i { flex: none; width: 1.3em; height: 1.3em; line-height: 1.22em; text-align: center; font-style: normal; background: #e8e8e8; color: #111; border: .08em solid #555; }
+.pop.left .bar { flex-direction: row-reverse; padding: 0 .55em 0 .3em; gap: .5em; }
+.pop .in { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: .45em; padding: .5em .8em; background: var(--b, #fff); }
+.pop .in h2 { font-size: 1.62em; line-height: 1.08; font-weight: 900; text-wrap: balance; }
+.pop .in p { font-size: .95em; }
+.pop .in u { text-decoration: none; display: inline-block; padding: .35em .9em; font-weight: 700; background: var(--c, #1d4fd7); color: var(--k, #fff); border-radius: .3em; }
+.pop .in u.b { animation: rot-blink 1.1s steps(2) infinite; }
+.pop .in s { text-decoration: none; font-size: .62em; color: #555; }
+.pop .row { display: flex; gap: .5em; align-items: center; }
+.pop canvas { flex: 1; min-height: 0; width: 100%; display: block; background: #fff; }
+@media (prefers-reduced-motion: reduce) { .pop, .pop.out, .pop.shy, .pop .in u.b { animation-duration: .01s; animation-iteration-count: 1; } }

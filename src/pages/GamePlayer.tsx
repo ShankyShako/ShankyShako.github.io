@@ -5,6 +5,7 @@ import { gameBySlug } from '../data/games';
 import type { Game } from '../data/games';
 import { gameComponents } from '../games/registry';
 import { useAudio } from '../context/AudioContext';
+import { isMirror } from '../lib/originProbe';
 import { GameArt, gameStatus } from './Games';
 import { NotFound } from './NotFound';
 
@@ -54,7 +55,6 @@ function useTakeover(active: boolean) {
 
 function Stage({ game: g, onStart }: { game: Game; onStart?: () => void }) {
   const [running, setRunning] = useState(false);
-  const stage = useRef<HTMLDivElement>(null);
   const { started, muted, volume } = useAudio();
   /* Whether the site's music was playing at Play, before the game quiets it. */
   const siteMusic = useRef(false);
@@ -79,6 +79,18 @@ function Stage({ game: g, onStart }: { game: Game; onStart?: () => void }) {
     );
   }
 
+  /* GitHub Pages cannot send the header a compressed build needs. */
+  if (g.kind === 'webgl' && isMirror()) {
+    return (
+      <div className="game-stage is-waiting">
+        <GameArt game={g} />
+        <p className="game-stage-note">
+          This game only runs on the main site: <a href={`https://www.gmango.dev/games/${g.slug}`}>play it on gmango.dev</a>.
+        </p>
+      </div>
+    );
+  }
+
   /* Nothing loads until Play: a WebGL build is tens of megabytes. */
   if (!running) {
     return (
@@ -99,29 +111,22 @@ function Stage({ game: g, onStart }: { game: Game; onStart?: () => void }) {
     );
   }
 
+  /* The build's own page has the Full screen button. */
   if (g.kind === 'webgl') {
-    const canFullscreen = typeof document !== 'undefined' && document.fullscreenEnabled;
     return (
-      <>
-        <div className="game-stage is-running" ref={stage}>
-          <iframe
-            src={`/game-builds/${g.slug}/index.html`}
-            title={g.title}
-            allow="fullscreen; autoplay; gamepad"
-          />
-        </div>
-        {canFullscreen && (
-          <button type="button" className="btn btn-quiet game-fullscreen" onClick={() => stage.current?.requestFullscreen()}>
-            Full screen
-          </button>
-        )}
-      </>
+      <div className="game-stage is-running">
+        <iframe
+          src={`/game-builds/${g.slug}/index.html`}
+          title={g.title}
+          allow="fullscreen; autoplay; gamepad"
+        />
+      </div>
     );
   }
 
   const Component = gameComponents[g.slug];
   return createPortal(
-    <div className="game-stage is-running is-react is-full" ref={stage}>
+    <div className="game-stage is-running is-react is-full">
       <Suspense fallback={<p className="game-stage-note">Loading…</p>}>
         {Component ? <Component siteMusic={siteMusic.current} /> : <p className="game-stage-note">This game is missing.</p>}
       </Suspense>
@@ -166,6 +171,11 @@ export function GamePlayer() {
         {g.controls && (
           <p className="game-controls">
             <span>Controls</span> {g.controls}
+          </p>
+        )}
+        {g.credits && (
+          <p>
+            <a href={g.credits}>Credits and licenses</a>
           </p>
         )}
       </div>

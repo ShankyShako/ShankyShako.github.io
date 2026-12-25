@@ -22,6 +22,8 @@ export type Game = {
   /** Keyboard and mouse only: phones get a note instead of the game. */
   desktopOnly?: boolean;
   controls?: string;
+  /** A text file with the credits other people's work asks for. */
+  credits?: string;
   /** Paragraphs on the game's page. */
   about: string[];
 };
@@ -47,16 +49,20 @@ export const games: Game[] = [
   {
     slug: 'natural-disaster-simulator',
     title: 'Natural Disaster Simulator',
-    pitch: 'First-person survival on a small island. Each round brings a flood, acid rain or a tsunami. Outlast it.',
+    pitch: 'First-person survival on a small island. Eleven disasters, about 12 seconds each, from a flood to Black Friday.',
     engine: 'Unity',
     year: 2021,
-    status: 'reviving',
+    status: 'playable',
     kind: 'webgl',
+    image: '/image/games/natural-disaster.webp',
+    alt: 'First-person view of a twister tearing up a small fenced island',
     desktopOnly: true,
-    controls: 'WASD to move, Space to jump, mouse to look',
+    controls: 'WASD to move, Shift to run, Space to jump, mouse to look',
+    credits: '/game-builds/natural-disaster-simulator/StreamingAssets/credits.txt',
     about: [
-      'Each round picks a disaster at random. Acid rain and tsunami waves hurt you anywhere outside the one beam of safe light. A flood just keeps rising, so you climb. Fall off the island and the round is over.',
-      'I made it in Unity in 2021. It is being rebuilt to play in the browser, with new sound and a few bugs from the original fixed.',
+      'A round lasts about 12 seconds, and the game picks the disaster. Climb out of the flood, get behind a stone before the tsunami lands, lure lightning onto the masts, or eat three dumplings before you starve. Not all of them are natural disasters.',
+      'Every round you survive earns a coin and adds to your streak, and the disasters speed up as the streak grows. Coins buy things on Black Friday: water wings for the next flood, a hard hat for the next moonfall, or a monocle that does nothing. Coins and your best streak save in your browser.',
+      'I made it in Unity in 2021 with three disasters: a flood, a tsunami and acid rain. In this browser version the flood and the tsunami are rebuilt, and the other nine disasters are new. The first play downloads about 31 MB.',
     ],
   },
 ];

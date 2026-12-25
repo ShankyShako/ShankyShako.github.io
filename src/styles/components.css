@@ -1578,7 +1578,6 @@
 }
 .game-stage .game-frame { aspect-ratio: 16 / 9; }
 .game-stage iframe { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; }
-.game-stage:fullscreen iframe { height: 100%; aspect-ratio: auto; }
 .game-stage.is-react { background: var(--surface); }
 .game-stage-note {
   margin: 0;
@@ -1598,7 +1597,6 @@
 }
 .game-play:hover { transform: translate(-50%, calc(-50% - 1px)); }
 .game-play:active { transform: translate(-50%, -50%) scale(0.985); }
-.game-fullscreen { margin-top: var(--sp-3); }
 
 /* A React game once started: it takes over the whole window, over the site
    nav and footer (GamePlayer portals the stage to <body>). The game draws its

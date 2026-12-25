@@ -1,0 +1,27 @@
+Photos in the lion round (cut out and recoloured a little)
+
+Swiss Valais Blacknose sheep from Stackfield Farm, Camborne Show, Cornwall - July 2026, by Mutney, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0)
+https://commons.wikimedia.org/wiki/File:Swiss_Valais_Blacknose_sheep_from_Stackfield_Farm,_Camborne_Show,_Cornwall_-_July_2026.jpg
+
+Walliser Schwarznasenschaf 001 (two sheep), by Amada44, CC BY 3.0 (https://creativecommons.org/licenses/by/3.0)
+https://commons.wikimedia.org/wiki/File:Walliser_Schwarznasenschaf_001.jpg
+
+Lions (cut out and recoloured a little), from pngimg.com, no author named, CC BY-NC 4.0 (https://creativecommons.org/licenses/by-nc/4.0)
+https://pngimg.com/image/3805
+https://pngimg.com/image/3807
+https://pngimg.com/image/23281
+https://pngimg.com/image/23282
+
+Movement script
+
+FPSWalkerEnhanced, from the Unify Community Wiki, modified by Richard Fleming and again in 2026 for this game, CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0)
+The source file as used here: FPSWalkerEnhanced.cs.txt, next to this file
+
+Hand model in the starving round
+
+Hand Models for the Godot XR Tools, by DigitalN8m4r3 (Miodrag Sejic), CC0 1.0
+
+Roars in the lion round (CC0 1.0, cut short)
+
+G12-47-Lions Roaring.wav, by craigsmith, https://freesound.org/s/437980/
+Lions two.mp3, by Bidone, https://freesound.org/s/69571/

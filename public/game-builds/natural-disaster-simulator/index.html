@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Natural Disaster Simulator</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="mango.css?v=261225.175827">
+<link rel="stylesheet" href="brainrot.css?v=261225.175827">
+</head>
+<body>
+<div id="stage">
+  <canvas id="unity-canvas" tabindex="-1"></canvas>
+  <div id="rot" aria-hidden="true"></div>
+  <div id="unity-loading-bar">
+    <h1>Natural Disaster Simulator</h1>
+    <div id="track"><div id="fill"></div></div>
+    <p id="step">Loading</p>
+    <p id="build">Build 261225.175827</p>
+  </div>
+  <div id="gate" hidden>
+    <strong>Click to play</strong>
+    <span>WASD to run, hold Shift to go faster, Space to jump. Esc frees the mouse.</span>
+  </div>
+  <button id="full" type="button" hidden>Full screen</button>
+  <div id="stop" role="alert" hidden></div>
+</div>
+<script src="brainrot.js?v=261225.175827"></script>
+<script>
+(function () {
+  var VERSION = '261225.175827', EXT = '.br', PIXELS = 2.6e6;      // tools/build.sh writes the version; the website's copy has compressed files, EXT '.br'
+  var $ = function (id) { return document.getElementById(id); };
+  var stage = $('stage'), canvas = $('unity-canvas'), full = $('full'), gate = $('gate'), stop = $('stop');
+
+  // ---- what the game asks (Plugins/Mango.jslib) ----
+  var newer = false, kept = [-1, -1];
+  try { var k = JSON.parse(sessionStorage.getItem('mango-kept') || 'null'); sessionStorage.removeItem('mango-kept'); if (k) kept = [k[0] | 0, k[1] | 0]; } catch (e) {}
+  var Mango = window.Mango = {
+    clicked: false, kept: kept, version: VERSION,
+    // At every round's start: is a newer build out?
+    round: function () { fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) { t = t.trim(); if (/^[\w.-]{1,40}$/.test(t) && t !== VERSION) newer = true; }).catch(function () {}); },
+    // Before the next round: if so, load it and keep the streak. The pause lets the browser finish writing the coins.
+    next: function (streak, health) {
+      if (!newer) return false;
+      try { if (sessionStorage.getItem('mango-tried') === VERSION) return false; sessionStorage.setItem('mango-tried', VERSION); sessionStorage.setItem('mango-kept', JSON.stringify([streak, health])); } catch (e) { return false; }
+      $('step').textContent = 'A new version is out. Getting it, your streak is safe'; $('fill').style.width = '0'; $('unity-loading-bar').style.display = '';
+      if (document.exitPointerLock) document.exitPointerLock();
+      setTimeout(function () { location.reload(); }, 900); return true;
+    }
+  };
+
+  // ---- cannot run ----
+  function sorry(title, lines, button) {
+    $('unity-loading-bar').style.display = 'none'; gate.hidden = full.hidden = true; stop.hidden = false; stop.textContent = '';
+    var add = function (tag, text, to) { var e = document.createElement(tag); e.textContent = text; (to || stop).appendChild(e); return e; };
+    add('h1', title); lines.forEach(function (l) { if (Array.isArray(l)) { var ol = add('ol', ''); l.forEach(function (x) { add('li', x, ol); }); } else add('p', l); });
+    add('button', button || 'Try again').onclick = function () { location.reload(); };
+  }
+  var test = null; try { test = document.createElement('canvas').getContext('webgl2'); } catch (e) {}
+  if (!test) {
+    var fox = /Firefox|LibreWolf/i.test(navigator.userAgent), safari = /^((?!Chrome|Chromium|Android).)*Safari/i.test(navigator.userAgent);
+    sorry('WebGL is off', ['The game draws its island with WebGL 2, and this browser has it switched off. Nothing has been downloaded yet.',
+      fox ? ['Open about:config in a new tab', 'Search for webgl.disabled and set it to false', 'If a shield or fingerprinting icon shows in the address bar, allow WebGL for this site', 'Come back and try again']
+        : safari ? ['Update macOS or Safari to version 15 or later', 'Come back and try again']
+        : ['Open your browser settings and search for "graphics acceleration"', 'Turn it on and restart the browser', 'Come back and try again'],
+      'Another browser on this computer may also just work.']);
+    return;
+  }
+  var lose = test.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext();
+
+  // ---- the picture fills the window, but never with more dots than the game can draw smoothly ----
+  function size() {
+    var w = Math.max(1, stage.clientWidth), h = Math.max(1, stage.clientHeight), d = Math.min(window.devicePixelRatio || 1, 2);
+    d = Math.min(d, Math.max(.75, Math.sqrt(PIXELS / (w * h)))); w = Math.round(w * d); h = Math.round(h * d);
+    if (canvas.width !== w) canvas.width = w; if (canvas.height !== h) canvas.height = h;
+  }
+  size(); new ResizeObserver(size).observe(stage);
+
+  // ---- full screen takes the whole stage, so that the pop-ups come along ----
+  function buttons() { full.hidden = !document.fullscreenEnabled || !!document.pointerLockElement || !!document.fullscreenElement || $('unity-loading-bar').style.display !== 'none'; }
+  full.onclick = function (e) { e.stopPropagation(); stage.requestFullscreen().catch(function () {}); };
+  document.addEventListener('pointerlockchange', buttons); document.addEventListener('fullscreenchange', buttons);
+
+  // ---- a click catches the mouse; left to itself the engine only manages it on the third one ----
+  canvas.addEventListener('click', function () { if (!Mango.clicked || document.pointerLockElement) return; var p = canvas.requestPointerLock(); if (p && p.catch) p.catch(function () {}); });
+
+  // ---- load ----
+  function banner(msg, type) { if (type === 'error') sorry('The game stopped', [String(msg).slice(0, 300)]); else console.warn(msg); }
+  var url = function (f) { return 'Build/' + f + EXT + '?v=' + VERSION; };
+  var s = document.createElement('script'); s.src = 'Build/build.loader.js?v=' + VERSION;
+  s.onerror = function () { sorry('The game did not load', ['The connection dropped, or a newer version is just being put up.']); };
+  s.onload = function () {
+    createUnityInstance(canvas, { arguments: [], dataUrl: url('build.data'), frameworkUrl: url('build.framework.js'), codeUrl: url('build.wasm'), streamingAssetsUrl: 'StreamingAssets',
+      companyName: "DefaultCompany", productName: "Natural Disaster Simulator", productVersion: "0.1", showBanner: banner, matchWebGLToCanvasSize: false
+    }, function (p) { $('fill').style.width = 100 * p + '%'; }).then(function () {
+      $('unity-loading-bar').style.display = 'none'; gate.hidden = false; gate.querySelector('strong').textContent = kept[0] > 0 ? 'Updated. Click to go on, streak ' + kept[0] : 'Click to play'; buttons();
+      try { sessionStorage.removeItem('mango-tried'); } catch (e) {}
+      if (window.Rot) Rot.load('?v=' + VERSION);
+      var go = function (e) { if (e.target === full) return; document.removeEventListener('mousedown', go, true); gate.hidden = true; Mango.clicked = true; canvas.focus(); };
+      document.addEventListener('mousedown', go, true);
+    }).catch(function (m) { sorry('The game did not start', [String(m).slice(0, 300)]); });
+  };
+  document.body.appendChild(s);
+})();
+</script>
+</body>
+</html>
