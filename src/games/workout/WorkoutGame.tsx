@@ -58,7 +58,8 @@ import {
   treeNode,
   treeReady,
 } from './engine';
-import { music, sfx, shutdown, TEMPO_NOTICE_MS, wake } from './audio';
+import { music, sfx, shutdown, tempoNotice, wake } from './audio';
+import { atBeach } from './MeetBackdrop';
 import type { BeatClock, MusicClock } from './audio';
 import {
   ACTIVE_MS,
@@ -384,13 +385,23 @@ function Game({ siteMusic, onDisplaced, onStale }: { siteMusic: boolean; onDispl
     return ck;
   }, []);
 
+  /** After a meet the metronome picks up the music's beat, so the song never skips. */
+  const rejoin = useCallback((beat: number) => {
+    clock.current = { ...clock.current, ...pending.current?.next, t0: beat, id: clock.current.id + 1 };
+    pending.current = null;
+    lastBeat.current = -1e9;
+  }, []);
+
   /** Back to the plain beat at once, with no Drop Set and no hot robot. */
   const cancelFever = useCallback(() => {
+    /* The music may have written a beat of a Drop Set that's only just due. */
+    const due = pending.current !== null;
     pending.current = null;
     pump.current = 0;
     dropStart.current = 0;
     dropEnd.current = 0;
-    if (clock.current.drop) clock.current = { t0: performance.now(), period: BEAT_MS, id: clock.current.id + 1, drop: false };
+    const ck = clock.current;
+    if (ck.drop || due) clock.current = { t0: music.beat() ?? (ck.drop ? performance.now() : ck.t0), period: BEAT_MS, id: ck.id + 1, drop: false };
     lastBeat.current = -1e9;
     setDropOn(false);
     setHot(null);
@@ -441,7 +452,7 @@ function Game({ siteMusic, onDisplaced, onStale }: { siteMusic: boolean; onDispl
           const ck = clock.current;
           const t = performance.now();
           /* The next beat the music hasn't written yet. */
-          const anchor = nextBeat(ck, t + TEMPO_NOTICE_MS);
+          const anchor = nextBeat(ck, t + tempoNotice());
           startDrop(cur, anchor);
         }
       }
@@ -815,7 +826,7 @@ function Game({ siteMusic, onDisplaced, onStale }: { siteMusic: boolean; onDispl
   }, [musicLevel]);
   useEffect(() => {
     if (!musicOn) return;
-    const start = () => music.start(musicClock, () => sRef.current.streak);
+    const start = () => music.start(musicClock, () => sRef.current.streak, rejoin);
     if (gestured.current) start();
     else {
       const first = () => {
@@ -832,6 +843,11 @@ function Game({ siteMusic, onDisplaced, onStale }: { siteMusic: boolean; onDispl
     }
     return () => music.stop();
   }, [musicOn]);
+  /* The beach meet has its own instruments: load them once he can enter it. */
+  const beachNext = meetOpen(s) && atBeach(s.meet);
+  useEffect(() => {
+    music.expect(beachNext ? 'console90s' : null);
+  }, [beachNext]);
 
   /* ---------- Buying ---------- */
 

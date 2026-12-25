@@ -5,7 +5,8 @@ import { battleResult, judgeLights, meetName, PERKS, pressMeter, tapesUnlocked }
 import type { Side, Throw, Tier } from './battle';
 import { AMBER, AMMONIA_CRED, applyCred, UGLY_COST, egoTier, foeLift, foePick, GRIND_MS, GRIND_MS_GRIP, GRIND_NEED, SALTS_SWEEP, SALTS_ZONE, startCredFor, STIPS, stipsFor, uglyCred, foeThrow, handsPick, randomThrow, PLAYER, resolve, sweepFor, zoneWidthFor, rivalFor, rps, START_CRED, THROWS, TIERS, tierWeights } from './battle';
 import { music, sfx } from './audio';
-import { MeetBackdrop } from './MeetBackdrop';
+import type { Scene } from './meetTune';
+import { MeetBackdrop, atBeach } from './MeetBackdrop';
 import { ChadSprite, RivalSprite } from './RivalSprite';
 import type { Rival } from './battle';
 import { keyedRandom, markFor } from './dailyRival';
@@ -35,6 +36,8 @@ type Props = {
 
 type Phase = 'rules' | 'intro' | 'grind' | 'throw' | 'reveal' | 'choose' | 'foePick' | 'lift' | 'judged' | 'foeLift' | 'outcome' | 'done';
 type Cred = Record<Side, number>;
+/* What the music plays in each phase (meetTune.ts). */
+const SCENE: Record<Phase, Scene> = { rules: 'vs', intro: 'vs', throw: 'riff', reveal: 'riff', choose: 'low', foePick: 'low', lift: 'drone', grind: 'roll', judged: 'held', foeLift: 'held', outcome: 'theme', done: 'end' };
 const PLACE = ['No place', '1st place', '2nd place', '3rd place'];
 const THROW_NAME: Record<Throw, string> = { rock: 'Rock', paper: 'Paper', scissors: 'Scissors' };
 const INTRO_MS = 1900;
@@ -140,15 +143,20 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
   };
 
   /* ---------- Music ---------- */
-  /* The meet tune: light on the VS screen, the full band for the battle, quiet over the scorecard. Once either
-     Cred bar turns red it speeds up, and stays that way to the end, even if the Cred comes back. */
+  /* The music plays the fight: the phase, the round, who has more Cred. Once either Cred bar turns red it speeds
+     up, and stays that way to the end, even if the Cred comes back. */
   const rushed = useRef(false);
   const fighting = phase !== 'rules' && phase !== 'intro' && phase !== 'done';
   if (fighting && Math.min(cred.you, cred.foe) <= LOW_CRED * startCred) rushed.current = true;
   const rush = fighting && rushed.current;
+  const scene = phase === 'outcome' && Math.min(cred.you, cred.foe) <= 0 ? 'ko' : SCENE[phase];
+  const ahead = Math.sign(cred.you - cred.foe);
+  const won = cred.foe <= 0;
+  /* The Daily is at the home gym, so it keeps the usual instruments. */
+  const kit = !exhibition && atBeach(s.meet) ? 'console90s' : undefined;
   useEffect(() => {
-    music.meet({ level: fighting ? 12 : phase === 'done' ? 0 : 3, rush });
-  }, [fighting, phase === 'done', rush]);
+    music.meet({ scene, round, ahead, rush, won, kit });
+  }, [scene, round, ahead, rush, won, kit]);
   useEffect(() => () => music.meet(null), []);
 
   /* ---------- Intro: the VS screen ---------- */

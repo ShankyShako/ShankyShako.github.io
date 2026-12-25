@@ -1,10 +1,13 @@
-/* Every sound is synthesized here with WebAudio: no files, no licences. The
+/* The sound effects are synthesized here with WebAudio. The music is too, until
+   its samples are loaded (sampler.ts, credits in samples/README.txt). The
    context is made on the first sound after the player turns sound on (that
    click is the user gesture browsers want). */
 
-import { release } from './band';
-import { conductor, gymTap } from './gymTune';
-import { meetTap } from './meetTune';
+import { fallOut, release } from './band';
+import { best, load, unload } from './sampler';
+import type { Sampled } from './sampler';
+import { conductor, play } from './song';
+import type { Fight, Kits, Plan } from './song';
 
 let ctx: AudioContext | null = null;
 
@@ -271,13 +274,13 @@ export type BeatClock = { t0: number; period: number; id: number; drop: boolean 
     The game swaps clocks a little after that beat, once its taps are in; the
     music has to know before it, to write that beat at the new speed. */
 export type MusicClock = BeatClock & { next?: Omit<BeatClock, 'id'> };
-const sameClock = (a: Omit<BeatClock, 'id'>, b?: Omit<BeatClock, 'id'>) => !!b && a.t0 === b.t0 && a.period === b.period;
 
 /* ---------- The music ----------
-   Two tunes, one band (band.ts). In the gym, gymTune.ts stays on the rep
-   metronome: the kick lands exactly on each beat, so the music itself is a
-   timing cue. In a meet, meetTune.ts takes over on its own clock, and speeds
-   up when a fighter is nearly out of cred. */
+   One song for the whole game (song.ts), one beat after another without a
+   break. In the gym the beats are the rep metronome's: the kick lands exactly
+   on each one, so the music itself is a timing cue. In a meet the music keeps
+   its own beat, faster once a fighter is nearly out of cred, and the
+   metronome picks it up again from there afterwards. */
 
 /** Full is loud enough to carry with the dings still reading over it; low sits about 8 dB under that, in the background. */
 const MUSIC_GAIN = { low: 0.045, full: 0.11 };
@@ -285,91 +288,103 @@ let volume = MUSIC_GAIN.low;
 
 let timer = 0;
 let master: GainNode | null = null;
-/** How a meet sounds: `level` brings in the band like a streak does, `rush` is the fast version. */
-export type MeetMusic = { level: number; rush: boolean };
-let fight: MeetMusic | null = null;
+let fight: Fight | null = null;
 const FIGHT_MS = { calm: 1000, rush: 800 };
-/** How far ahead beats are scheduled. A tempo change needs to be known this long before its beat, plus one tick. */
+/** How far ahead beats are scheduled, on top of what the speakers add (Bluetooth ones take 200 ms and more). */
 const AHEAD_MS = 250;
 const TICK_MS = 50;
-export const TEMPO_NOTICE_MS = AHEAD_MS + TICK_MS;
+const latency = (c: AudioContext) => (c.outputLatency || 0) + (c.baseLatency || 0);
+const ahead = () => AHEAD_MS + (ctx ? Math.min(500, latency(ctx) * 1000) : 0);
+/** A tempo change needs to be known this long before its beat. */
+export const tempoNotice = () => ahead() + TICK_MS;
+
+/** The song's place outlives a stop: turned off and on, it carries on from there. */
+const song = conductor();
+/** When the next beat that isn't written yet falls, and the last one that is. */
+let upcoming: number | null = null;
+let written: Plan | null = null;
+let writtenAt = 0;
+/** The first beat of the clock that comes after `last`, by its new tempo if that has begun by then. */
+const beatAfter = (last: number, ck: MusicClock): [number, Omit<BeatClock, 'id'>] => {
+  const on = (c: Omit<BeatClock, 'id'>) => c.t0 + Math.ceil((last + c.period / 2 - c.t0) / c.period) * c.period;
+  const beat = on(ck);
+  return ck.next && beat >= ck.next.t0 - 1 ? [Math.max(ck.next.t0, on(ck.next)), ck.next] : [beat, ck];
+};
+let handBack: (beat: number) => void = () => {};
+/** The best set of instruments loaded so far for each tune. */
+const kits = (): Kits => ({ gym: best('soundfont'), meet: best(fight?.kit ?? 'soundfont') });
+/** The set for a meet he can enter next, if it isn't the usual one. */
+let expected: Sampled | null = null;
+/** Loads what the fight, or the next one, is played on, but only while the music is on. */
+const fetchKit = () => { const kit = fight?.kit ?? expected; if (timer && ctx && kit) void load(ctx, kit); };
 
 export const music = {
-  /** A meet's music, or null for the gym's. */
-  meet(m: MeetMusic | null) {
-    fight = m;
+  /** The fight the music follows, or null for the gym. */
+  meet(f: Fight | null) {
+    const over = fight && !f, begins = !fight && f;
+    fight = f;
+    if (begins) fetchKit();
+    if (over && upcoming !== null) handBack(upcoming);
+  },
+  /** The next beat still to be written (performance.now() time), or null while the music is off. */
+  beat: () => upcoming,
+  /** A meet with its own instruments is open (null: it isn't): loads them now, or once the music starts. */
+  expect(kit: Sampled | null) {
+    expected = kit;
+    fetchKit();
   },
   /** Sets how loud the tune plays, gliding there if it's already running. */
   level(l: 'low' | 'full') {
     volume = MUSIC_GAIN[l];
     if (master && ctx) master.gain.setTargetAtTime(volume, ctx.currentTime, 0.08);
   },
-  /** Starts the loop on the beat clock (times are performance.now()). */
-  start(clock: () => MusicClock, streak: () => number) {
+  /** Starts the loop on the beat clock (times are performance.now()). After a meet, `back` gets the beat the clock has to carry on from. */
+  start(clock: () => MusicClock, streak: () => number, back: (beat: number) => void) {
     const c = ac();
     if (!c || timer) return;
     master = c.createGain();
     master.gain.value = volume;
     master.connect(c.destination);
     const out = master;
-    let cur: Omit<BeatClock, 'id'> = clock();
-    /* The last gym beat written, so a re-anchored clock never writes it twice. */
-    let last = -Infinity;
-    let k = Math.ceil((performance.now() - cur.t0) / cur.period);
-    let part = conductor();
-    /* The meet's own clock: when its next beat falls, and which one it is. */
-    let bout: { next: number; k: number; rush: boolean } | null = null;
+    handBack = back;
     /* Scheduled early by the output latency, so the kick is heard on the beat.
        A beat that can't be on time any more is skipped: null. */
     const when = (beat: number, now: number) => {
-      const at = c.currentTime + (beat - now) / 1000 - (c.outputLatency || 0) - (c.baseLatency || 0);
+      const at = c.currentTime + (beat - now) / 1000 - latency(c);
       return c.state === 'running' && at >= c.currentTime - 0.005 ? Math.max(at, c.currentTime) : null;
     };
+    void load(c, 'soundfont');
+    let was = streak();
+    written = null;
     timer = window.setInterval(() => {
       const now = performance.now();
       const ck = clock();
-      if (!sameClock(cur, ck) && !sameClock(cur, ck.next)) {
-        cur = ck;
-        k = Math.ceil((Math.max(now, last + cur.period / 2) - cur.t0) / cur.period);
-      }
-      if (fight) {
-        bout ??= { next: cur.t0 + k * cur.period, k: 0, rush: false };
-        /* The fast version opens at the top, on the next beat. */
-        if (fight.rush && !bout.rush) bout.k = 0;
-        bout.rush = fight.rush;
-        const period = fight.rush ? FIGHT_MS.rush : FIGHT_MS.calm;
-        while (bout.next < now + AHEAD_MS) {
-          const at = when(bout.next, now);
-          if (at !== null) meetTap(c, out, at, bout.k++, fight.level, period, fight.rush);
-          bout.next += period;
-        }
-        return;
-      }
-      if (bout) {
-        /* Back in the gym: the tune starts over on the first beat not yet scheduled. */
-        k = Math.ceil((now + AHEAD_MS - cur.t0) / cur.period);
-        bout = null;
-        part = conductor();
-      }
-      while (cur.t0 + k * cur.period < now + AHEAD_MS) {
-        /* The beat where the tempo changes already belongs to the new clock. */
-        if (ck.next && !sameClock(cur, ck.next) && cur.t0 + k * cur.period >= ck.next.t0 - 1) {
-          cur = ck.next;
-          k = 0;
-        }
-        last = cur.t0 + k * cur.period;
-        const at = when(last, now);
-        if (at !== null) {
-          const n = streak();
-          gymTap(c, out, at, part(n, cur.drop), n, cur.period, cur.drop);
-        }
-        k++;
+      const n = streak();
+      /* The streak broke: the band falls out now, mid-beat, and only the drums and bass carry on. */
+      if (n < was && was >= 3 && !fight && written?.gym && !written.gym.only) fallOut(c, out, c.currentTime);
+      was = n;
+      if (upcoming === null) writtenAt = now - ck.period / 2;
+      for (;;) {
+        /* The beat where the tempo changes already belongs to the new clock. Worked out afresh every time: a Perfect can still
+           push the end of a Drop Set back after its beat is written. */
+        const [beat, cur] = beatAfter(writtenAt, ck);
+        if (upcoming === null || !fight || !written?.meet) upcoming = beat;
+        if (upcoming >= now + ahead()) break;
+        /* A skipped beat still counts, so the song is always where it should be. */
+        written = song({ streak: n, drop: cur.drop, fight, kits: kits() });
+        const period = fight && written.meet ? (written.meet.rush ? FIGHT_MS.rush : FIGHT_MS.calm) : cur.period;
+        const at = when(upcoming, now);
+        if (at !== null) play(c, out, at, period, written);
+        writtenAt = upcoming;
+        upcoming += period;
       }
     }, TICK_MS);
+    fetchKit();
   },
   stop() {
     window.clearInterval(timer);
     timer = 0;
+    upcoming = null;
     if (master && ctx) {
       master.gain.setTargetAtTime(0, ctx.currentTime, 0.05);
       const m = master;
@@ -385,6 +400,7 @@ export const music = {
 /** Close the audio context when the game unmounts, so leaving the page frees it. */
 export function shutdown() {
   music.stop();
+  unload();
   const c = ctx;
   ctx = null;
   if (c && c.state !== 'closed') void c.close().catch(() => {});

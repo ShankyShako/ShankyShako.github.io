@@ -494,6 +494,9 @@ const OPEN: Venue = { art: ROOFTOP, rail: rail('#6a6472', GOLD), tint: '#0e0d18'
 const TONES = ['#5a4b4c', '#4a4c5b', '#574f42'];
 const TONES_BACK = ['#6d5d5c', '#5c5f6e', '#6a6152'];
 
+/** The beach meet: it has its own set of instruments (sampler.ts). */
+export const atBeach = (meet: number | null) => meet !== null && VENUES[meet]?.art === BEACH;
+
 /** The venue for meet `i`, or the home gym for the Daily (`null`). */
 export function MeetBackdrop({ meet }: { meet: number | null }) {
   const { h, m, sky } = useLocalTime();
