@@ -42,7 +42,7 @@
     busy = true;
     send({ name: v }).then(function (a) {
       busy = false; if (!open) return;
-      if (a.refused) { say.textContent = 'Not those three. Try others.'; input.value = ''; input.focus(); return; }
+      if (a.refused) { say.textContent = 'Nice try, choose another combo.'; input.value = ''; input.focus(); return; }
       saved = true; form.lastElementChild.hidden = true; say.textContent = a.name + ' is on the board' + (a.bestRank ? ', in ' + nth(a.bestRank) + ' place.' : '.'); setTimeout(close, 1800);
     }).catch(function () { busy = false; if (open) say.textContent = 'The board did not answer. Try again, or skip.'; });
   }

@@ -90,7 +90,7 @@ function Letters({ name, onSaved }: { name: string | null; onSaved: (me: Me) => 
     setBusy(true);
     const answer = await post({ id, name: value });
     setBusy(false);
-    if (answer === 'refused') setNote('Not those three. Try others.');
+    if (answer === 'refused') setNote('Nice try, choose another combo.');
     else if (!answer) setNote('The boards did not answer. Try again in a moment.');
     else { setOpen(false); onSaved(answer); }
   };
