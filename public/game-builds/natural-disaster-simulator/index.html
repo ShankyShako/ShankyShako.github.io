@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Natural Disaster Simulator</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="mango.css?v=261225.175827">
-<link rel="stylesheet" href="brainrot.css?v=261225.175827">
+<link rel="stylesheet" href="mango.css?v=261225.191149">
+<link rel="stylesheet" href="brainrot.css?v=261225.191149">
 </head>
 <body>
 <div id="stage">
@@ -16,19 +16,28 @@
     <h1>Natural Disaster Simulator</h1>
     <div id="track"><div id="fill"></div></div>
     <p id="step">Loading</p>
-    <p id="build">Build 261225.175827</p>
+    <p id="build">Build 261225.191149</p>
   </div>
   <div id="gate" hidden>
     <strong>Click to play</strong>
     <span>WASD to run, hold Shift to go faster, Space to jump. Esc frees the mouse.</span>
   </div>
+  <form id="board" autocomplete="off" hidden>
+    <p id="board-say" role="status"></p>
+    <div>
+      <input id="board-name" type="text" maxlength="3" spellcheck="false" autocapitalize="characters" aria-label="Three letters">
+      <button type="submit">Save</button>
+      <button id="board-skip" type="button">Skip</button>
+    </div>
+  </form>
   <button id="full" type="button" hidden>Full screen</button>
   <div id="stop" role="alert" hidden></div>
 </div>
-<script src="brainrot.js?v=261225.175827"></script>
+<script src="brainrot.js?v=261225.191149"></script>
+<script src="board.js?v=261225.191149"></script>
 <script>
 (function () {
-  var VERSION = '261225.175827', EXT = '.br', PIXELS = 2.6e6;      // tools/build.sh writes the version; the website's copy has compressed files, EXT '.br'
+  var VERSION = '261225.191149', EXT = '.br', PIXELS = 2.6e6;      // tools/build.sh writes the version; the website's copy has compressed files, EXT '.br'
   var $ = function (id) { return document.getElementById(id); };
   var stage = $('stage'), canvas = $('unity-canvas'), full = $('full'), gate = $('gate'), stop = $('stop');
 

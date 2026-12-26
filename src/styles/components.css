@@ -1628,7 +1628,38 @@ html.has-game-takeover body { overflow: hidden; overscroll-behavior: none; }
   letter-spacing: 0.06em;
 }
 
+/* The boards under Natural Disaster Simulator */
+.game-scores { margin-top: var(--sp-5); }
+.game-scores h2 { margin: 0 0 var(--sp-3); font-size: 1.25rem; }
+.game-scores-note { max-width: var(--measure); margin: 0 0 var(--sp-3); color: var(--text-soft); line-height: 1.65; }
+.score-boards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-5); max-width: 44rem; margin-bottom: var(--sp-4); }
+.score-board { align-self: start; width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.score-board caption { padding-bottom: var(--sp-2); color: var(--text-muted); font-size: 0.9rem; text-align: left; }
+.score-board tbody td { padding: 0.4rem 0.6rem; border-top: 1px solid var(--border); color: var(--text-soft); }
+.score-board tbody td:first-child { width: 3rem; color: var(--text-faint); }
+.score-board tbody td:nth-child(2) { color: var(--text-light); font-weight: 600; letter-spacing: 0.08em; }
+.score-board tbody td:nth-child(2) span { color: var(--accent); font-size: 0.8125rem; font-weight: 400; letter-spacing: 0; }
+.score-board tbody td:last-child { text-align: right; }
+.score-board .is-me td { background: var(--surface-hover); }
+.score-board .is-below td { border-top: 2px solid var(--border-strong); }
+.score-letters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); }
+.score-letters label { color: var(--text-muted); font-size: 0.9rem; }
+.score-letters input {
+  width: 6.5rem;
+  padding: 0.55rem 0.6rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--text-light);
+  font: 600 1.05rem/1.4 var(--font-ui);
+  letter-spacing: 0.25em;
+  text-align: center;
+}
+.score-letters input:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px var(--accent-soft); }
+.score-letters p { flex-basis: 100%; min-height: 1.5em; margin: 0; color: var(--text-muted); font-size: 0.9rem; }
+
 @media (max-width: 560px) {
+  .score-boards { grid-template-columns: 1fr; }
   .games-grid { grid-template-columns: 1fr; gap: var(--sp-4); }
   .game-info { padding: 0.9rem 1rem 1rem; }
 }

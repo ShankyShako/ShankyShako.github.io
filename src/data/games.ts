@@ -22,6 +22,8 @@ export type Game = {
   /** Keyboard and mouse only: phones get a note instead of the game. */
   desktopOnly?: boolean;
   controls?: string;
+  /** Has the boards of api/scores.ts under it. */
+  scores?: boolean;
   /** A text file with the credits other people's work asks for. */
   credits?: string;
   /** Paragraphs on the game's page. */
@@ -49,7 +51,7 @@ export const games: Game[] = [
   {
     slug: 'natural-disaster-simulator',
     title: 'Natural Disaster Simulator',
-    pitch: 'First-person survival on a small island. Eleven disasters, about 12 seconds each, from a flood to Black Friday.',
+    pitch: 'First-person survival on a small island. Thirteen disasters, about 12 seconds each, from a flood to Black Friday.',
     engine: 'Unity',
     year: 2021,
     status: 'playable',
@@ -58,11 +60,12 @@ export const games: Game[] = [
     alt: 'First-person view of a twister tearing up a small fenced island',
     desktopOnly: true,
     controls: 'WASD to move, Shift to run, Space to jump, mouse to look',
+    scores: true,
     credits: '/game-builds/natural-disaster-simulator/StreamingAssets/credits.txt',
     about: [
-      'A round lasts about 12 seconds, and the game picks the disaster. Climb out of the flood, get behind a stone before the tsunami lands, lure lightning onto the masts, or eat three dumplings before you starve. Not all of them are natural disasters.',
-      'Every round you survive earns a coin and adds to your streak, and the disasters speed up as the streak grows. Coins buy things on Black Friday: water wings for the next flood, a hard hat for the next moonfall, or a monocle that does nothing. Coins and your best streak save in your browser.',
-      'I made it in Unity in 2021 with three disasters: a flood, a tsunami and acid rain. In this browser version the flood and the tsunami are rebuilt, and the other nine disasters are new. The first play downloads about 31 MB.',
+      'A round lasts about 12 seconds, and the game picks the disaster. Climb out of the flood, get behind a stone before the tsunami lands, lure lightning onto the masts, jump the wildfire where it burns low, or eat three dumplings before you starve. Not all of them are natural disasters.',
+      'Every round you survive earns a coin and adds to your streak, and the disasters speed up as the streak grows. Coins buy things on Black Friday: water wings for the next flood, a hard hat for the next moonfall, or a monocle that does nothing. Coins and your best streak save in your browser. Survive two rounds in a row and you can sign the high scores with three letters.',
+      'I made it in Unity in 2021 with three disasters: a flood, a tsunami and acid rain. In this browser version the flood and the tsunami are rebuilt, and the other eleven disasters are new. The first play downloads about 32 MB.',
     ],
   },
 ];

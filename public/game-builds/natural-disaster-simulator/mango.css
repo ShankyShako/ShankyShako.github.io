@@ -2,7 +2,7 @@
 html, body { height: 100%; background: #0d1412; color: #f4efe2; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; overflow: hidden; }
 [hidden] { display: none !important; }
 #stage { position: fixed; inset: 0; background: #0d1412; overflow: hidden; }
-#unity-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
+#unity-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; cursor: default !important; }
 #unity-loading-bar, #stop { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; padding: 0 max(24px, 12vw); background: #0d1412; }
 #unity-loading-bar h1, #stop h1 { font-size: clamp(26px, 4.4vw, 46px); line-height: 1.15; font-weight: 700; letter-spacing: -.02em; text-wrap: balance; }
 #track { height: 6px; margin: 26px 0 12px; max-width: 520px; border-radius: 3px; background: #26322d; overflow: hidden; }
@@ -20,5 +20,13 @@ html, body { height: 100%; background: #0d1412; color: #f4efe2; font: 16px/1.5 s
 #stop ol { padding-left: 1.3em; }
 #stop button { align-self: flex-start; margin-top: 24px; background: #ffb52e; color: #1b1406; }
 #stop button:hover { background: #ffc659; }
+#board { position: absolute; left: 0; right: 0; bottom: 4%; display: flex; flex-direction: column; align-items: center; gap: max(6px, 1.4vh); padding: 0 16px; text-align: center; font-size: clamp(14px, 2.6vh, 20px); }
+#board div { display: flex; gap: .5em; align-items: stretch; }
+#board input, #board button { font: inherit; font-weight: 700; height: 2.5em; border: 0; border-radius: 6px; }
+#board input { width: 6em; text-align: center; text-transform: uppercase; font-size: 1.15em; height: auto; letter-spacing: .3em; text-indent: .3em; background: #f4efe2; color: #14201b; caret-color: #b06a00; }
+#board button { padding: 0 1.1em; background: #ffb52e; color: #1b1406; cursor: pointer; }
+#board button:hover { background: #ffc659; }
+#board #board-skip { background: #2b3833; color: #f4efe2; }
+#board #board-skip:hover { background: #3a4943; }
 :focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 #unity-canvas:focus-visible { outline: none; }

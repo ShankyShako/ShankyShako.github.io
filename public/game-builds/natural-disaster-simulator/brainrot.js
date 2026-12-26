@@ -2,7 +2,7 @@
    They lie on a grid of 16 x 9: at least OPEN of it always stays free, and the clock at the top middle is never covered. */
 (function () {
   var W = 16, H = 9, OPEN = .2, FLIPS = ['July 4th', 'Minisode 5', 'Alex & Friend: Minisode 1', 'Re-animating my miiverse posts', 'Minisode 4: the test', 'Alex & Friends: Minisode 2', 'Alex & Friends: Minisode 3', 'Steve VS Chicken', "I'm sorry to interrupt but you need to know news"];
-  var box = document.getElementById('rot'), pops = [], on = false, born = 0, count = 0, timers = [], loop = 0, films = [], deck = [], last = 0;
+  var box = document.getElementById('rot'), pops = [], on = false, born = 0, count = 0, timers = [], loop = 0, films = [], deck = [], last = 0, arrow = null, ax = .5, ay = .5;
 
   // ---- what is on them: [width, height] in 1/9 of the window's height, bar text, bar colour, inside ----
   var ADS = [
@@ -66,6 +66,16 @@
     return best;
   }
 
+  // ---- the pointer: the browser hides its own while the mouse is caught, so this page draws one that moves with the same hand that turns the view ----
+  function point() { if (arrow) { arrow.style.left = ax * 100 + '%'; arrow.style.top = ay * 100 + '%'; arrow.hidden = !document.pointerLockElement; } }
+  document.addEventListener('mousemove', function (e) {
+    var r = box.getBoundingClientRect(); if (!r.width) return;
+    if (document.pointerLockElement) { ax += e.movementX / r.width; ay += e.movementY / r.height; } else { ax = (e.clientX - r.left) / r.width; ay = (e.clientY - r.top) / r.height; }
+    ax = Math.min(.995, Math.max(0, ax)); ay = Math.min(.99, Math.max(0, ay)); point();
+  }, true);
+  document.addEventListener('pointerlockchange', point);
+  function hand() { arrow = document.createElement('div'); arrow.className = 'arrow'; arrow.innerHTML = '<svg viewBox="0 0 24 34"><path d="M2 2v25l6-5.5 4.4 10.3 4.6-2-4.4-10H21z" fill="#fff" stroke="#000" stroke-width="2.2" stroke-linejoin="round"/></svg>'; box.append(arrow); point(); }
+
   // ---- one pop-up ----
   function next() { if (!deck.length) { deck = ADS.map(function (a) { return a; }).concat(DRAWN, FLIPS.map(function (f, i) { return [i, f, ['#1c1c1c', '#1d4fd7', '#0b6b45'][i % 3]]; })); for (var i = deck.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = deck[i]; deck[i] = deck[j]; deck[j] = t; } } return deck.pop(); }
   function open(at) {
@@ -82,21 +92,23 @@
   window.Rot = {
     // the Flipnotes, once the game itself is there
     load: function (v) { FLIPS.forEach(function (_, i) { var f = document.createElement('video'); f.muted = f.loop = f.playsInline = true; f.preload = 'auto'; f.src = 'clips/flip' + (i + 1) + '.mp4' + v; films[i] = f; }); },
-    begin: function () { this.clear(); on = true; born = performance.now(); films.forEach(function (f) { var p = f.play(); if (p) p.catch(function () {}); }); loop = requestAnimationFrame(frame); },
+    begin: function () { this.clear(); on = true; ax = ay = .5; hand(); born = performance.now(); films.forEach(function (f) { var p = f.play(); if (p) p.catch(function () {}); }); loop = requestAnimationFrame(frame); },
     pop: function () { if (on) open(); },
-    // at a share of the window from the top left: 0 nothing there, 1 its X jumped to the other side, 2 it is shut
+    // at a share of the window from the top left (x under 0: where the drawn pointer is): 0 nothing there, 1 its X jumped to the other side, 2 it is shut
     click: function (x, y) {
+      if (x < 0) { x = ax; y = ay; } if (arrow) { arrow.classList.remove('press'); void arrow.offsetWidth; arrow.classList.add('press'); }
       for (var i = pops.length - 1; on && i >= 0; i--) { var p = pops[i]; if (x < p.x || x > p.x + p.w || y < p.y || y > p.y + p.h) continue; if (p.shy) { shut(p); return 2; } p.shy = 1; p.e.classList.toggle('left'); p.e.classList.remove('shy'); void p.e.offsetWidth; p.e.classList.add('shy'); return 1; }
       return 0;
     },
-    won: function () { var all = pops.slice().reverse(), step = Math.min(90, 1100 / Math.max(1, all.length)); all.forEach(function (p, i) { later(function () { shut(p); }, 120 + i * step); }); },
+    won: function () { if (arrow) arrow.remove(); arrow = null; var all = pops.slice().reverse(), step = Math.min(90, 1100 / Math.max(1, all.length)); all.forEach(function (p, i) { later(function () { shut(p); }, 120 + i * step); }); },
     // the clock is out: the whole window fills up
     full: function () {
+      if (arrow) arrow.remove(); arrow = null;
       var a = box.clientWidth / Math.max(1, box.clientHeight), spots = []; for (var y = 0; y < 5; y++) for (var x = 0; x < 6; x++) spots.push({ x: x / 6 - .02 + (y % 2) * .015, y: y / 5 - .015, w: Math.max(1 / 6 + .05, 3.6 / 9 / a), h: .235 });
       spots.sort(function () { return Math.random() - .5; }).forEach(function (s, i) { later(function () { open(s); }, i * 28); });
     },
     dark: function () { box.className = 'dark'; later(function () { Rot.clear(); }, 1100); },
-    clear: function () { on = false; cancelAnimationFrame(loop); timers.forEach(clearTimeout); timers = []; pops = []; box.textContent = ''; box.className = ''; films.forEach(function (f) { f.pause(); }); },
-    state: function () { return { on: on, open: +free().toFixed(3), now: pops.length, count: count }; }
+    clear: function () { on = false; cancelAnimationFrame(loop); timers.forEach(clearTimeout); timers = []; pops = []; arrow = null; box.textContent = ''; box.className = ''; films.forEach(function (f) { f.pause(); }); },
+    state: function () { return { on: on, open: +free().toFixed(3), now: pops.length, count: count, at: [+ax.toFixed(3), +ay.toFixed(3)], arrow: !!arrow && !arrow.hidden }; }
   };
 })();

@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router-dom';
 import { gameBySlug } from '../data/games';
 import type { Game } from '../data/games';
 import { gameComponents } from '../games/registry';
+import { GameScores } from '../components/GameScores';
 import { useAudio } from '../context/AudioContext';
 import { isMirror } from '../lib/originProbe';
 import { GameArt, gameStatus } from './Games';
@@ -163,6 +164,7 @@ export function GamePlayer() {
   return (
     <>
       {full ? [stage, head] : [head, stage]}
+      {g.scores && !isMirror() && <GameScores />}
 
       <div className="game-about">
         {g.about.map((p) => (

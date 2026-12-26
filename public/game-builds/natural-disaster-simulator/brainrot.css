@@ -4,6 +4,10 @@
 .pop { position: absolute; display: flex; flex-direction: column; background: #fff; color: #161616; border: .12em solid #14213f; box-shadow: .22em .28em 0 rgba(0, 0, 0, .38); overflow: hidden; line-height: 1.28; animation: rot-in .16s cubic-bezier(.2, 1.5, .5, 1) both; contain: layout paint; }
 .pop.out { animation: rot-out .14s ease-in both; }
 .pop.shy { animation: rot-shy .22s linear; }
+#rot .arrow { position: absolute; z-index: 2; width: 3.6vh; min-width: 24px; margin: -.3vh 0 0 -.3vh; filter: drop-shadow(.25vh .35vh 0 rgba(0, 0, 0, .35)); }
+#rot .arrow svg { display: block; width: 100%; transform-origin: 8% 6%; }
+#rot .arrow.press svg { animation: rot-press .14s ease-out; }
+@keyframes rot-press { 40% { transform: scale(.78); } }
 @keyframes rot-in { from { transform: scale(.35); opacity: 0; } }
 @keyframes rot-out { to { transform: scale(1.12); opacity: 0; } }
 @keyframes rot-shy { 25% { transform: translateX(-.7em); } 60% { transform: translateX(.7em); } }
