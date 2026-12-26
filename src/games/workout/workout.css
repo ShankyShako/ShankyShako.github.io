@@ -2099,6 +2099,8 @@
 .wk-score .wk-place.is-p1 { color: var(--wk-gold); -webkit-text-stroke: 3px var(--wk-line); paint-order: stroke fill; text-shadow: 0 4px 0 var(--wk-line); }
 .wk-score .wk-place.is-p0 { color: var(--wk-buy); }
 .wk-score-verdict { margin: 0; color: var(--wk-muted-ink); font-size: 0.9375rem; font-weight: 600; }
+/* A win: CHAD takes the rival's shoes. */
+.wk-steal { display: block; align-self: stretch; height: auto; aspect-ratio: 1040 / 720; margin: 0 16px; border: 2.5px solid var(--wk-line); border-radius: 8px; background: #fffaf0; }
 /* The podium: ink-outlined steps, CHAD standing on his. */
 .wk-score .wk-podium { display: flex; align-items: flex-end; justify-content: center; height: 176px; }
 .wk-score .wk-step {

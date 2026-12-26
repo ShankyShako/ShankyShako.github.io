@@ -12,7 +12,7 @@ const PARTS = ['shirt', 'shorts', 'plates'] as const;
 
 /* A tint as a colour matrix: each channel of the grey shading layer is
    multiplied by the tint's, so the part's main tone becomes the tint. */
-function matrix(hex: string) {
+export function matrix(hex: string) {
   const n = parseInt(hex.slice(1), 16);
   const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((c) => (c / 255).toFixed(3));
   return `${r} 0 0 0 0 0 ${g} 0 0 0 0 0 ${b} 0 0 0 0 0 1 0`;

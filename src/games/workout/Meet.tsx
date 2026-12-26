@@ -8,6 +8,7 @@ import { music, sfx } from './audio';
 import type { Scene } from './meetTune';
 import { MeetBackdrop, atBeach } from './MeetBackdrop';
 import { ChadSprite, RivalSprite } from './RivalSprite';
+import { StealArt, useSteal } from './StealArt';
 import type { Rival } from './battle';
 import { keyedRandom, markFor } from './dailyRival';
 import type { RoundMark } from './dailyRival';
@@ -117,6 +118,7 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
   /* The sprite looks up his tints and boots by name: a remixed rival wears another's. */
   const spriteRival = rival.skin ? { ...rival, name: rival.skin } : rival;
   const FOE = rival.name;
+  const steal = useSteal(rival, s, !exhibition);
   const title = exhibition ? 'Daily Exhibition' : meetName(s.meet);
   /* The meet number scales his odds: fixed in the exhibition so it's the same for everyone. */
   const foeMeet = exhibition ? 3 : s.meet;
@@ -851,15 +853,18 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
             {tapesUnlocked({ ...s, meet: s.meet + 1 }) > tapesUnlocked(s) && <span className="wk-score-sticker">New tape</span>}
             <p className={`wk-place is-p${result.place}`}>{PLACE[result.place]}</p>
             <p className="wk-score-verdict">{cred.foe <= 0 ? `Beat ${FOE} with ${cred.you} cred left.` : `${FOE} took all your cred.`}</p>
-            <div className={`wk-podium${result.place === 0 ? ' is-out' : ''}`} aria-hidden="true">
-              {[2, 1, 3].map((p) => (
-                <span key={p} className={`wk-step wk-step-${p}${result.place === p ? ' is-you' : ''}`}>
-                  {result.place === p && <ChadSprite s={s} frame={1} className="wk-step-chad" />}
-                  <b>{p}</b>
-                </span>
-              ))}
-              {result.place === 0 && <ChadSprite s={s} frame={1} className="wk-step-chad is-floor" />}
-            </div>
+            {cred.foe <= 0 ? (
+              <StealArt rival={rival} s={s} steal={steal} />
+            ) : (
+              <div className="wk-podium is-out" aria-hidden="true">
+                {[2, 1, 3].map((p) => (
+                  <span key={p} className={`wk-step wk-step-${p}`}>
+                    <b>{p}</b>
+                  </span>
+                ))}
+                <ChadSprite s={s} frame={1} className="wk-step-chad is-floor" />
+              </div>
+            )}
             <p className="wk-medals-won">
               <b>
                 +{result.medals} medal{result.medals === 1 ? '' : 's'}
