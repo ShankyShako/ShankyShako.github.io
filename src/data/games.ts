@@ -63,9 +63,9 @@ export const games: Game[] = [
     scores: true,
     credits: '/game-builds/natural-disaster-simulator/StreamingAssets/credits.txt',
     about: [
-      'A round lasts about 12 seconds, and the game picks the disaster. Climb out of the flood, get behind a stone before the tsunami lands, hop across rocks that sink into the lava, run from ground that is about to break, or eat three dumplings before you starve. Not all of them are natural disasters: one is a dumpling police officer who caught you eating. Now and then two disasters come at once.',
-      'Every round you survive earns a coin and adds to your streak, and the disasters speed up as the streak grows. Coins buy things on Black Friday: water wings for the next flood, a hard hat for the next moonfall, or a monocle that does nothing. Coins and your best streak save in your browser. Survive two rounds in a row and you can sign the high scores with three letters.',
-      'I made it in Unity in 2021 with three disasters: a flood, a tsunami and acid rain. In this browser version the flood and the tsunami are rebuilt, and the other fifteen disasters are new. The first play downloads about 34 MB.',
+      'A round lasts about 12 seconds, and the game picks the disaster. Climb out of the flood, get behind a stone before the tsunami lands, hop across rocks that sink into the lava, run from ground that is about to break, or eat three dumplings before you starve. Not all of them are natural disasters: one is a dumpling police officer who caught you eating. The longer your streak, the likelier two, three or even four of them come at once.',
+      'Every round you survive earns a coin and adds to your streak, and the disasters speed up as the streak grows. A round with several disasters pays more. Coins buy things on Black Friday: water wings for the next flood, insurance that cancels the extra disasters once, or a monocle that does nothing. Coins and your best streak save in your browser. Survive two rounds in a row and you can sign the high scores with three letters.',
+      'I made it in Unity in 2021 with three disasters: a flood, a tsunami and acid rain. In this browser version the flood and the tsunami are rebuilt, and the other fifteen disasters are new. The first play downloads about 36 MB.',
     ],
   },
 ];
