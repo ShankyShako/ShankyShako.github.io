@@ -423,6 +423,7 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
     /* A knockout: a 450 ms hit-stop, then the loser's card flashes red and tilts. */
     const out: Side | null = next.you <= 0 ? 'you' : next.foe <= 0 ? 'foe' : null;
     if (out) later(450, () => setKo(out));
+    if (out === 'foe' && sound && !exhibition) sfx.loadYay();
     say(outcomeLine(FOE, youMade, foeMade, by, d) + (uglyLoss > 0 ? ` The ugly rep costs you ${uglyLoss} cred.` : '') + (ammoGain > 0 ? ` Ammonia rush: +${ammoGain} cred.` : ''));
     marks.current.push(markFor(youMade, foeMade));
     later(2000, () => {
@@ -442,7 +443,10 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
       const res = battleResult(s, won, next.you, made.current, startCred, stip ? { id: stip, mult: STIPS[stip].mult } : undefined);
       setResult(res);
       setPhase('done');
-      if (sound) sfx.place(res.place);
+      if (sound) {
+        sfx.place(res.place);
+        if (won) sfx.yay();
+      }
       announce(
         `${won ? `You beat ${FOE} with ${next.you} cred left` : `${FOE} took all your cred`}. ${PLACE[res.place]} at the ${meetName(s.meet)}. ${res.medals} medal${res.medals === 1 ? '' : 's'} won.`,
       );
@@ -850,9 +854,6 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
               <span>{meetName(s.meet)}</span>
               <b>Result</b>
             </div>
-            {tapesUnlocked({ ...s, meet: s.meet + 1 }) > tapesUnlocked(s) && <span className="wk-score-sticker">New tape</span>}
-            <p className={`wk-place is-p${result.place}`}>{PLACE[result.place]}</p>
-            <p className="wk-score-verdict">{cred.foe <= 0 ? `Beat ${FOE} with ${cred.you} cred left.` : `${FOE} took all your cred.`}</p>
             {cred.foe <= 0 ? (
               <StealArt rival={rival} s={s} steal={steal} />
             ) : (
@@ -865,34 +866,67 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
                 <ChadSprite s={s} frame={1} className="wk-step-chad is-floor" />
               </div>
             )}
-            <p className="wk-medals-won">
-              <b>
-                +{result.medals} medal{result.medals === 1 ? '' : 's'}
-              </b>
-              <span>(+{result.medals * 10}% Gains)</span>
-            </p>
-            {(result.stip || result.best > 0 || result.perk) && (
-              <ul className="wk-score-lines">
-                {result.stip && (
-                  <li className="is-stip">
-                    Won under {STIPS[result.stip].name}: medals ×{STIPS[result.stip].mult}
-                  </li>
-                )}
-                {result.best > 0 && (
-                  <li>
-                    Best lift <b>{result.best} lb</b> on a {max} lb max
-                  </li>
-                )}
-                {result.perk && <li className="is-perk">New perk: {PERKS[result.perk]}</li>}
-              </ul>
-            )}
-            <p className="wk-score-foot">Gains reset; medals &amp; perks stay</p>
+            <div className="wk-score-info">
+              {tapesUnlocked({ ...s, meet: s.meet + 1 }) > tapesUnlocked(s) && <span className="wk-score-sticker">New tape</span>}
+              <p className={`wk-place is-p${result.place}`}>{PLACE[result.place]}</p>
+              <p className="wk-score-verdict">{cred.foe <= 0 ? `Beat ${FOE} with ${cred.you} cred left.` : `${FOE} took all your cred.`}</p>
+              <p className="wk-medals-won">
+                <b>
+                  +{result.medals} medal{result.medals === 1 ? '' : 's'}
+                </b>
+                <span>(+{result.medals * 10}% Gains)</span>
+              </p>
+              {(result.stip || result.best > 0 || result.perk) && (
+                <ul className="wk-score-lines">
+                  {result.stip && (
+                    <li className="is-stip">
+                      Won under {STIPS[result.stip].name}: medals ×{STIPS[result.stip].mult}
+                    </li>
+                  )}
+                  {result.best > 0 && (
+                    <li>
+                      Best lift <b>{result.best} lb</b> on a {max} lb max
+                    </li>
+                  )}
+                  {result.perk && <li className="is-perk">New perk: {PERKS[result.perk]}</li>}
+                </ul>
+              )}
+              <p className="wk-score-foot">Gains reset; medals &amp; perks stay</p>
+            </div>
             <button type="button" className="btn btn-solid wk-big" onClick={() => onDone(result)}>
               Start the next run
             </button>
           </div>
+          {cred.foe <= 0 && <Confetti />}
         </div>
       )}
+    </div>
+  );
+}
+
+const CONFETTI = ['var(--wk-gold)', 'var(--wk-buy)', 'var(--wk-green)', '#4f8fe0', '#ff8a2a', '#8f5bff'];
+
+/** Paper confetti from the top of a won result: two falls, then it's gone. */
+function Confetti() {
+  const [bits] = useState(() =>
+    Array.from({ length: 90 }, (_, i) => {
+      const r = Math.random;
+      return {
+        left: `${(i / 90) * 100 + r() * 2 - 1}%`,
+        background: CONFETTI[i % CONFETTI.length],
+        '--dx': `${r() * 16 - 8}cqw`,
+        '--spin': `${(r() < 0.5 ? -1 : 1) * (360 + r() * 720)}deg`,
+        '--tilt': r().toFixed(2),
+        animationDuration: `${(2.6 + r() * 2).toFixed(2)}s`,
+        animationDelay: `${(r() * 1.6).toFixed(2)}s`,
+      } as CSSProperties;
+    }),
+  );
+  return (
+    <div className="wk-confetti" aria-hidden="true">
+      {bits.map((style, i) => (
+        <i key={i} style={style} />
+      ))}
     </div>
   );
 }

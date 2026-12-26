@@ -4,11 +4,13 @@
    click is the user gesture browsers want). */
 
 import { fallOut, release } from './band';
+import yayUrl from './samples/yay.mp3?url';
 import { best, load, unload } from './sampler';
 import type { Sampled } from './sampler';
 import { conductor, play } from './song';
 import type { Fight, Kits, Plan } from './song';
 
+let yayBuf: Promise<AudioBuffer> | null = null;
 let ctx: AudioContext | null = null;
 
 function ac(): AudioContext | null {
@@ -234,6 +236,30 @@ export const sfx = {
     if (place === 1) [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(c, { f, t: i * 0.12, dur: i === 3 ? 0.45 : 0.22, type: 'triangle', gain: 0.15 }));
     else if (place > 1) [659.25, 783.99, 987.77].forEach((f, i) => tone(c, { f, t: i * 0.1, dur: 0.24, type: 'triangle', gain: 0.12 }));
     else [196, 164.81, 130.81].forEach((f, i) => tone(c, { f, t: i * 0.16, dur: 0.26, type: 'triangle', gain: 0.14 }));
+  },
+  /** Fetches the cheer ahead, so it lands with the picture. */
+  loadYay() {
+    const c = ac();
+    if (!c || yayBuf) return;
+    const got = fetch(yayUrl).then((r) => r.arrayBuffer()).then((b) => c.decodeAudioData(b));
+    yayBuf = got;
+    got.catch(() => (yayBuf = null));
+  },
+  /** A won meet: a school full of kids cheers. */
+  yay() {
+    const c = ac();
+    if (!c) return;
+    this.loadYay();
+    void yayBuf
+      ?.then((buf) => {
+        const src = c.createBufferSource();
+        const g = c.createGain();
+        src.buffer = buf;
+        g.gain.value = 0.6;
+        src.connect(g).connect(c.destination);
+        src.start();
+      })
+      .catch(() => {});
   },
 };
 

@@ -2034,37 +2034,49 @@
   position: absolute;
   inset: 0;
   z-index: 8;
-  display: grid;
-  place-items: center;
-  padding: 12px;
-  overflow-y: auto;
-  background: rgba(14, 12, 10, 0.66);
+  overflow: hidden;
+  background: var(--wk-cream);
   animation: wk-fade 200ms ease-out both;
 }
+/* The result fills the stage: the picture, the numbers beside it, and the way on at the bottom right. */
 .wk-result .wk-score {
-  position: relative;
-  gap: 10px;
-  width: 460px;
-  max-width: 100%;
-  margin: auto 0;
-  padding: 0 0 16px;
-  border: 2.5px solid var(--wk-line);
-  border-radius: 12px;
-  background: var(--wk-cream);
-  box-shadow: 0 6px 0 var(--wk-line);
+  display: grid;
+  grid-template: 'head head' auto 'art info' minmax(0, 1fr) 'art go' auto / minmax(0, 1fr) minmax(250px, 30%);
+  gap: 14px 20px;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  margin: 0;
+  padding: 0 20px 20px;
+  overflow-y: auto;
   color: var(--wk-ink);
   text-align: center;
   animation: wk-score-up 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.wk-score-info { grid-area: info; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; min-height: 0; }
+.wk-confetti { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.wk-confetti i {
+  position: absolute;
+  top: -20px;
+  width: 9px;
+  height: 15px;
+  border: 1.5px solid var(--wk-line);
+  border-radius: 2px;
+  animation: wk-confetti-fall 3s linear 2 both;
+}
+.wk-confetti i:nth-child(3n) { width: 11px; height: 11px; border-radius: 50%; }
+@keyframes wk-confetti-fall {
+  to { transform: translate(var(--dx), calc(100cqh + 40px)) rotate3d(var(--tilt), 0.5, 1, var(--spin)); }
 }
 @keyframes wk-score-up { from { opacity: 0; transform: translateY(48px); } }
 .wk-score-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  align-self: stretch;
-  padding: 10px 16px;
+  grid-area: head;
+  margin: 0 -20px;
+  padding: 10px 20px;
   border-bottom: 2.5px solid var(--wk-line);
-  border-radius: 9px 9px 0 0;
   background: var(--wk-board);
   color: var(--wk-cream);
   font-family: var(--wk-display);
@@ -2073,9 +2085,6 @@
 }
 .wk-score-head b { color: var(--wk-gold); font-weight: 400; }
 .wk-score-sticker {
-  position: absolute;
-  top: 48px;
-  right: -8px;
   padding: 5px 12px 4px;
   border: 2.5px solid var(--wk-line);
   border-radius: 4px;
@@ -2091,7 +2100,7 @@
   margin: 6px 0 0;
   color: var(--wk-ink);
   font-family: var(--wk-display);
-  font-size: 2.4rem;
+  font-size: clamp(2rem, 4.6cqw, 4rem);
   font-weight: 400;
   line-height: 1;
   text-transform: uppercase;
@@ -2100,7 +2109,7 @@
 .wk-score .wk-place.is-p0 { color: var(--wk-buy); }
 .wk-score-verdict { margin: 0; color: var(--wk-muted-ink); font-size: 0.9375rem; font-weight: 600; }
 /* A win: CHAD takes the rival's shoes. */
-.wk-steal { display: block; align-self: stretch; height: auto; aspect-ratio: 1040 / 720; margin: 0 16px; border: 2.5px solid var(--wk-line); border-radius: 8px; background: #fffaf0; }
+.wk-steal { grid-area: art; display: block; width: 100%; height: 100%; min-height: 0; }
 /* The podium: ink-outlined steps, CHAD standing on his. */
 .wk-score .wk-podium { display: flex; align-items: flex-end; justify-content: center; height: 176px; }
 .wk-score .wk-step {
@@ -2120,7 +2129,7 @@
 .wk-score .wk-step-3 { height: 40px; background: #d08a4f; }
 .wk-step-chad { position: absolute; bottom: calc(100% + 2px); left: 50%; width: 124px; translate: -50% 0; }
 .wk-step-chad.is-floor { position: relative; bottom: auto; left: auto; width: 96px; margin-left: 10px; translate: none; opacity: 0.55; filter: grayscale(0.7); rotate: 6deg; }
-.wk-score .wk-podium.is-out { height: auto; padding-top: 8px; }
+.wk-score .wk-podium.is-out { grid-area: art; align-self: center; height: auto; padding-top: 8px; }
 .wk-score .wk-podium.is-out .wk-step { opacity: 0.7; }
 .wk-score .wk-medals-won {
   display: inline-flex;
@@ -2144,12 +2153,33 @@
 .wk-score-lines .is-perk { padding: 2px 10px; border: 2px solid var(--wk-line); border-radius: 4px; background: #fff3d6; }
 .wk-score-lines .is-stip { background: color-mix(in srgb, var(--wk-red) 18%, var(--wk-cream)); }
 .wk-score-foot { margin: 0; color: var(--wk-muted-ink); font-size: 0.75rem; font-weight: 600; }
-.wk-root .wk-score .btn.btn-solid { width: calc(100% - 32px); min-height: 52px; font-family: var(--wk-display); font-size: 1.05rem; font-weight: 400; text-transform: uppercase; }
+.wk-root .wk-score .btn.btn-solid { grid-area: go; justify-self: end; width: auto; min-height: 56px; padding-inline: 24px; font-family: var(--wk-display); font-size: 1.05rem; font-weight: 400; text-transform: uppercase; }
 
 /* The battle takes the whole stage, not a card. */
 .wk-overlay.is-battle { padding: 0; background: rgba(20, 14, 12, 0.8); }
 .wk-overlay.is-battle .wk-overlay-card { width: 100%; height: 100%; max-height: none; border: 0; border-radius: 0; }
 .wk-overlay.is-battle .wk-meet { height: 100%; justify-content: center; }
+
+/* A lost meet on a big stage: the podium grows with it. */
+@container wk (min-width: 1000px) and (min-aspect-ratio: 1 / 1) {
+  .wk-score .wk-podium.is-out { zoom: 1.9; }
+}
+
+/* ---------- Portrait stages: the result stacks, the button stays bottom right ---------- */
+@container wk (max-aspect-ratio: 1 / 1) {
+  .wk-result .wk-score {
+    grid-template: 'head' auto 'art' auto 'info' minmax(min-content, 1fr) 'go' auto / minmax(0, 1fr);
+    gap: 10px;
+    padding: 0 12px 12px;
+  }
+  .wk-score-head { margin: 0 -12px; }
+  .wk-steal { height: auto; aspect-ratio: 1040 / 720; }
+  .wk-score-info { gap: 8px; }
+  .wk-score .wk-place { font-size: clamp(1.8rem, 9cqw, 3.4rem); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wk-confetti { display: none; }
+}
 
 /* ---------- Portrait stages: the VS diagonal runs across, the rival on top ---------- */
 @container wk (max-aspect-ratio: 1 / 1) {
@@ -2223,8 +2253,6 @@
   .wk-ledger-call { font-size: 0.6875rem; }
   .wk-ledger-delta { font-size: 1rem; }
 
-  .wk-result .wk-score { width: 100%; }
-  .wk-score-sticker { right: -4px; }
   .wk-score .wk-place { font-size: 2rem; }
 }
 

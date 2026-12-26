@@ -10,4 +10,7 @@ Credit: GeneralUser GS v2.0.3 by S. Christian Collins, used under the GeneralUse
   https://github.com/mrbumpy409/GeneralUser-GS
 
 The notes were cut short, mixed to mono, levelled and compressed. The author says he can't be completely sure where every sample in the soundfont first came from.
+  yay.mp3       the cheer on a won meet (audio.ts), the same one as in Natural Disaster Simulator:
+                "Children Cheering Inside School" by Moulaythami, CC0, https://freesound.org/s/640855/ (cut, levelled)
+
 The scores are the site's own (gymTune.ts, meetTune.ts).
