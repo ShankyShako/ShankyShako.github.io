@@ -28,9 +28,9 @@ type Layer = { name: string; tint?: string; at?: readonly [number, number, numbe
 
 /** Where a shoe sits on his far and near foot (printed by steal_layers.py). */
 const ON = {
-  weakling: { far: [492.5, 273.9, 64], near: [512.9, 298, 70.4] },
-  normal: { far: [489.3, 280.3, 64], near: [508.1, 308.4, 70.4] },
-  strong: { far: [487.7, 281.9, 64], near: [513.7, 320.4, 70.4] },
+  weakling: { far: [394.1, 213.1, 205.8], near: [418.1, 240.3, 205.8] },
+  normal: { far: [390.9, 215.9, 205.8], near: [414.9, 247.1, 205.8] },
+  strong: { far: [390.9, 215.5, 205.8], near: [418.9, 257.1, 205.8] },
 } as const;
 
 /** Back to front. */
@@ -48,8 +48,9 @@ function layersFor(rival: Rival, s: State, { head, item }: Steal): Layer[] {
     { name: 'back' },
     !look.plates && gold ? { name: 'weight-gold' } : { name: 'weight', tint: look.plates ?? '#a2a2aa' },
     { name: `body-${body}` },
-    foot('far', item === 'shake'),
-    foot('near', item !== 'two-shoes'),
+    /* One shoe left: on the far foot, or it would hide the bare one. */
+    foot('far', item !== 'two-shoes'),
+    foot('near', item === 'shake'),
     { name: 'shorts', tint: look.shorts },
     { name: look.hair ? 'cry-dad' : body === 'strong' ? 'cry-strong' : 'cry' },
     { name: 'shirt', tint: look.shirt },
