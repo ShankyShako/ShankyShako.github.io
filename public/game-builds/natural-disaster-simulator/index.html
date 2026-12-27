@@ -90,6 +90,12 @@
   full.onclick = function (e) { e.stopPropagation(); stage.requestFullscreen().catch(function () {}); };
   document.addEventListener('pointerlockchange', buttons); document.addEventListener('fullscreenchange', buttons);
 
+  // ---- the browser may refuse to catch the mouse (Safari does, after a key press or right after Esc): that is no crash, the next click asks again ----
+  var ask = canvas.requestPointerLock;
+  if (ask) canvas.requestPointerLock = function () {
+    try { var p = ask.apply(canvas, arguments); if (p && p.catch) p.catch(function () {}); return p; } catch (e) {}
+  };
+
   // ---- a click catches the mouse; left to itself the engine only manages it on the third one ----
   canvas.addEventListener('click', function () { if (!Mango.clicked || document.pointerLockElement) return; var p = canvas.requestPointerLock(); if (p && p.catch) p.catch(function () {}); });
 
