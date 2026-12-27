@@ -13,14 +13,25 @@ import type { Fight, Kits, Plan } from './song';
 let yayBuf: Promise<AudioBuffer> | null = null;
 let ctx: AudioContext | null = null;
 
+/* A finger going down doesn't count as a gesture for sound, only one that
+   lifts: iPhones keep the context suspended until a resume() in one of these. */
+const GESTURES = ['pointerup', 'touchend', 'click', 'keydown'] as const;
+/** On iPhones the ring/silent switch mutes WebAudio, unless the page says it plays media (iOS 16.4 on). */
+function session(type: 'playback' | 'auto') {
+  const a = (navigator as unknown as { audioSession?: { type: string } }).audioSession;
+  if (a) a.type = type;
+}
+
 function ac(): AudioContext | null {
   try {
     if (!ctx) {
       const C = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!C) return null;
       ctx = new C();
+      session('playback');
+      for (const e of GESTURES) window.addEventListener(e, wake, true);
     }
-    if (ctx.state === 'suspended') void ctx.resume();
+    wake();
     return ctx;
   } catch {
     return null;
@@ -263,9 +274,9 @@ export const sfx = {
   },
 };
 
-/** Resumes the context on a user gesture (browsers start it suspended). */
+/** Resumes the context on a user gesture. Browsers start it suspended, and a call or another app leaves it "interrupted" on iPhones. */
 export function wake() {
-  if (ctx && ctx.state === 'suspended') void ctx.resume().catch(() => {});
+  if (ctx && ctx.state !== 'running' && ctx.state !== 'closed') void ctx.resume().catch(() => {});
 }
 
 let noise: AudioBuffer | null = null;
@@ -429,5 +440,7 @@ export function shutdown() {
   unload();
   const c = ctx;
   ctx = null;
+  for (const e of GESTURES) window.removeEventListener(e, wake, true);
+  if (c) session('auto');
   if (c && c.state !== 'closed') void c.close().catch(() => {});
 }
