@@ -226,7 +226,7 @@ export const TECH: { id: TechId; name: string; effect: string; cost: number }[] 
   { id: 'grip', name: 'Grinder Grip', effect: 'Grind window 1.8 s → 2.5 s', cost: 3000 },
   { id: 'salts', name: 'Extra Salts', effect: '+1 Smelling Salts charge in the meet', cost: 4000 },
   { id: 'steam', name: 'Steam-Powered Pump', effect: 'Venting a robot adds +5 Pump', cost: 1200 },
-  { id: 'cloud', name: 'Chalk Cloud', effect: 'An off-beat drains 3 Pump instead of emptying the meter', cost: 1800 },
+  { id: 'cloud', name: 'Chalk Cloud', effect: 'An off-beat drains 3 Pump and leaves your streak alone', cost: 1800 },
   { id: 'momentum', name: 'Drop Set Momentum', effect: 'Each Perfect in a Drop Set adds 0.3 s, up to 4.5 s', cost: 4500 },
   { id: 'surge', name: 'Syncopated Surge', effect: 'In Lockstep, every 5th Perfect makes your best robot lift once more', cost: 5000 },
   { id: 'ammonia', name: 'Ammonia Rush', effect: 'A lift made on Smelling Salts restores 10 Cred', cost: 4000 },
@@ -294,12 +294,13 @@ export const lockstepBonus = (streak: number, synced: number, at = LOCKSTEP_AT) 
     it, or with Second Wind the half that went.
     `perfectBoost` multiplies a Perfect's pay only (the Drop Set's ×2).
     `synced` is how many robot sprites are in Lockstep: added to the streak bonus, not multiplied.
-    `tapMult` multiplies the whole rep (Fresh Arms' x2). */
-export function rep(s: State, j: Judge, perfectBoost = 1, synced = 0, tapMult = 1): { s: State; gain: number; broke: number } {
+    `tapMult` multiplies the whole rep (Fresh Arms' x2).
+    `shielded`: Chalk Cloud paid for this off-beat, so the streak stays. */
+export function rep(s: State, j: Judge, perfectBoost = 1, synced = 0, tapMult = 1, shielded = false): { s: State; gain: number; broke: number } {
   let streak = s.streak;
   let broke = 0;
   if (j === 'perfect') streak += 1;
-  else if (j === 'off') {
+  else if (j === 'off' && !shielded) {
     streak = s.tech.includes('wind') ? Math.floor(streak / 2) : 0;
     broke = s.streak - streak;
   }
@@ -559,8 +560,9 @@ export function nodeInfo(s: State, id: NodeId): NodeInfo {
     lines.push('Venting an overheating robot adds +5 Pump');
     lines.push('A Drop Set fills at 15, so a vent is a third of one');
   } else if (id === 'cloud') {
-    lines.push('An off-beat drains 3 Pump instead of emptying the meter');
-    lines.push('Your streak is still hit as before');
+    lines.push('Off-beats cost 3 Pump, not streak');
+    lines.push('Works in a Drop Set too: 3 off the bar ends it sooner');
+    lines.push('With under 3 left, your streak is hit as before');
   } else if (id === 'momentum') {
     lines.push('Each Perfect in a Drop Set adds 0.3 s to it');
     lines.push('Up to +4.5 s per Drop Set');

@@ -76,6 +76,9 @@ import {
   HEAT_COOL_MS,
   makeBurst,
   pickHot,
+  cloudCovers,
+  CLOUD_DRAIN,
+  PUMP_PERFECTS,
   pumpAfter,
   pumpFull,
   pumpPlus,
@@ -484,7 +487,19 @@ function Game({ siteMusic, onDisplaced, onStale }: { siteMusic: boolean; onDispl
       const j = judgeTap(t, ck.t0, lastBeat.current, cur, ck.period, ck.drop ? DROP_WINDOW : 1);
       lastBeat.current = j.beat;
       const fresh2 = freshLeft.current > 0 && cur.tech.includes('fresharms');
-      const r = rep(cur, j.judge, ck.drop ? DROP_PERFECT_MULT : 1, syncN.current, fresh2 ? FRESH_MULT : 1);
+      /* Chalk Cloud: 3 Pump pays for an off-beat. In a Drop Set the bar is the
+         time left, so it pays with 3/15 of that, but never ends the set sooner
+         than the music can follow. Moving both ends keeps the bar's scale. */
+      const now = performance.now();
+      const inDrop = dropEnd.current > now;
+      const left = inDrop ? Math.min(1, (dropEnd.current - now) / (dropEnd.current - dropStart.current)) : pump.current;
+      const shielded = j.judge === 'off' && cur.tech.includes('cloud') && cloudCovers(left);
+      if (shielded && inDrop) {
+        const pay = Math.min(((dropEnd.current - dropStart.current) * CLOUD_DRAIN) / PUMP_PERFECTS, dropEnd.current - now - tempoNotice());
+        dropStart.current -= pay;
+        dropEnd.current -= pay;
+      }
+      const r = rep(cur, j.judge, ck.drop ? DROP_PERFECT_MULT : 1, syncN.current, fresh2 ? FRESH_MULT : 1, shielded);
       if (fresh2) freshLeft.current--;
       commit(r.s);
       if (r.s.streak > 0) streakLog.current.push({ t: performance.now(), streak: r.s.streak });
@@ -511,10 +526,9 @@ function Game({ siteMusic, onDisplaced, onStale }: { siteMusic: boolean; onDispl
         }
       } else if (!syncedRef.current) surgeN.current = 0;
       /* The Pump meter: only fills outside a Drop Set. */
-      if (!ck.drop && dropEnd.current <= performance.now()) {
+      if (!ck.drop && !inDrop) {
         pump.current = pumpAfter(pump.current, j.judge, cur.tech.includes('cloud'));
         if (pumpFull(pump.current)) {
-          const now = performance.now();
           let anchor = ck.t0 + (j.beat + 1) * ck.period;
           while (anchor < now) anchor += ck.period;
           startDrop(cur, anchor);
@@ -778,6 +792,7 @@ function Game({ siteMusic, onDisplaced, onStale }: { siteMusic: boolean; onDispl
         nextHeat.current = 0;
       },
       pump: () => pump.current,
+      dropLeft: () => Math.max(0, dropEnd.current - performance.now()),
     };
   }, []);
 

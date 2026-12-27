@@ -85,8 +85,12 @@ export const DROP_PERFECT_MULT = 2;
 
 export const dropPeriodMs = (beatMs: number) => beatMs / DROP_TEMPO;
 
-/** Chalk Cloud: an off-beat drains this many Perfects' worth instead of emptying the meter. */
+/** Chalk Cloud: an off-beat drains this many Perfects' worth instead of emptying the meter,
+    and while the meter holds that much, the streak is left alone. */
 export const CLOUD_DRAIN = 3;
+
+/** Whether `pump` (0 to 1) can pay for an off-beat. The slack covers the meter's rounding. */
+export const cloudCovers = (pump: number) => pump >= CLOUD_DRAIN / PUMP_PERFECTS - 1e-4;
 
 /** The Pump meter (0 to 1) after a rep: Perfect +1/15, Good +1/30, off-beat empties it
     (or, with Chalk Cloud, drains 3/15). */
