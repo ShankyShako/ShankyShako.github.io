@@ -29,7 +29,8 @@ function ac(): AudioContext | null {
       if (!C) return null;
       ctx = new C();
       session('playback');
-      for (const e of GESTURES) window.addEventListener(e, wake, true);
+      for (const e of GESTURES) window.addEventListener(e, lifted, true);
+      document.addEventListener('visibilitychange', seen);
     }
     wake();
     return ctx;
@@ -279,6 +280,33 @@ export function wake() {
   if (ctx && ctx.state !== 'running' && ctx.state !== 'closed') void ctx.resume().catch(() => {});
 }
 
+/* After the phone was locked for a while, an iPhone's context can stay silent
+   for good: resume() does nothing, or it even says it's running. A new one
+   always works, so the first tap after coming back swaps it. Only browsers
+   with an audio session (WebKit) do this. */
+let stale = false;
+function seen() {
+  if (document.visibilityState === 'hidden') stale = 'audioSession' in navigator;
+  else wake();
+}
+function lifted() {
+  if (stale) renew();
+  wake();
+}
+function renew() {
+  stale = false;
+  const old = ctx;
+  if (!old) return;
+  const again = restart;
+  music.stop();
+  ctx = null;
+  session('auto');
+  ac();
+  again?.();
+  /* Samples may still be decoding on the old one. */
+  window.setTimeout(() => void old.close().catch(() => {}), 3000);
+}
+
 let noise: AudioBuffer | null = null;
 function noiseBuf(c: AudioContext) {
   if (!noise) {
@@ -348,6 +376,8 @@ const beatAfter = (last: number, ck: MusicClock): [number, Omit<BeatClock, 'id'>
   return ck.next && beat >= ck.next.t0 - 1 ? [Math.max(ck.next.t0, on(ck.next)), ck.next] : [beat, ck];
 };
 let handBack: (beat: number) => void = () => {};
+/** Starts the music again as it was last started, or null while it's off. */
+let restart: (() => void) | null = null;
 /** The best set of instruments loaded so far for each tune. */
 const kits = (): Kits => ({ gym: best('soundfont'), meet: best(fight?.kit ?? 'soundfont') });
 /** The set for a meet he can enter next, if it isn't the usual one. */
@@ -379,6 +409,7 @@ export const music = {
   start(clock: () => MusicClock, streak: () => number, back: (beat: number) => void) {
     const c = ac();
     if (!c || timer) return;
+    restart = () => music.start(clock, streak, back);
     master = c.createGain();
     master.gain.value = volume;
     master.connect(c.destination);
@@ -419,6 +450,7 @@ export const music = {
     fetchKit();
   },
   stop() {
+    restart = null;
     window.clearInterval(timer);
     timer = 0;
     upcoming = null;
@@ -440,7 +472,9 @@ export function shutdown() {
   unload();
   const c = ctx;
   ctx = null;
-  for (const e of GESTURES) window.removeEventListener(e, wake, true);
+  stale = false;
+  for (const e of GESTURES) window.removeEventListener(e, lifted, true);
+  document.removeEventListener('visibilitychange', seen);
   if (c) session('auto');
   if (c && c.state !== 'closed') void c.close().catch(() => {});
 }

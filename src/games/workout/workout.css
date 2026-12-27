@@ -555,6 +555,7 @@
 .wk-tv-link {
   position: absolute;
   inset: 0;
+  z-index: 5; /* over the static and the captions, or they take the taps */
   display: grid;
   place-items: end center;
   min-height: 44px;
