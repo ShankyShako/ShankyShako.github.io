@@ -204,6 +204,18 @@ export function droop(c: BaseAudioContext, b: Bus, who: 'sob' | 'moan', m: numbe
   env(g.gain, t, Math.min(0.08, len * 0.3), v * 0.32, 0.3, 0.85, end, 0.05);
   for (const d of [-7, 7]) osc(c, 'sawtooth', hz(m), t, end + 0.2, f, d).detune.setValueCurveAtTime(Float32Array.from({ length: 48 }, (_, i) => d - fall * smp.sag(i / 47)), t, len);
 }
+/** A soft pluck that only fades: one wave with all its overtones dying together, no wobble. The same with or without the samples.
+    `fade`: how fast, 1 is 38 dB a second. `top` closes it, `fall` sags it like a limp note. */
+const PLUCK = [0, -4, -14, -19, -27, -18, -30, -26, -30];              // overtones, dB
+const plucks = new WeakMap<BaseAudioContext, PeriodicWave>();
+export function pluck(c: BaseAudioContext, b: Bus, m: number, t: number, len: number, v: number, { side = 0, fade = 1, top = 0, fall = 0 } = {}) {
+  let w = plucks.get(c); if (!w) plucks.set(c, w = c.createPeriodicWave(new Float32Array(PLUCK.length + 1), Float32Array.from([0, ...PLUCK.map((d) => 10 ** (d / 20))]), { disableNormalization: true }));
+  const o = c.createOscillator(), g = c.createGain(), end = t + len; o.setPeriodicWave(w); o.frequency.value = hz(m);
+  if (top) chain(o, filt(c, 'lowpass', top), g); else o.connect(g);
+  chain(g, pan(c, side), b.band); env(g.gain, t, 0.006, v, 0.229 / fade, 0, end, 0.02);
+  if (fall) o.detune.setValueCurveAtTime(Float32Array.from({ length: 48 }, (_, i) => -fall * smp.sag(i / 47)), t, len);
+  o.start(t); o.stop(end + 0.12);
+}
 /** his thump: a gloved hit on something heavy */
 export function thump(c: BaseAudioContext, b: Bus, t: number, v: number) {
   if (b.rack) return smp.thump(c, b, t, v);
