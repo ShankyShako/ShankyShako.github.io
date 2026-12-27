@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Natural Disaster Simulator</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="mango.css?v=261226.192158">
-<link rel="stylesheet" href="brainrot.css?v=261226.192158">
+<link rel="stylesheet" href="mango.css?v=261227.011633">
+<link rel="stylesheet" href="brainrot.css?v=261227.011633">
 </head>
 <body>
 <div id="stage">
@@ -16,7 +16,7 @@
     <h1>Natural Disaster Simulator</h1>
     <div id="track"><div id="fill"></div></div>
     <p id="step">Loading</p>
-    <p id="build">Build 261226.192158</p>
+    <p id="build">Build 261227.011633</p>
   </div>
   <div id="gate" hidden>
     <strong>Click to play</strong>
@@ -33,19 +33,23 @@
   <button id="full" type="button" hidden>Full screen</button>
   <div id="stop" role="alert" hidden></div>
 </div>
-<script src="brainrot.js?v=261226.192158"></script>
-<script src="board.js?v=261226.192158"></script>
+<script src="brainrot.js?v=261227.011633"></script>
+<script src="board.js?v=261227.011633"></script>
 <script>
 (function () {
-  var VERSION = '261226.192158', EXT = '.br', PIXELS = 2.6e6;      // tools/build.sh writes the version; the website's copy has compressed files, EXT '.br'
+  var VERSION = '261227.011633', EXT = '.br', PIXELS = 2.6e6;      // tools/build.sh writes the version; the website's copy has compressed files, EXT '.br'
   var $ = function (id) { return document.getElementById(id); };
   var stage = $('stage'), canvas = $('unity-canvas'), full = $('full'), gate = $('gate'), stop = $('stop');
 
   // ---- what the game asks (Plugins/Mango.jslib) ----
-  var newer = false, kept = [-1, -1];
-  try { var k = JSON.parse(sessionStorage.getItem('mango-kept') || 'null'); sessionStorage.removeItem('mango-kept'); if (k) kept = [k[0] | 0, k[1] | 0]; } catch (e) {}
+  var newer = false, updated = false, kept = [-1, -1], RUN = 'nds-run';
+  // The streak outlives the page if it is closed between two rounds or in the first second of one (GameManager.Remember). Test addresses neither read nor write it, unless they ask to
+  var keeps = !/[?&](round|streak|bot|coins|goods|worn|health|variant|zoo)=/.test(location.search) || /[?&]keep=1/.test(location.search);
+  if (keeps) try { var r = JSON.parse(localStorage.getItem(RUN) || 'null'); if (Array.isArray(r) && r[0] > 0) kept = r.map(function (n) { return n | 0; }); } catch (e) {}
+  try { var k = JSON.parse(sessionStorage.getItem('mango-kept') || 'null'); sessionStorage.removeItem('mango-kept'); if (k) { updated = true; if (kept[0] !== (k[0] | 0)) kept = [k[0] | 0, k[1] | 0]; } } catch (e) {}
   var Mango = window.Mango = {
     clicked: false, kept: kept, version: VERSION,
+    keep: function (what) { if (keeps) try { if (what) localStorage.setItem(RUN, '[' + what + ']'); else localStorage.removeItem(RUN); } catch (e) {} },
     // At every round's start: is a newer build out?
     round: function () { fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) { t = t.trim(); if (/^[\w.-]{1,40}$/.test(t) && t !== VERSION) newer = true; }).catch(function () {}); },
     // Before the next round: if so, load it and keep the streak. The pause lets the browser finish writing the coins.
@@ -57,6 +61,8 @@
       setTimeout(function () { location.reload(); }, 900); return true;
     }
   };
+
+  if (kept[0] > 0 && window.Board) Board.back(kept[0]);
 
   // ---- cannot run ----
   function sorry(title, lines, button) {
@@ -108,7 +114,7 @@
     createUnityInstance(canvas, { arguments: [], dataUrl: url('build.data'), frameworkUrl: url('build.framework.js'), codeUrl: url('build.wasm'), streamingAssetsUrl: 'StreamingAssets',
       companyName: "DefaultCompany", productName: "Natural Disaster Simulator", productVersion: "0.1", showBanner: banner, matchWebGLToCanvasSize: false
     }, function (p) { $('fill').style.width = 100 * p + '%'; }).then(function () {
-      $('unity-loading-bar').style.display = 'none'; gate.hidden = false; gate.querySelector('strong').textContent = kept[0] > 0 ? 'Updated. Click to go on, streak ' + kept[0] : 'Click to play'; buttons();
+      $('unity-loading-bar').style.display = 'none'; gate.hidden = false; gate.querySelector('strong').textContent = kept[0] > 0 ? (updated ? 'Updated. ' : '') + 'Click to go on, streak ' + kept[0] : 'Click to play'; buttons();
       try { sessionStorage.removeItem('mango-tried'); } catch (e) {}
       if (window.Rot) Rot.load('?v=' + VERSION);
       var go = function (e) { if (e.target === full) return; document.removeEventListener('mousedown', go, true); gate.hidden = true; Mango.clicked = true; canvas.focus(); };

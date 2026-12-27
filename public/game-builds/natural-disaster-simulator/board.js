@@ -64,6 +64,8 @@
 
   window.Board = {
     won: function (n) { streak = n; if (!off) send({ won: n }).catch(function () {}); },
+    // The page was closed with this streak and is open again: a loss may still be worth three letters
+    back: function (n) { streak = n; if (!off) send({}).catch(function () {}); },
     // Asked on every frame of the end screen
     asking: function () {
       if (open) return true;

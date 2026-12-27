@@ -89,6 +89,7 @@ public class FPSWalkerEnhanced : MonoBehaviour
     public static bool Bot;
     public static Vector3 BotMove;
     public static bool BotJump;
+    public static bool Still;                  // testing, ?stay=1: the pilot freezes as soon as GameManager.Weigh calls it safe
     public static Vector3 BotLook;             // direction the pilot looks in
     public bool Grounded { get { return m_Grounded; } }
     public CharacterController Body { get { return m_Controller; } }
@@ -139,6 +140,7 @@ public class FPSWalkerEnhanced : MonoBehaviour
 
     private void FixedUpdate()
     {
+        if (Still) { BotMove = Vector3.zero; BotJump = false; }
         float inputX = Input.GetAxis("Horizontal");
         float inputY = Input.GetAxis("Vertical");
         if (Bot)
