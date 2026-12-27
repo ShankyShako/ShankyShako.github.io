@@ -1,6 +1,6 @@
 /* The tunes under the picture after a meet, both made from the meet tune's own hook (meetTune.ts).
    Won, a victory lap: two bars of fanfare, then the hook in major with horns, claps and open guitars, softer from the second time round.
-   Lost, the same hook at half speed in minor: one string line that goes limp at the end of every long note, over a picked guitar. From
+   Lost, the same hook at half speed in minor: one string line whose long notes go limp and whose short ones only sag a pinch, over a picked guitar. From
    the second time round a trombone has it and sags further. They start at their own beginning: `since` counts the taps. */
 import { MIX, bassNote, brass, bus, chords, chug, clap, droop, hands, hiss, kick, parse, pick, sing, slide, snare, starting, thump, tom, under } from './band';
 
@@ -56,7 +56,7 @@ export function loseTap(c: BaseAudioContext, out: AudioNode, at: number, since: 
   // the picked guitar drags a little more on every note
   for (let i = 0; i < 4; i++) pick(c, b, [ch.v[0], ch.v[2], ch.v[1], ch.v[2]][i], at + i * 2 * e + late(80 + i) * (1 + i), (i ? 0.45 : 0.65) * touch(80 + i), i % 2 ? 0.3 : -0.3);
   for (const m of starting(LIMP, t, 8)) {
-    const last = m.p >= 7 * 16, fall = last ? 700 : m.l > 6 ? 200 : m.l > 3 ? 120 : 50;
-    droop(c, b, low ? 'moan' : 'sob', m.m - (low ? 12 : 0), at + (m.p - t * 8) * e + late(60 + m.p), m.l * e, 1, fall * (low && !last ? 1.5 : 1));
+    const last = m.p >= 7 * 16, long = m.l > 5, fall = last ? 800 : m.l > 9 ? 450 : long ? 350 : 30;
+    droop(c, b, low ? 'moan' : 'sob', m.m - (low ? 12 : 0), at + (m.p - t * 8) * e + late(60 + m.p), m.l * e, 1, fall * (low && long && !last ? 1.5 : 1));
   }
 }
