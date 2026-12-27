@@ -854,18 +854,7 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
               <span>{meetName(s.meet)}</span>
               <b>Result</b>
             </div>
-            {cred.foe <= 0 ? (
-              <StealArt rival={rival} s={s} steal={steal} />
-            ) : (
-              <div className="wk-podium is-out" aria-hidden="true">
-                {[2, 1, 3].map((p) => (
-                  <span key={p} className={`wk-step wk-step-${p}`}>
-                    <b>{p}</b>
-                  </span>
-                ))}
-                <ChadSprite s={s} frame={1} className="wk-step-chad is-floor" />
-              </div>
-            )}
+            <StealArt rival={rival} s={s} steal={steal} lost={cred.foe > 0} />
             <div className="wk-score-info">
               {tapesUnlocked({ ...s, meet: s.meet + 1 }) > tapesUnlocked(s) && <span className="wk-score-sticker">New tape</span>}
               <p className={`wk-place is-p${result.place}`}>{PLACE[result.place]}</p>

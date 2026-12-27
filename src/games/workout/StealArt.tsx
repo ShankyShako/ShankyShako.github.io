@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from 'react';
 import type { State } from './engine';
+import { bodyStage } from './engine';
 import type { Rival } from './battle';
 import { LOOKS, rivalBody, skinLook } from './rivalArt';
 import { matrix } from './RivalSprite';
@@ -9,7 +10,10 @@ import { matrix } from './RivalSprite';
    assets-src/games/workout/shoe/src/steal_layers.py), with the rival's body,
    colours and shoes as in the battle. CHAD wears the pair picked in the Locker,
    and what he isn't holding is still on the rival's feet. Head and item are
-   plain random. */
+   plain random.
+   After a lost meet the roles swap: the rival kneels there in his own colours
+   and shoes with CHAD's pair, and CHAD cries on the bench in what he had on.
+   Only clothes and shoes change; both heads stay the owner's. */
 
 const W = 1040;
 const H = 720;
@@ -33,7 +37,41 @@ const ON = {
   strong: { far: [460.2, 267.0, 101.2], near: [488.2, 308.6, 101.2] },
 } as const;
 
-/** Back to front. */
+/** CHAD's own shirt and shorts, as drawn. */
+const CHAD_LOOK = { shirt: '#6570de', shorts: '#081062' };
+
+/** The lost meet, back to front. */
+function lossLayers(rival: Rival, s: State, head: Steal['head']): Layer[] {
+  const look = LOOKS[rival.name] ?? {};
+  const mine = skinLook(s);
+  const stage = bodyStage(s);
+  const body = stage === 'weakling' || stage === 'normal' ? stage : 'strong';
+  const shoe = look.boots ?? 'brad';
+  const taken = mine?.boots ?? 'chad';
+  const giga = head.startsWith('giga');
+  return [
+    { name: 'back' },
+    !look.plates && rivalBody(rival, s).gold ? { name: 'weight-gold' } : { name: 'weight', tint: look.plates ?? '#a2a2aa' },
+    { name: `body-${body}` },
+    { name: `far-${body}` },
+    { name: `near-${body}` },
+    { name: 'shorts', tint: mine?.shorts ?? CHAD_LOOK.shorts },
+    { name: body === 'strong' ? 'cry-strong' : 'cry' },
+    { name: 'shirt', tint: mine?.shirt ?? CHAD_LOOK.shirt },
+    { name: `${taken}-high` },
+    { name: `${taken}-low` },
+    ...(giga ? [] : [{ name: `head-${head}` }]),
+    ...(shoe === 'brad' || shoe === 'dad' ? [{ name: 'socks' }] : []),
+    { name: 'chad' },
+    { name: 'jacket', tint: look.shirt },
+    { name: 'trousers', tint: look.shorts },
+    { name: 'shine' },
+    ...(giga ? [{ name: `head-${head}` }] : []),
+    { name: `wear-${shoe}` },
+  ];
+}
+
+/** The won meet, back to front. */
 function layersFor(rival: Rival, s: State, { head, item }: Steal): Layer[] {
   const look = LOOKS[rival.name] ?? {};
   const { stage, gold } = rivalBody(rival, s);
@@ -75,17 +113,18 @@ const altFor = (foe: string, item: Steal['item']) =>
 export function useSteal(rival: Rival, s: State, on: boolean): Steal {
   const [steal] = useState(rollSteal);
   useEffect(() => {
-    if (on) for (const l of layersFor(rival, s, steal)) new Image().src = src(l.name);
+    if (on) for (const l of [...layersFor(rival, s, steal), ...lossLayers(rival, s, steal.head)]) new Image().src = src(l.name);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [on]);
   return steal;
 }
 
-export function StealArt({ rival, s, steal }: { rival: Rival; s: State; steal: Steal }) {
+export function StealArt({ rival, s, steal, lost = false }: { rival: Rival; s: State; steal: Steal; lost?: boolean }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
-  const layers = layersFor(rival, s, steal);
+  const layers = lost ? lossLayers(rival, s, steal.head) : layersFor(rival, s, steal);
+  const alt = lost ? `${rival.name} kneels and holds up both of CHAD's shoes while CHAD lies barefoot on the bench, crying.` : altFor(rival.name, steal.item);
   return (
-    <svg className="wk-steal" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={altFor(rival.name, steal.item)}>
+    <svg className="wk-steal" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={alt}>
       <defs>
         {layers.map((l) =>
           l.tint ? (
