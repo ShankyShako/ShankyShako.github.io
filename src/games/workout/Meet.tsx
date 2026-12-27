@@ -423,7 +423,7 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
     /* A knockout: a 450 ms hit-stop, then the loser's card flashes red and tilts. */
     const out: Side | null = next.you <= 0 ? 'you' : next.foe <= 0 ? 'foe' : null;
     if (out) later(450, () => setKo(out));
-    if (out === 'foe' && sound && !exhibition) sfx.loadYay();
+    if (sound && (out === 'foe' || (exhibition && round === exhibition.rounds))) sfx.loadYay();
     say(outcomeLine(FOE, youMade, foeMade, by, d) + (uglyLoss > 0 ? ` The ugly rep costs you ${uglyLoss} cred.` : '') + (ammoGain > 0 ? ` Ammonia rush: +${ammoGain} cred.` : ''));
     marks.current.push(markFor(youMade, foeMade));
     later(2000, () => {
@@ -896,7 +896,7 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
 const CONFETTI = ['var(--wk-gold)', 'var(--wk-buy)', 'var(--wk-green)', '#4f8fe0', '#ff8a2a', '#8f5bff'];
 
 /** Paper confetti from the top of a won result: two falls, then it's gone. */
-function Confetti() {
+export function Confetti() {
   const [bits] = useState(() =>
     Array.from({ length: 90 }, (_, i) => {
       const r = Math.random;

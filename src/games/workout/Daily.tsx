@@ -3,8 +3,12 @@ import { createPortal } from 'react-dom';
 import { site } from '../../data/site';
 import type { State } from './engine';
 import { maxLb } from './engine';
-import { Meet } from './Meet';
+import { music, sfx } from './audio';
+import type { Rival } from './battle';
+import { Confetti, Meet } from './Meet';
 import { RivalSprite } from './RivalSprite';
+import { StealArt, useSteal } from './StealArt';
+import type { Steal } from './StealArt';
 import { advanceStats, getDaily, liveStreak, recapFor, scoreDaily, remixRival, statsOf, todayKey } from './dailyRival';
 import type { DailyRecord, RoundMark } from './dailyRival';
 import './daily.css';
@@ -34,6 +38,7 @@ export function Daily({ s, onSave, announce }: Props) {
   const [live, setLive] = useState(false);
   const [host, setHost] = useState<Element | null>(null);
   const wrap = useRef<HTMLElement>(null);
+  const steal = useSteal(rival, s, playing);
 
   const start = () => {
     setHost(wrap.current?.closest('.wk-root') ?? null);
@@ -58,7 +63,7 @@ export function Daily({ s, onSave, announce }: Props) {
   };
 
   /* Once today's result is saved, the battle gives way to the result card. */
-  const card = played && !live ? <Result rec={played} onClose={() => setPlaying(false)} /> : null;
+  const card = played && !live ? <Result rec={played} rival={rival} s={s} steal={steal} onClose={() => setPlaying(false)} /> : null;
 
   const overlay = playing ? (
     <div className="wk-overlay is-battle">
@@ -114,7 +119,7 @@ export function Daily({ s, onSave, announce }: Props) {
 }
 
 /** The recap text with a Copy button; if the clipboard is blocked, a textarea to select from. */
-function Recap({ rec, focus }: { rec: DailyRecord; focus?: boolean }) {
+function Recap({ rec, focus, splash }: { rec: DailyRecord; focus?: boolean; /** Under the big picture, which already says who won. */ splash?: boolean }) {
   const [state, setState] = useState<'idle' | 'copied' | 'manual'>('idle');
   const area = useRef<HTMLTextAreaElement>(null);
   const btn = useRef<HTMLButtonElement>(null);
@@ -135,25 +140,75 @@ function Recap({ rec, focus }: { rec: DailyRecord; focus?: boolean }) {
     }
   };
 
+  const tomorrow = 'Come back tomorrow for a new rival.';
+  const status = state === 'copied' ? 'Copied.' : state === 'manual' ? 'Copy blocked here. Select the text and copy it.' : '';
+
   return (
     <div className="wk-daily-recap">
-      <p className="wk-meet-note">{RESULT_LINE[rec.result]} Come back tomorrow for a new rival.</p>
+      {/* Under the picture the copy status takes this line's place, so nothing moves on a short screen. */}
+      {splash ? (
+        <p className="wk-meet-note" role="status" aria-live="polite">
+          {status || tomorrow}
+        </p>
+      ) : (
+        <p className="wk-meet-note">
+          {RESULT_LINE[rec.result]} {tomorrow}
+        </p>
+      )}
       {state === 'manual' ? (
         <textarea ref={area} className="wk-daily-text" readOnly rows={4} value={rec.recap} aria-label="Recap to copy" onFocus={(e) => e.currentTarget.select()} />
       ) : (
         <pre className="wk-daily-pre">{rec.recap}</pre>
       )}
-      <button ref={btn} type="button" className="btn btn-solid" onClick={copy}>
+      <button ref={btn} type="button" className={splash ? 'btn' : 'btn btn-solid'} onClick={copy}>
         Copy recap
       </button>
-      <p className="wk-meet-note" role="status" aria-live="polite">
-        {state === 'copied' ? 'Copied.' : state === 'manual' ? 'Copy blocked here. Select the text above and copy it.' : ''}
-      </p>
+      {!splash && (
+        <p className="wk-meet-note" role="status" aria-live="polite">
+          {status}
+        </p>
+      )}
     </div>
   );
 }
 
-function Result({ rec, onClose }: { rec: DailyRecord; onClose: () => void }) {
+/** Won or lost: the same picture, tune and cheer as after a meet. A draw keeps the plain card. */
+function Result({ rec, rival, s, steal, onClose }: { rec: DailyRecord; rival: Rival; s: State; steal: Steal; onClose: () => void }) {
+  const { result } = rec;
+  const won = result === 'W';
+  useEffect(() => {
+    if (result === 'D') return;
+    music.meet({ scene: won ? 'win' : 'lose', round: ROUNDS, ahead: won ? 1 : -1, rush: false, won });
+    if (s.sound) {
+      sfx.place(won ? 1 : 0);
+      if (won) sfx.yay();
+    }
+    return () => music.meet(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  if (result !== 'D') {
+    return (
+      <div className="wk-result">
+        <div className="wk-podium-card wk-score is-daily">
+          <div className="wk-score-head">
+            <span>Daily Exhibition</span>
+            <b>Result</b>
+          </div>
+          <StealArt rival={rival} s={s} steal={steal} lost={!won} />
+          <div className="wk-score-info">
+            <p className={`wk-place is-p${won ? 1 : 0}`}>{won ? 'You win' : 'You lose'}</p>
+            <p className="wk-score-verdict">{won ? `You beat ${rival.name}.` : `${rival.name} beat you.`}</p>
+            <Recap rec={rec} focus splash />
+          </div>
+          <button type="button" className="btn btn-solid wk-big" onClick={onClose}>
+            Back to the gym
+          </button>
+        </div>
+        {won && <Confetti />}
+      </div>
+    );
+  }
   return (
     <div className="wk-meet">
       <div className="wk-podium-card wk-daily-result">

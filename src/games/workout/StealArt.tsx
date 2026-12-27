@@ -43,7 +43,7 @@ const CHAD_LOOK = { shirt: '#6570de', shorts: '#081062' };
 
 /** The lost meet, back to front. */
 function lossLayers(rival: Rival, s: State, head: Steal['head']): Layer[] {
-  const look = LOOKS[rival.name] ?? {};
+  const look = LOOKS[rival.skin ?? rival.name] ?? {};
   const mine = skinLook(s);
   const stage = bodyStage(s);
   const body = stage === 'weakling' || stage === 'normal' ? stage : 'strong';
@@ -75,7 +75,7 @@ function lossLayers(rival: Rival, s: State, head: Steal['head']): Layer[] {
 
 /** The won meet, back to front. */
 function layersFor(rival: Rival, s: State, { head, item }: Steal): Layer[] {
-  const look = LOOKS[rival.name] ?? {};
+  const look = LOOKS[rival.skin ?? rival.name] ?? {};
   const { stage, gold } = rivalBody(rival, s);
   /* The twin of a robot CHAD: there is no crying robot. */
   const body = stage === 'weakling' || stage === 'normal' ? stage : 'strong';

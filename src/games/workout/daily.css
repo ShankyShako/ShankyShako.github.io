@@ -38,3 +38,18 @@
 .wk-pips { display: inline-flex; gap: 4px; }
 .wk-pips i { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--border-strong); box-sizing: border-box; }
 .wk-pips i.is-on { background: var(--accent-fill); border-color: var(--accent-strong); }
+
+/* The recap under the win or loss picture. */
+.wk-score-info .wk-daily-recap { align-items: center; width: 100%; }
+.wk-score-info .wk-daily-recap .wk-meet-note { color: var(--wk-muted-ink); }
+.wk-score-info :is(.wk-daily-pre, .wk-daily-text) { border: 2px solid var(--wk-line); background: #fff3d6; color: var(--wk-ink); text-align: left; }
+/* A phone on its side: smaller recap, and the card scrolls rather than overlaps if it still doesn't fit. */
+@container wk (max-height: 420px) and (min-aspect-ratio: 1 / 1) {
+  .wk-result .wk-score.is-daily { grid-template-rows: auto minmax(min-content, 1fr) auto; row-gap: 8px; padding-bottom: 12px; }
+  /* The picture takes the height the text leaves; it never makes the card taller. */
+  .is-daily .wk-steal { height: 0; min-height: 100%; }
+  .wk-root .wk-score.is-daily .btn.btn-solid { min-height: 48px; }
+  .is-daily .wk-score-verdict { display: none; }
+  .is-daily .wk-daily-recap { gap: 5px; }
+  .is-daily :is(.wk-daily-pre, .wk-daily-text) { padding: 5px 8px; font-size: 0.75rem; line-height: 1.35; }
+}
