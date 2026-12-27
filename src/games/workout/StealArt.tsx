@@ -28,9 +28,9 @@ type Layer = { name: string; tint?: string; at?: readonly [number, number, numbe
 
 /** Where a shoe sits on his far and near foot (printed by steal_layers.py). */
 const ON = {
-  weakling: { far: [394.1, 213.1, 205.8], near: [418.1, 240.3, 205.8] },
-  normal: { far: [390.9, 215.9, 205.8], near: [414.9, 247.1, 205.8] },
-  strong: { far: [390.9, 215.5, 205.8], near: [418.9, 257.1, 205.8] },
+  weakling: { far: [463.4, 264.6, 101.2], near: [487.4, 291.8, 101.2] },
+  normal: { far: [460.2, 267.4, 101.2], near: [484.2, 298.6, 101.2] },
+  strong: { far: [460.2, 267.0, 101.2], near: [488.2, 308.6, 101.2] },
 } as const;
 
 /** Back to front. */
@@ -48,7 +48,7 @@ function layersFor(rival: Rival, s: State, { head, item }: Steal): Layer[] {
     { name: 'back' },
     !look.plates && gold ? { name: 'weight-gold' } : { name: 'weight', tint: look.plates ?? '#a2a2aa' },
     { name: `body-${body}` },
-    /* One shoe left: on the far foot, or it would hide the bare one. */
+    /* One shoe left: on the far foot, so the bare one is in front. */
     foot('far', item !== 'two-shoes'),
     foot('near', item === 'shake'),
     { name: 'shorts', tint: look.shorts },
@@ -96,7 +96,7 @@ export function StealArt({ rival, s, steal }: { rival: Rival; s: State; steal: S
         )}
       </defs>
       {layers.map((l, i) => (
-        <image key={i} href={src(l.name)} x={l.at?.[0]} y={l.at?.[1]} width={l.at?.[2] ?? W} height={l.at ? (l.at[2] * 225) / 260 : H} filter={l.tint ? `url(#${uid}-${l.name})` : undefined} />
+        <image key={i} href={src(l.name)} x={l.at?.[0]} y={l.at?.[1]} width={l.at?.[2] ?? W} height={l.at?.[2] ?? H} filter={l.tint ? `url(#${uid}-${l.name})` : undefined} />
       ))}
     </svg>
   );
