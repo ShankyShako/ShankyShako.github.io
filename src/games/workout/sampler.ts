@@ -23,7 +23,8 @@ const asked = new Map<Part, Promise<void>>();
 async function fetchTape(c: BaseAudioContext, part: Part): Promise<Tape> {
   const r = await fetch(FILES[part]);
   if (!r.ok) throw new Error(`${part}: ${r.status}`);
-  const buf = await c.decodeAudioData(await r.arrayBuffer());
+  /* Not on `c` itself: it may be closed halfway, when the phone locks. */
+  const buf = await new OfflineAudioContext(1, 1, c.sampleRate).decodeAudioData(await r.arrayBuffer());
   const head = new Float32Array(Math.floor(buf.sampleRate * 0.25));
   buf.copyFromChannel(head, 0);
   let top = 0;

@@ -23,6 +23,7 @@ function session(type: 'playback' | 'auto') {
 }
 
 function ac(): AudioContext | null {
+  if (asleep) return null;
   try {
     if (!ctx) {
       const C = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -31,6 +32,10 @@ function ac(): AudioContext | null {
       session('playback');
       for (const e of GESTURES) window.addEventListener(e, lifted, true);
       document.addEventListener('visibilitychange', seen);
+      if (PHONE && !pulse) {
+        ticked = Date.now();
+        pulse = window.setInterval(beatHeart, 1000);
+      }
     }
     wake();
     return ctx;
@@ -43,7 +48,7 @@ type Tone = { f: number; to?: number; t?: number; dur: number; type?: Oscillator
 
 function tone(c: AudioContext, { f, to, t = 0, dur, type = 'sine', gain = 0.18 }: Tone) {
   /* The clock stands still while the page is hidden: these would all sound at once on coming back. */
-  if (away()) return;
+  if (asleep) return;
   const at = c.currentTime + t;
   const o = c.createOscillator();
   const g = c.createGain();
@@ -255,7 +260,7 @@ export const sfx = {
   loadYay() {
     const c = ac();
     if (!c || yayBuf) return;
-    const got = fetch(yayUrl).then((r) => r.arrayBuffer()).then((b) => c.decodeAudioData(b));
+    const got = fetch(yayUrl).then((r) => r.arrayBuffer()).then((b) => new OfflineAudioContext(1, 1, c.sampleRate).decodeAudioData(b));
     yayBuf = got;
     got.catch(() => (yayBuf = null));
   },
@@ -279,40 +284,69 @@ export const sfx = {
 
 /** Resumes the context on a user gesture. Browsers start it suspended, and a call or another app leaves it "interrupted" on iPhones. */
 export function wake() {
-  if (away()) return;
+  if (asleep) return;
   if (ctx && ctx.state !== 'running' && ctx.state !== 'closed') void ctx.resume().catch(() => {});
 }
 
-/* After the phone was locked for a while, an iPhone's context can stay silent
-   for good: resume() does nothing, or it even says it's running. A new one
-   always works, so the first tap after coming back swaps it. Only browsers
-   with an audio session (WebKit) do this. */
-let stale = false;
-/* A page that says it plays media goes on playing on a locked iPhone, so the
-   sound is paused here whenever the page is hidden. */
-const away = () => document.visibilityState === 'hidden';
-function seen() {
-  if (!away()) return wake();
-  stale = 'audioSession' in navigator;
-  /* Back before the pause took hold: wake() saw it still running, so ask again. */
-  void ctx?.suspend().then(wake).catch(() => {});
-}
-function lifted() {
-  if (stale) renew();
-  wake();
-}
-function renew() {
-  stale = false;
+/* No sound while the page is hidden: a page that says it plays media goes on
+   playing on a locked iPhone. An iPhone's context can also stay silent for good
+   after a lock: resume() does nothing, or it even says it's running. Contexts
+   may share one output, so a new one beside the old can be just as silent. So
+   on iPhones and iPads the old one is closed on the way out, and the first tap
+   back makes a new one. Everywhere else it just pauses. */
+const PHONE = 'audioSession' in navigator && navigator.maxTouchPoints > 1;
+let asleep = false;
+let pulse = 0;
+let ticked = 0;
+let check = 0;
+function sleep() {
+  asleep = true;
+  if (!PHONE) {
+    /* Back before the pause took hold: wake() saw it still running, so ask again. */
+    void ctx?.suspend().then(wake).catch(() => {});
+    return;
+  }
+  halt();
   const old = ctx;
-  if (!old) return;
-  const again = restart;
-  music.stop();
   ctx = null;
+  if (old) void old.close().catch(() => {});
   session('auto');
-  ac();
-  again?.();
-  /* Samples may still be decoding on the old one. */
-  window.setTimeout(() => void old.close().catch(() => {}), 3000);
+}
+function seen() {
+  if (document.visibilityState === 'hidden') sleep();
+  else if (!PHONE) {
+    asleep = false;
+    wake();
+  }
+}
+/* Not every iPhone browser says the page was hidden. A clock that stood still says so too. */
+function beatHeart() {
+  const now = Date.now();
+  if (now - ticked > 5000 && !asleep) sleep();
+  ticked = now;
+}
+/* A tap means the page is in view, whatever visibilityState says. */
+function lifted() {
+  if (PHONE) beatHeart();
+  if (asleep) {
+    asleep = false;
+    if (!ctx) {
+      ac();
+      restart?.();
+    }
+  }
+  wake();
+  if (PHONE) listen();
+}
+/** If the context's clock isn't moving 1.5 s after a tap, the next tap makes a new one. */
+function listen() {
+  const c = ctx;
+  if (!c || check) return;
+  const t = c.currentTime;
+  check = window.setTimeout(() => {
+    check = 0;
+    if (c === ctx && c.currentTime === t) sleep();
+  }, 1500);
 }
 
 let noise: AudioBuffer | null = null;
@@ -415,9 +449,9 @@ export const music = {
   },
   /** Starts the loop on the beat clock (times are performance.now()). After a meet, `back` gets the beat the clock has to carry on from. */
   start(clock: () => MusicClock, streak: () => number, back: (beat: number) => void) {
+    restart = () => music.start(clock, streak, back);
     const c = ac();
     if (!c || timer) return;
-    restart = () => music.start(clock, streak, back);
     master = c.createGain();
     master.gain.value = volume;
     master.connect(c.destination);
@@ -459,20 +493,25 @@ export const music = {
   },
   stop() {
     restart = null;
-    window.clearInterval(timer);
-    timer = 0;
-    upcoming = null;
-    if (master && ctx) {
-      master.gain.setTargetAtTime(0, ctx.currentTime, 0.05);
-      const m = master;
-      window.setTimeout(() => {
-        m.disconnect();
-        release(m);
-      }, 400);
-    }
-    master = null;
+    halt();
   },
 };
+
+/** Stops the loop, but `restart` can still start it again. */
+function halt() {
+  window.clearInterval(timer);
+  timer = 0;
+  upcoming = null;
+  if (master && ctx) {
+    master.gain.setTargetAtTime(0, ctx.currentTime, 0.05);
+    const m = master;
+    window.setTimeout(() => {
+      m.disconnect();
+      release(m);
+    }, 400);
+  }
+  master = null;
+}
 
 /** Close the audio context when the game unmounts, so leaving the page frees it. */
 export function shutdown() {
@@ -480,9 +519,12 @@ export function shutdown() {
   unload();
   const c = ctx;
   ctx = null;
-  stale = false;
+  asleep = false;
+  window.clearInterval(pulse);
+  window.clearTimeout(check);
+  pulse = check = 0;
   for (const e of GESTURES) window.removeEventListener(e, lifted, true);
   document.removeEventListener('visibilitychange', seen);
-  if (c) session('auto');
+  session('auto');
   if (c && c.state !== 'closed') void c.close().catch(() => {});
 }
