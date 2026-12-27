@@ -42,6 +42,8 @@ function ac(): AudioContext | null {
 type Tone = { f: number; to?: number; t?: number; dur: number; type?: OscillatorType; gain?: number };
 
 function tone(c: AudioContext, { f, to, t = 0, dur, type = 'sine', gain = 0.18 }: Tone) {
+  /* The clock stands still while the page is hidden: these would all sound at once on coming back. */
+  if (away()) return;
   const at = c.currentTime + t;
   const o = c.createOscillator();
   const g = c.createGain();
@@ -277,6 +279,7 @@ export const sfx = {
 
 /** Resumes the context on a user gesture. Browsers start it suspended, and a call or another app leaves it "interrupted" on iPhones. */
 export function wake() {
+  if (away()) return;
   if (ctx && ctx.state !== 'running' && ctx.state !== 'closed') void ctx.resume().catch(() => {});
 }
 
@@ -285,9 +288,14 @@ export function wake() {
    always works, so the first tap after coming back swaps it. Only browsers
    with an audio session (WebKit) do this. */
 let stale = false;
+/* A page that says it plays media goes on playing on a locked iPhone, so the
+   sound is paused here whenever the page is hidden. */
+const away = () => document.visibilityState === 'hidden';
 function seen() {
-  if (document.visibilityState === 'hidden') stale = 'audioSession' in navigator;
-  else wake();
+  if (!away()) return wake();
+  stale = 'audioSession' in navigator;
+  /* Back before the pause took hold: wake() saw it still running, so ask again. */
+  void ctx?.suspend().then(wake).catch(() => {});
 }
 function lifted() {
   if (stale) renew();
