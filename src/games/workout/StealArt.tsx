@@ -13,7 +13,8 @@ import { matrix } from './RivalSprite';
    plain random.
    After a lost meet the roles swap: the rival kneels there in his own colours
    and shoes with CHAD's pair, and CHAD cries on the bench in what he had on.
-   Only clothes and shoes change; both heads stay the owner's. */
+   Only clothes and shoes change, and DAD's hair is white; both heads stay
+   the owner's. */
 
 const W = 1040;
 const H = 720;
@@ -49,6 +50,7 @@ function lossLayers(rival: Rival, s: State, head: Steal['head']): Layer[] {
   const shoe = look.boots ?? 'brad';
   const taken = mine?.boots ?? 'chad';
   const giga = head.startsWith('giga');
+  const own = { name: `head-${head}${look.hair ? '-white' : ''}` };
   return [
     { name: 'back' },
     !look.plates && rivalBody(rival, s).gold ? { name: 'weight-gold' } : { name: 'weight', tint: look.plates ?? '#a2a2aa' },
@@ -60,13 +62,13 @@ function lossLayers(rival: Rival, s: State, head: Steal['head']): Layer[] {
     { name: 'shirt', tint: mine?.shirt ?? CHAD_LOOK.shirt },
     { name: `${taken}-high` },
     { name: `${taken}-low` },
-    ...(giga ? [] : [{ name: `head-${head}` }]),
+    ...(giga ? [] : [own]),
     ...(shoe === 'brad' || shoe === 'dad' ? [{ name: 'socks' }] : []),
     { name: 'chad' },
     { name: 'jacket', tint: look.shirt },
     { name: 'trousers', tint: look.shorts },
     { name: 'shine' },
-    ...(giga ? [{ name: `head-${head}` }] : []),
+    ...(giga ? [own] : []),
     { name: `wear-${shoe}` },
   ];
 }
