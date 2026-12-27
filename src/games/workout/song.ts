@@ -63,7 +63,7 @@ export function conductor() {
 const levelOf = (m: MeetPart) => (m.scene === 'vs' ? 3 : m.scene === 'end' ? 0 : m.round > 2 ? 15 : m.round * 5);
 
 /** Who has the tune in the beach set: steel drums, a square lead for the long theme, a trumpet for the big moments. */
-const soloOf = (m: MeetPart): Solo => { const [bar] = SCENES[playedAs(m)]; return m.rush || m.scene === 'ko' || bar > 15 ? 'lead' : bar > 7 ? 'square' : 'steel'; };
+const soloOf = (m: MeetPart): Solo => { const [bar] = SCENES[playedAs(m)]; return m.rush || m.scene === 'ko' || m.scene === 'win' || bar > 15 ? 'lead' : bar > 7 ? 'square' : 'steel'; };
 
 /** Writes one beat at `at`, audio time. */
 export function play(c: BaseAudioContext, out: AudioNode, at: number, period: number, { k, streak, drop, cut, gym, meet, kits }: Plan) {

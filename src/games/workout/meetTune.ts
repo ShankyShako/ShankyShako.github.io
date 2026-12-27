@@ -1,5 +1,6 @@
 import type { Chord } from './band';
 import { MIX, bassNote, brass, bus, chords, chug, clap, clear, guitar, hands, hiss, kick, lift, parse, pick, riser, sing, slide, snare, starting, strings, thump, tom, under } from './band';
+import { loseTap, winTap } from './resultTune';
 
 const LOOP = 64;
 
@@ -31,8 +32,9 @@ const chordAt = chords('Am Am Dm G,Am Am G C C,Em Am,G F,G Am,G F Am Dm,C Am,C E
 const lead = slide(parse(LEAD, 16)), low = parse(LOW, 16), counter = parse(COUNTER, 16);
 const tunes = [...lead, ...counter];
 
-/* ---------- the scenes of a fight: which bars play. The place inside them always comes from the song's own count ---------- */
-export const SCENES = { vs: [0, 4], riff: [24, 8], low: [4, 4], theme: [8, 8], drone: [16, 2], roll: [18, 2], held: [20, 4], ko: [0, 4], end: [0, 4] };
+/* ---------- the scenes of a fight: which bars play. The place inside them always comes from the song's own count, except for the
+   two after it, `win` and `lose`: tunes of their own (resultTune.ts), from the top ---------- */
+export const SCENES = { vs: [0, 4], riff: [24, 8], low: [4, 4], theme: [8, 8], drone: [16, 2], roll: [18, 2], held: [20, 4], ko: [0, 4], end: [0, 4], win: [0, 8], lose: [0, 8] };
 export type Scene = keyof typeof SCENES;
 /* round 2 and round 3 on: new chords under the riff, then the theme in its place */
 const ROUND_2 = chords('F Am/E Bb,F C,Am G D/F#,E Em,F E/G#,Am'), ROUND_3 = chords('Am,G/B F,G C,E/G# F Am,C/G F,C Am,C Em,E');
@@ -55,6 +57,7 @@ export type MeetPart = { scene: Scene; since: number; round: number; ahead: numb
 export const playedAs = ({ scene, round, rush }: MeetPart): Scene => ((rush ? scene === 'riff' || scene === 'low' : round > 2 && scene === 'riff') ? 'theme' : scene);
 export function meetTap(c: BaseAudioContext, out: AudioNode, at: number, k: number, streak: number, period: number, drop: boolean, part?: MeetPart) {
   if (part?.scene === 'ko') return knockout(c, out, at, part.since, period / 8000, part.won, part.rush ? UP : 0);
+  if (part?.scene === 'win' || part?.scene === 'lose') return (part.scene === 'win' ? winTap : loseTap)(c, out, at, part.since, period, part.only);
   const { since = 0, round = 1, ahead = 0, rush = false, only } = part ?? {}, sung = part && playedAs(part);
   const [first, bars] = sung ? SCENES[sung] : [0, LOOP / 2], up = rush ? UP : 0, inScene = (n: number) => ((n % (bars * 2)) + bars * 2) % (bars * 2);
   const own = sung === 'theme' && (rush ? LAST : part?.scene === 'riff' && ROUND_3) || sung === 'riff' && round === 2 && ROUND_2, chord = (n: number): Chord => lift(own ? own(inScene(n)) : chordAt(first * 2 + inScene(n)), up);

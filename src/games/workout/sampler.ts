@@ -64,6 +64,7 @@ const VOICES: Record<Sampled, Record<string, Voice>> = {
     openL: { s: 'drive', gain: 0.155, pan: -0.8, room: 0.06, rel: 0.03, to: 'gl' }, openR: { s: 'drive', gain: 0.155, pan: 0.8, room: 0.06, rel: 0.03, to: 'gr' },
     muteL: { s: 'mute', gain: 0.341, pan: -0.8, room: 0.05, rel: 0.015, hard: 0.8, to: 'gl' }, muteR: { s: 'mute', gain: 0.341, pan: 0.8, room: 0.05, rel: 0.015, hard: 0.8, to: 'gr' },
     pick: { s: 'clean', gain: 0.276, room: 0.25, rel: 0.04 }, strings: { s: 'strings', gain: 0.132, room: 0.4, rel: 0.1 }, riser: { s: 'reverse', gain: 0.408, room: 0.2, rel: 0.01 },
+    sob: { s: 'strings', gain: 0.5, room: 0.5, rel: 0.12, to: 'lead' }, moan: { s: 'trombone', gain: 0.42, pan: -0.1, room: 0.4, rel: 0.06, to: 'lead' },
     kick: { s: 'power', gain: 0.584, rel: 0.05, hard: 0.6, to: 'drums' }, snare: { s: 'power', gain: 0.775, room: 0.18, rel: 0.05, hard: 0.85, to: 'drums' }, clap: { s: 'power', gain: 0.363, pan: 0.1, room: 0.18, rel: 0.05, to: 'drums' },
     toms: { s: 'power', gain: 0.585, room: 0.18, rel: 0.1, to: 'drums' }, thump: { s: 'power', gain: 1.328, room: 0.12, rel: 0.1, to: 'drums' }, hats: { s: 'power', gain: 0.297, pan: 0.25, room: 0.04, rel: 0.05, hard: 0.65, to: 'drums' },
     crash: { s: 'power', gain: 0.391, pan: -0.2, room: 0.2, rel: 0.4, hard: 1, to: 'drums' }, ride: { s: 'power', gain: 0.09, pan: -0.2, room: 0.2, rel: 0.4, to: 'drums' },
@@ -78,6 +79,7 @@ const VOICES: Record<Sampled, Record<string, Voice>> = {
     openL: { s: 'jangle', gain: 0.171, pan: -0.7, room: 0.1, rel: 0.04, to: 'gl' }, openR: { s: 'jangle', gain: 0.171, pan: 0.7, room: 0.1, rel: 0.04, to: 'gr' },
     muteL: { s: 'mute', gain: 0.315, pan: -0.7, room: 0.08, rel: 0.015, hard: 0.8, to: 'gl' }, muteR: { s: 'mute', gain: 0.315, pan: 0.7, room: 0.08, rel: 0.015, hard: 0.8, to: 'gr' },
     pick: { s: 'marimba', gain: 0.182, room: 0.3, rel: 0.15 }, strings: { s: 'slow', gain: 0.14, room: 0.4, rel: 0.12 }, riser: { s: 'reverse', gain: 0.363, room: 0.25, rel: 0.01 },
+    sob: { s: 'slow', gain: 0.52, room: 0.5, rel: 0.12, to: 'lead' }, moan: { s: 'trombone', gain: 0.42, pan: -0.1, room: 0.4, rel: 0.06, to: 'lead' },
     kick: { s: 'standard', gain: 0.604, rel: 0.05, hard: 0.6, to: 'drums' }, snare: { s: 'standard', gain: 0.532, room: 0.2, rel: 0.05, hard: 0.85, to: 'drums' }, clap: { s: 'standard', gain: 0.363, pan: 0.1, room: 0.2, rel: 0.05, to: 'drums' },
     toms: { s: 'standard', gain: 0.412, room: 0.2, rel: 0.1, to: 'drums' }, thump: { s: 'standard', gain: 0.831, room: 0.1, rel: 0.1, to: 'drums' }, hats: { s: 'standard', gain: 0.344, pan: 0.25, room: 0.05, rel: 0.05, hard: 0.65, to: 'drums' },
     crash: { s: 'standard', gain: 0.3, pan: -0.2, room: 0.25, rel: 0.4, hard: 1, to: 'drums' }, ride: { s: 'standard', gain: 0.075, pan: -0.2, room: 0.25, rel: 0.4, to: 'drums' },
@@ -174,4 +176,8 @@ export function yow(c: BaseAudioContext, b: Bus, ms: number[], t: number, len: n
   const long = len > 0.8, turn = long ? len * 0.62 : 0.07, fall = long ? -900 : -500;
   for (const m of ms) note(c, b, 'yow', m, t, len, v / 1.25, (x) => (x < turn ? 0 : fall * Math.min(1, (x - turn) / Math.max(len - turn, 0.01))));
 }
+/** One player whose note goes limp: held, then sagging `fall` cents by its end. */
+export const droop = (c: BaseAudioContext, b: Bus, who: 'sob' | 'moan', m: number, t: number, len: number, v: number, fall: number) => note(c, b, who, m, t, len, v, (x) => -fall * sag(x / len) + (len > 0.5 && x > 0.2 ? 14 * Math.sin(2 * Math.PI * 4.6 * x) : 0));
+/** How far a limp note has sunk, 0 to 1, `u` of the way through it. */
+export const sag = (u: number) => Math.min(1, Math.max(0, (u - 0.35) / 0.65)) ** 1.6;
 export const strings = (c: BaseAudioContext, b: Bus, ms: number[], t: number, len: number, v: number) => { for (const m of ms) note(c, b, 'strings', m, t, len, v / 1.1); };

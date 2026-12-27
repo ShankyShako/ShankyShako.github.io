@@ -197,6 +197,13 @@ export function yow(c: BaseAudioContext, b: Bus, ms: number[], t: number, len: n
   env(g.gain, t, 0.015, v * MIX.brass / Math.sqrt(ms.length), 0.2, 0.8, end - 0.03, 0.03);
   for (const m of ms) for (const d of [-9, 9]) { const o = osc(c, 'sawtooth', hz(m), t, end + 0.12, f, d); o.detune.setValueAtTime(d, turn); o.detune.linearRampToValueAtTime(d - (long ? 900 : 500), end); }
 }
+/** A note that goes limp: held, then sagging `fall` cents by its end. `sob` is a string, `moan` a trombone. */
+export function droop(c: BaseAudioContext, b: Bus, who: 'sob' | 'moan', m: number, t: number, len: number, v: number, fall: number) {
+  if (b.rack) return smp.droop(c, b, who, m, t, len, v, fall);
+  const f = filt(c, 'lowpass', who === 'sob' ? 2200 : 1300, 0.8), g = c.createGain(), end = t + len; chain(f, g, b.band); chain(g, amp(c, 0.5), b.wet);
+  env(g.gain, t, Math.min(0.08, len * 0.3), v * 0.32, 0.3, 0.85, end, 0.05);
+  for (const d of [-7, 7]) osc(c, 'sawtooth', hz(m), t, end + 0.2, f, d).detune.setValueCurveAtTime(Float32Array.from({ length: 48 }, (_, i) => d - fall * smp.sag(i / 47)), t, len);
+}
 /** his thump: a gloved hit on something heavy */
 export function thump(c: BaseAudioContext, b: Bus, t: number, v: number) {
   if (b.rack) return smp.thump(c, b, t, v);

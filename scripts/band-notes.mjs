@@ -53,9 +53,10 @@ for (let k = 0; k < 128; k++) {
   for (const streak of [0, 3, 5, 10, 15, 25, 50, 100]) for (const drop of [false, true]) beat('soundfont', { k, streak, drop, gym: { tier: streak >= 100 ? 3 : streak >= 50 ? 2 : streak >= 25 ? 1 : 0, hit: true } });
   for (const kit of ['soundfont', 'console90s']) {
     for (const only of ['rhythm', 'soft']) for (const over of [undefined, vsChord]) for (const tier of [0, 3]) beat('soundfont', { k, streak: 12, gym: { tier, only, over } });
-    for (const only of [undefined, 'rhythm', 'tune']) for (const scene of Object.keys(SCENES)) for (const round of [1, 2, 3]) for (const ahead of [-1, 0, 1]) for (const rush of [false, true]) for (const won of [false, true])
+    for (const only of [undefined, 'rhythm', 'tune']) for (const scene of Object.keys(SCENES)) if (scene !== 'win' && scene !== 'lose') for (const round of [1, 2, 3]) for (const ahead of [-1, 0, 1]) for (const rush of [false, true]) for (const won of [false, true])
       for (const since of k < 32 ? [0, 1, 2, 3, 4, 5, 8] : [k % 12]) beat(kit, { k, meet: { scene, round, ahead, rush, won, since, hit: true, only } });
   }
 }
+for (const kit of ['soundfont', 'console90s']) for (const scene of ['win', 'lose']) for (let since = 0; since < 52; since++) beat(kit, { k: since, meet: { scene, round: 3, ahead: 0, rush: false, won: scene === 'win', since } });
 const said = Object.fromEntries(Object.entries(PARTS).map(([p, list]) => [p, Object.fromEntries(list.map((s) => [s, Object.fromEntries(Object.entries(longest[s] ?? {}).map(([m, l]) => [m, Number(l.toFixed(3))]))]))]));
 console.log(JSON.stringify(said));

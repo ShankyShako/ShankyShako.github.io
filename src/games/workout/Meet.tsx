@@ -151,9 +151,9 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
   const fighting = phase !== 'rules' && phase !== 'intro' && phase !== 'done';
   if (fighting && Math.min(cred.you, cred.foe) <= LOW_CRED * startCred) rushed.current = true;
   const rush = fighting && rushed.current;
-  const scene = phase === 'outcome' && Math.min(cred.you, cred.foe) <= 0 ? 'ko' : SCENE[phase];
   const ahead = Math.sign(cred.you - cred.foe);
   const won = cred.foe <= 0;
+  const scene = phase === 'outcome' && Math.min(cred.you, cred.foe) <= 0 ? 'ko' : phase === 'done' && !exhibition ? (won ? 'win' : 'lose') : SCENE[phase];
   /* The Daily is at the home gym, so it keeps the usual instruments. */
   const kit = !exhibition && atBeach(s.meet) ? 'console90s' : undefined;
   useEffect(() => {
