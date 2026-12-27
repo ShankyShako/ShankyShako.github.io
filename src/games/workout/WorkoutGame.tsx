@@ -97,7 +97,8 @@ import { PosterButton } from './PosterButton';
 import { Daily } from './Daily';
 import { parseDaily, withDaily } from './dailyRival';
 import { rivalFor } from './battle';
-import { ChadSprite, Locker } from './RivalSprite';
+import { ChadSprite } from './RivalSprite';
+import { Locker, LockerProp } from './Locker';
 import { unlockSkin } from './rivalArt';
 import { GymBackdrop } from './GymBackdrop';
 import { GymTV } from './GymTV';
@@ -191,7 +192,7 @@ const reduced = () => typeof window !== 'undefined' && window.matchMedia('(prefe
 
 type Floater = { id: number; text: string; kind: 'perfect' | 'good' | 'off' | 'robot'; x: number };
 const STAMP: Record<Judge, string> = { perfect: 'PERFECT!', good: 'GOOD', off: 'MISS' };
-type Tab = 'robots' | 'tree' | 'meet';
+type Tab = 'robots' | 'tree' | 'meet' | 'locker';
 type Hot = { idx: number; tier: number; until: number };
 
 /** The first beat at or after `t`. */
@@ -922,10 +923,11 @@ function Game({ siteMusic, onDisplaced, onStale }: { siteMusic: boolean; onDispl
     gym.current?.focus({ preventScroll: true });
   };
 
-  const finishMeet = (res: MeetResult) => {
-    /* A win puts the rival's look in the Locker. */
+  const finishMeet = (res: MeetResult, wear: boolean) => {
+    /* A win puts the rival's look in the Locker, and on CHAD if he asked. */
     const beat = res.place > 0 ? rivalFor(sRef.current.meet).name : null;
-    const next = beat ? unlockSkin(newRun(sRef.current, res), beat) : newRun(sRef.current, res);
+    const ran = newRun(sRef.current, res);
+    const next = beat ? { ...unlockSkin(ran, beat), ...(wear ? { skin: beat } : {}) } : ran;
     commit(next, true);
     setMeet(null);
     setPanel(null);
@@ -934,7 +936,7 @@ function Game({ siteMusic, onDisplaced, onStale }: { siteMusic: boolean; onDispl
     nextPay.current = performance.now() + robotCycleS(next) * 1000;
     streakLog.current = [];
     freshLeft.current = 0;
-    announce(`New run. ${next.medals} medals: +${Math.round((medalMult(next) - 1) * 100)}% to all Gains.${beat ? ` ${beat}'s look is in the Locker.` : ''}`);
+    announce(`New run. ${next.medals} medals: +${Math.round((medalMult(next) - 1) * 100)}% to all Gains.${beat ? ` ${wear ? `You're wearing ${beat}'s shoes.` : `${beat}'s shoes are in the Locker.`}` : ''}`);
     window.setTimeout(() => gym.current?.focus({ preventScroll: true }), 0);
   };
 
@@ -1104,7 +1106,7 @@ function Game({ siteMusic, onDisplaced, onStale }: { siteMusic: boolean; onDispl
       icon: <span className="wk-medal"><img {...iconSet('medal')} alt="" draggable={false} /><b>{s.medals}</b></span>,
     },
   ];
-  const TITLES: Record<Tab, string> = { robots: 'Robots', tree: 'Skill Tree', meet: meetName(s.meet) };
+  const TITLES: Record<Tab, string> = { robots: 'Robots', tree: 'Skill Tree', meet: meetName(s.meet), locker: 'Locker' };
   const streakTier = synced ? ' is-lock' : s.streak >= 5 ? ' is-hot' : s.streak > 0 ? ' is-on' : '';
 
   /* Space lifts from anywhere in the game, so shopping in a drawer never
@@ -1144,6 +1146,7 @@ function Game({ siteMusic, onDisplaced, onStale }: { siteMusic: boolean; onDispl
           above) an open drawer, so the lifter and the ring are never covered. */}
       <div className="wk-scene" ref={scene} onPointerDown={onPointer}>
         <GymBackdrop meets={s.meet} />
+        <LockerProp s={s} open={panel === 'locker'} onOpen={() => setPanel((p) => (p === 'locker' ? null : 'locker'))} />
         <GymTV unlocked={tapesUnlocked(s)} interactive={s.reps > 0} paused={meet !== null} />
         <div
           ref={gym}
@@ -1402,6 +1405,8 @@ function Game({ siteMusic, onDisplaced, onStale }: { siteMusic: boolean; onDispl
               </>
             )}
 
+            {!meet && panel === 'locker' && <Locker s={s} onPick={(skin) => commit({ ...sRef.current, skin }, true)} />}
+
             {!meet && panel === 'meet' && (
               <div className="wk-meet-tab">
                 {/* On phones the HUD has no room for these: the Meet tab carries them. */}
@@ -1441,7 +1446,6 @@ function Game({ siteMusic, onDisplaced, onStale }: { siteMusic: boolean; onDispl
                   </ul>
                 )}
                 <Daily s={s} onSave={(rec) => commit(withDaily(sRef.current, rec), true)} announce={announce} />
-                <Locker s={s} onPick={(skin) => commit({ ...sRef.current, skin }, true)} />
                 <PosterButton s={s} />
                 <div className="wk-settings">
                   {confirmReset ? (

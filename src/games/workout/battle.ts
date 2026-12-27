@@ -17,7 +17,7 @@ export const START_CRED = 100;
     owner's lifter drawings (a body stage, gold or not, or CHAD's own current
     sprite for the twin), mirrored and tinted by its CSS filter. After the
     World Meet the Opens cycle through them again. */
-export type Quirk = 'shaky' | 'copycat' | 'ego' | 'stare' | 'tempo' | 'mirror' | 'gold';
+export type Quirk = 'shaky' | 'copycat' | 'ego' | 'stare' | 'tempo' | 'mirror' | 'gold' | 'ad' | 'step' | 'drift' | 'study' | 'cheer' | 'armour' | 'conquer' | 'quick';
 export type Rival = {
   name: string;
   tag: string;
@@ -47,6 +47,23 @@ export const RIVALS: Rival[] = [
     filter: 'hue-rotate(160deg) saturate(1.6) brightness(0.72) contrast(1.25) drop-shadow(0 0 12px rgba(229, 72, 77, 0.75))' },
   { name: 'THAD', tag: 'Bought the gold bar.', body: 'normal', gold: true, ink: '#ffd24a', quirk: 'gold', hint: 'Gold bar. Always Heavy.',
     filter: 'saturate(1.3) contrast(1.1) drop-shadow(0 0 14px rgba(255, 210, 70, 0.8))' },
+  /* The Open circuit's own rivals (2026-12-26). */
+  { name: 'NOT AN AD', tag: 'Nobody paid him to say that.', body: 'normal', ink: '#ff7ab0', quirk: 'ad', hint: 'Make a lift and he pops up on your meter.',
+    filter: 'hue-rotate(100deg) saturate(1.4) drop-shadow(0 0 12px rgba(255, 110, 170, 0.75))' },
+  { name: 'STEPDAD', tag: 'Not trying to replace your spotter.', body: 'normal', ink: '#5fd6cf', quirk: 'step', hint: 'Moves your pick one step.',
+    filter: 'hue-rotate(-50deg) saturate(1.1) drop-shadow(0 0 12px rgba(80, 210, 200, 0.7))' },
+  { name: 'NOMAD', tag: 'Never trains at the same gym twice.', body: 'strong', ink: '#e8c48c', quirk: 'drift', hint: 'Your green moves once per lift.',
+    filter: 'sepia(0.6) saturate(1.3) drop-shadow(0 0 12px rgba(232, 196, 140, 0.7))' },
+  { name: 'GRAD', tag: 'Wrote his thesis on you.', body: 'weakling', ink: '#93a4ff', quirk: 'study', hint: 'Studies your favourite throw.',
+    filter: 'brightness(0.8) saturate(0.8) drop-shadow(0 0 12px rgba(140, 160, 255, 0.7))' },
+  { name: 'GLAD', tag: 'So happy for you.', body: 'normal', ink: '#ffe066', quirk: 'cheer', hint: 'Both make it? You both get cred back.',
+    filter: 'sepia(0.5) saturate(2.4) hue-rotate(8deg) drop-shadow(0 0 12px rgba(255, 224, 100, 0.75))' },
+  { name: 'GALAHAD', tag: 'Chalks up with holy water.', body: 'strong', ink: '#d5deee', quirk: 'armour', hint: 'Armour halves your first hit.',
+    filter: 'grayscale(0.8) brightness(1.15) drop-shadow(0 0 12px rgba(213, 222, 238, 0.8))' },
+  { name: 'GENGHIS KHAD', tag: 'Conquered every rack from here to the sea.', body: 'strong', ink: '#ff8f5e', quirk: 'conquer', hint: 'Every round he wins shrinks your green.',
+    filter: 'sepia(0.5) saturate(2) hue-rotate(-25deg) drop-shadow(0 0 14px rgba(255, 130, 80, 0.8))' },
+  { name: 'THE BAD', tag: 'The Good called in sick.', body: 'strong', ink: '#e0a45e', quirk: 'quick', hint: 'Quick draw. Throw fast or he picks.',
+    filter: 'sepia(0.7) saturate(1.2) brightness(0.85) drop-shadow(0 0 12px rgba(224, 164, 94, 0.75))' },
 ];
 export const rivalFor = (meet: number) => RIVALS[meet % RIVALS.length];
 
@@ -65,15 +82,31 @@ export const randomThrow = (r = Math.random()): Throw => THROWS[Math.min(2, Math
 export const counterOf = (t: Throw): Throw => THROWS.find((x) => BEATS[x] === t)!;
 
 /** His throw. DAD copies your previous round's throw (from round 2 on); MAD
-    CHAD counters you if you repeat the throw you just made. Else random. */
-export function foeThrow(quirk: Quirk, you: Throw, round: number, lastRound?: Throw, lastThrow?: Throw, r = Math.random()): Throw {
+    CHAD counters you if you repeat the throw you just made; GRAD counters the
+    throw you've made most (from round 2 on). Else random. */
+export function foeThrow(quirk: Quirk, you: Throw, round: number, lastRound?: Throw, lastThrow?: Throw, r = Math.random(), past: Throw[] = []): Throw {
   if (quirk === 'copycat' && round >= 2 && lastRound) return lastRound;
   if (quirk === 'mirror' && lastThrow && you === lastThrow) return counterOf(you);
+  if (quirk === 'study' && round >= 2 && past.length) return counterOf(favourite(past));
   return randomThrow(r);
 }
 
-/** SAD TAD, having won the throw, hands you the pick half the time. */
-export const handsPick = (quirk: Quirk, r = Math.random()) => quirk === 'shaky' && r < 0.5;
+/** The throw made most often; of equals, the one made last. */
+export function favourite(past: Throw[]): Throw {
+  const n = (t: Throw) => past.filter((x) => x === t).length;
+  return [...past].reverse().reduce((a, t) => (n(t) > n(a) ? t : a));
+}
+
+/** SAD TAD and STEPDAD, having won the throw, hand you the pick half the time. */
+export const handsPick = (quirk: Quirk, r = Math.random()) => (quirk === 'shaky' || quirk === 'step') && r < 0.5;
+
+/** THE BAD: the seconds you have to throw before he draws and takes the pick.
+    Longer for the first throw, while you read his card. */
+export const drawFuse = (first: boolean) => (first ? 7 : 4);
+
+/** STEPDAD moves your pick one step: Light and Max to Heavy, Heavy either way
+    (only up where Light is banned). */
+export const stepTier = (t: Tier, noLight: boolean, r = Math.random()): Tier => (t !== 1 ? 1 : noLight || r < 0.5 ? 2 : 0);
 
 /** Light, Heavy, Max: the old openers (90 / 100 / 105% of max) and their
     stakes. Sized so a battle runs about 5-7 rounds (simulated). */
@@ -105,6 +138,40 @@ export const sweepFor = (sweepS: number, tier: Tier, quirk?: Quirk) => (quirk ==
 
 /** Your green zone's width: PRATT's stare narrows it 15% after he made a lift. */
 export const zoneWidthFor = (width: number, stared: boolean) => (stared ? width * 0.85 : width);
+
+/** GENGHIS KHAD's land: each round he wins takes 10% of your green, up to four
+    times; each round you win takes one back. */
+export const LAND_MAX = 4;
+export const landAfter = (land: number, won: Side | null) => (won === 'foe' ? Math.min(LAND_MAX, land + 1) : won === 'you' ? Math.max(0, land - 1) : land);
+export const landWidth = (land: number) => 1 - 0.1 * land;
+
+/** NOMAD: where the green goes, always a clear jump from where it was. */
+export function driftTo(c: number, width: number, r = Math.random()): number {
+  const lo = width / 2 + 0.06;
+  const hi = 1 - lo;
+  const gap = Math.min(0.25, (hi - lo) / 2);
+  const left = Math.max(0, c - gap - lo);
+  const right = Math.max(0, hi - (c + gap));
+  if (left + right <= 0) return c - lo > hi - c ? lo : hi;
+  const at = r * (left + right);
+  return at < left ? lo + at : c + gap + (at - left);
+}
+/** The green moves this long into the lift, in sweeps of the needle. */
+export const DRIFT_AT = 1.3;
+
+/** NOT AN AD's pop-up: the stretch of meter it covers, on the roomier side of
+    the green. It never touches the green or its amber, even widened by Salts. */
+export function adSpan(c: number, width: number): { from: number; to: number } {
+  const half = (width * SALTS_ZONE) / 2 + AMBER + 0.02;
+  const [a, b] = [Math.max(0, c - half), Math.min(1, c + half)];
+  return a >= 1 - b ? { from: Math.max(0, a - 0.45), to: a } : { from: b, to: Math.min(1, b + 0.45) };
+}
+export const AD_SKIP_S = 3;
+
+/** GLAD: cred each side gets back when both make the lift. */
+export const CHEER_CRED = 5;
+/** GALAHAD: his armour halves the first hit he takes. */
+export const armourHit = (delta: number) => -Math.ceil(-delta / 2);
 
 /** His lift, rolled: whether he made it and the judges' white lights. */
 export function foeLift(tier: Tier, meet: number, r1 = Math.random(), r2 = Math.random(), quirk?: Quirk) {

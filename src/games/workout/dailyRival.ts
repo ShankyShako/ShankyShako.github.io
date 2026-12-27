@@ -42,7 +42,10 @@ export function todayKey(d: Date = new Date()): string {
 /* ---------- The remixed rival ---------- */
 
 const RHYMES = ['GLAD', 'BAD', 'RAD', 'FAD', 'SAD', 'LAD', 'CAD', 'TRAD', 'PLAID', 'SHAD'];
-const QUIRKS: Quirk[] = ['shaky', 'copycat', 'ego', 'stare', 'tempo', 'mirror', 'gold'];
+const QUIRKS: Quirk[] = ['shaky', 'copycat', 'ego', 'stare', 'tempo', 'mirror', 'gold', 'ad', 'step', 'drift', 'study', 'cheer', 'armour', 'conquer', 'quick'];
+/** The eight newer rivals join from this date, so no day already played changes its rival. */
+const FULL_FROM = '2026-12-28';
+const FIRST = 7;
 
 /** The rival for a date: a base from RIVALS, a rhyming name, a seeded quirk
     (it may differ from the base's) and a seeded look (tint and boots) taken
@@ -50,10 +53,16 @@ const QUIRKS: Quirk[] = ['shaky', 'copycat', 'ego', 'stare', 'tempo', 'mirror', 
 export function remixRival(date: string): Rival {
   const rnd = mulberry32(hashSeed(`rival|${date}`));
   const pick = <T,>(xs: readonly T[]) => xs[Math.min(xs.length - 1, Math.floor(rnd() * xs.length))];
-  const base = pick(RIVALS);
+  const n = date < FULL_FROM ? FIRST : RIVALS.length;
+  const pool = RIVALS.slice(0, n);
+  const base = pick(pool);
   const word = pick(RHYMES);
-  const quirk = pick(QUIRKS);
-  const skin = pick(RIVALS);
+  let quirk = pick(QUIRKS.slice(0, n));
+  let skin = pick(pool);
+  /* The armour he wears is the armour that takes the hit: one never comes without the other. */
+  const knight = RIVALS.find((r) => r.quirk === 'armour')!;
+  if (quirk === 'armour') skin = knight;
+  else if (skin === knight) quirk = 'armour';
   const hint = RIVALS.find((r) => r.quirk === quirk)!.hint;
   return {
     name: `${word} CHAD`,

@@ -24,6 +24,8 @@ type ArtProps = {
   frame: 1 | 2;
   look: Look;
   mirror?: boolean;
+  /** His armour has fallen off. */
+  bare?: boolean;
   className?: string;
   style?: CSSProperties;
 };
@@ -31,7 +33,7 @@ type ArtProps = {
 /** One lifter drawing as stacked layers: the sprite (skin and bench as
     drawn), the bench patch under new boots, the hair, the tinted shirt,
     shorts and plates, and the boots on top. Layers: rivalArt.ts. */
-export function LifterArt({ stage, gold, frame, look, mirror, className, style }: ArtProps) {
+export function LifterArt({ stage, gold, frame, look, mirror, bare, className, style }: ArtProps) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const boots = look.boots ? bootsSrc(look.boots) : undefined;
   const hair = look.hair ? partSrc(`${stage}-${frame}-hair`) : undefined;
@@ -66,6 +68,12 @@ export function LifterArt({ stage, gold, frame, look, mirror, className, style }
         {boots && <image href={partSrc('boot-patch')} width={W} height={H} />}
         {hair && <image href={hair} width={W} height={H} />}
         {PARTS.map((p) => (look[p] ? <image key={p} href={layer(p)} width={W} height={H} filter={`url(#${uid}-${p})`} /> : null))}
+        {look.armour && (
+          <>
+            <image href={partSrc(`${look.armour}-${frame}-emblem`)} width={W} height={H} />
+            <image className={`wk-armour${bare ? ' is-off' : ''}`} href={partSrc(`${look.armour}-${frame}-armour`)} width={W} height={H} />
+          </>
+        )}
         {boots && <image href={boots} width={W} height={H} />}
       </g>
     </svg>
@@ -75,15 +83,18 @@ export function LifterArt({ stage, gold, frame, look, mirror, className, style }
 /** The meet's rival: his body stage, his look, mirrored. His glow (the only
     filter over the whole sprite) is in workout.css, in his --bt-ink.
     Frame 2 is the bar lowered to his chest. */
-export function RivalSprite({ rival, s, frame = 1, className }: { rival: Rival; s: State; frame?: 1 | 2; className?: string }) {
-  const { stage, gold } = rivalBody(rival, s);
+export function RivalSprite({ rival, s, frame = 1, bare, className }: { rival: Rival; s: State; frame?: 1 | 2; bare?: boolean; className?: string }) {
+  const look = LOOKS[rival.name] ?? {};
+  /* The armour is painted on the Strong drawing, whatever body a Daily gives him. */
+  const { stage, gold } = look.armour ? { stage: 'strong' as const, gold: false } : rivalBody(rival, s);
   return (
     <LifterArt
       stage={stage}
       gold={gold}
       frame={frame}
-      look={LOOKS[rival.name] ?? {}}
+      look={look}
       mirror
+      bare={bare}
       className={`is-rival${className ? ` ${className}` : ''}`}
     />
   );
@@ -92,33 +103,4 @@ export function RivalSprite({ rival, s, frame = 1, className }: { rival: Rival; 
 /** CHAD himself, in the look picked in the Locker (or as drawn). */
 export function ChadSprite({ s, frame, className }: { s: State; frame: 1 | 2; className?: string }) {
   return <LifterArt stage={bodyStage(s)} gold={hasGold(s)} frame={frame} look={skinLook(s) ?? {}} className={className} />;
-}
-
-/** The Locker: looks of the rivals CHAD has beaten. One tap equips one. */
-export function Locker({ s, onPick }: { s: State; onPick: (skin: string | undefined) => void }) {
-  const owned = (s.skins ?? []).filter((n) => LOOKS[n]);
-  const current = skinLook(s) ? s.skin : undefined;
-  return (
-    <section className="wk-locker" aria-label="Locker">
-      <p className="wk-locker-title">Locker</p>
-      {owned.length === 0 ? (
-        <p className="wk-locker-note">Beat a rival at a meet to take his look.</p>
-      ) : (
-        <div className="wk-locker-list">
-          {[undefined, ...owned].map((name) => {
-            const boots = name ? LOOKS[name].boots : undefined;
-            const on = current === name;
-            return (
-              <button key={name ?? 'CHAD'} type="button" className={`wk-locker-item${on ? ' is-on' : ''}`} aria-pressed={on} onClick={() => onPick(name)}>
-                <span className="wk-locker-swatch" aria-hidden="true" style={{ background: name ? LOOKS[name].shirt : '#6570de' }}>
-                  {boots && <img src={bootsSrc(boots)} alt="" draggable={false} />}
-                </span>
-                {name ?? 'CHAD'}
-              </button>
-            );
-          })}
-        </div>
-      )}
-    </section>
-  );
 }

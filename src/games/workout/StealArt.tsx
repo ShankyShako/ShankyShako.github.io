@@ -6,7 +6,7 @@ import { LOOKS, rivalBody, skinLook } from './rivalArt';
 import { matrix } from './RivalSprite';
 
 /* The picture after a won meet: CHAD takes the beaten rival's shoes, or has a
-   protein shake over him. The owner's drawing in layers (art/steal/, made by
+   protein shake over him, or one of each. The owner's drawing in layers (art/steal/, made by
    assets-src/games/workout/shoe/src/steal_layers.py), with the rival's body,
    colours and shoes as in the battle. CHAD wears the pair picked in the Locker,
    and what he isn't holding is still on the rival's feet. Head and item are
@@ -22,14 +22,19 @@ const ART = import.meta.glob('./art/steal/*.webp', { eager: true, import: 'defau
 const src = (name: string) => ART[`./art/steal/${name}.webp`];
 
 const HEADS = ['yellow-flat-top', 'giga-flat-top'] as const;
-const ITEMS = ['shake', 'one-shoe', 'two-shoes'] as const;
+const ITEMS = ['shake', 'one-shoe', 'two-shoes', 'glass-shoe', 'shoe-powder'] as const;
 export type Steal = { head: (typeof HEADS)[number]; item: (typeof ITEMS)[number] };
 
 const pick = <T,>(list: readonly T[]) => list[Math.floor(Math.random() * list.length)];
 const rollSteal = (): Steal => ({ head: pick(HEADS), item: pick(ITEMS) });
 
-/** `at`: x, y and width of a small sprite; the rest cover the whole picture. */
-type Layer = { name: string; tint?: string; at?: readonly [number, number, number] };
+/** `at`: x, y and width of a small sprite; the rest cover the whole picture.
+    `band`: only this stretch of the picture, top and height. */
+type Layer = { name: string; tint?: string; at?: readonly [number, number, number]; band?: readonly [number, number] };
+
+/** The shake layer holds the glass (his raised hand) over the powder tub (his low one). */
+const GLASS: Layer = { name: 'shake', band: [0, 300] };
+const POWDER: Layer = { name: 'shake', band: [300, H - 300] };
 
 /** Where a shoe sits on his far and near foot (printed by steal_layers.py). */
 const ON = {
@@ -94,22 +99,28 @@ function layersFor(rival: Rival, s: State, { head, item }: Steal): Layer[] {
     { name: 'shorts', tint: look.shorts },
     { name: look.hair ? 'cry-dad' : body === 'strong' ? 'cry-strong' : 'cry' },
     { name: 'shirt', tint: look.shirt },
-    ...(item === 'shake' ? [] : [{ name: `${shoe}-high` }]),
-    ...(item === 'two-shoes' ? [{ name: `${shoe}-low` }] : []),
+    ...(item === 'shake' || item === 'glass-shoe' ? [] : [{ name: `${shoe}-high` }]),
+    ...(item === 'two-shoes' || item === 'glass-shoe' ? [{ name: `${shoe}-low` }] : []),
     /* The drawn heads go under his collar, the photo ones over it. */
     ...(giga ? [] : [{ name: `head-${head}` }]),
     ...(mine === 'brad' || mine === 'dad' ? [{ name: 'socks' }] : []),
     { name: 'chad' },
-    ...(item === 'shake' ? [{ name: 'shake' }] : []),
+    ...(item === 'shake' || item === 'glass-shoe' ? [GLASS] : []),
+    ...(item === 'shake' || item === 'shoe-powder' ? [POWDER] : []),
     ...(giga ? [{ name: `head-${head}` }] : []),
     { name: mine ? `wear-${mine}` : 'boots' },
   ];
 }
 
+const HELD: Record<Steal['item'], (foe: string) => string> = {
+  shake: () => 'kneels with a protein shake in a wine glass',
+  'one-shoe': (foe) => `kneels and holds up ${foe}'s shoe`,
+  'two-shoes': (foe) => `kneels and holds up both of ${foe}'s shoes`,
+  'glass-shoe': (foe) => `kneels with a protein shake in a wine glass and ${foe}'s shoe`,
+  'shoe-powder': (foe) => `kneels with ${foe}'s shoe and a tub of protein powder`,
+};
 const altFor = (foe: string, item: Steal['item']) =>
-  item === 'shake'
-    ? `CHAD kneels with a protein shake in a wine glass while ${foe} lies on the bench with his shoes on, crying.`
-    : `CHAD kneels and holds up ${item === 'one-shoe' ? `${foe}'s shoe` : `both of ${foe}'s shoes`} while ${foe} lies ${item === 'one-shoe' ? 'with one bare foot' : 'barefoot'} on the bench, crying.`;
+  `CHAD ${HELD[item](foe)} while ${foe} lies ${item === 'shake' ? 'with his shoes on' : item === 'two-shoes' ? 'barefoot' : 'with one bare foot'} on the bench, crying.`;
 
 /** One roll per meet, with its layers loaded ahead so the picture appears whole. */
 export function useSteal(rival: Rival, s: State, on: boolean): Steal {
@@ -136,7 +147,11 @@ export function StealArt({ rival, s, steal, lost = false }: { rival: Rival; s: S
           ) : null,
         )}
       </defs>
-      {layers.map((l, i) => (
+      {layers.map((l, i) => l.band ? (
+        <svg key={i} y={l.band[0]} width={W} height={l.band[1]} viewBox={`0 ${l.band[0]} ${W} ${l.band[1]}`}>
+          <image href={src(l.name)} width={W} height={H} />
+        </svg>
+      ) : (
         <image key={i} href={src(l.name)} x={l.at?.[0]} y={l.at?.[1]} width={l.at?.[2] ?? W} height={l.at?.[2] ?? H} filter={l.tint ? `url(#${uid}-${l.name})` : undefined} />
       ))}
     </svg>

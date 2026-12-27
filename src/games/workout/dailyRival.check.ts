@@ -5,6 +5,11 @@ import { advanceStats, hashSeed, liveStreak, markFor, mulberry32, NO_STATS, pars
 const a = remixRival('2026-12-09');
 assert.deepStrictEqual(a, remixRival('2026-12-09'), 'same date, same rival');
 
+for (let d = 0; d < 400; d++) {
+  const r = remixRival(new Date(Date.UTC(2026, 11, 28 + d)).toISOString().slice(0, 10));
+  assert.strictEqual(r.quirk === 'armour', r.skin === 'GALAHAD', 'armour and its trick go together');
+}
+
 const names = new Set<string>();
 const combos = new Set<string>();
 for (let d = 1; d <= 60; d++) {

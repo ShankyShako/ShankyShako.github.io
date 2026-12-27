@@ -3,13 +3,15 @@ import type { CSSProperties } from 'react';
 import type { MeetResult, State, StipId } from './engine';
 import { battleResult, judgeLights, meetName, PERKS, pressMeter, tapesUnlocked } from './engine';
 import type { Side, Throw, Tier } from './battle';
-import { AMBER, AMMONIA_CRED, applyCred, UGLY_COST, egoTier, foeLift, foePick, GRIND_MS, GRIND_MS_GRIP, GRIND_NEED, SALTS_SWEEP, SALTS_ZONE, startCredFor, STIPS, stipsFor, uglyCred, foeThrow, handsPick, randomThrow, PLAYER, resolve, sweepFor, zoneWidthFor, rivalFor, rps, START_CRED, THROWS, TIERS, tierWeights } from './battle';
+import { AD_SKIP_S, adSpan, armourHit, CHEER_CRED, drawFuse, DRIFT_AT, driftTo, landAfter, landWidth, stepTier, AMBER, AMMONIA_CRED, applyCred, UGLY_COST, egoTier, foeLift, foePick, GRIND_MS, GRIND_MS_GRIP, GRIND_NEED, SALTS_SWEEP, SALTS_ZONE, startCredFor, STIPS, stipsFor, uglyCred, foeThrow, handsPick, randomThrow, PLAYER, resolve, sweepFor, zoneWidthFor, rivalFor, rps, START_CRED, THROWS, TIERS, tierWeights } from './battle';
 import { music, sfx } from './audio';
 import type { Scene } from './meetTune';
 import { MeetBackdrop, atBeach } from './MeetBackdrop';
 import { ChadSprite, RivalSprite } from './RivalSprite';
 import { StealArt, useSteal } from './StealArt';
 import type { Rival } from './battle';
+import { LOOKS } from './rivalArt';
+import { Boots } from './Locker';
 import { keyedRandom, markFor } from './dailyRival';
 import type { RoundMark } from './dailyRival';
 
@@ -17,7 +19,8 @@ type Props = {
   s: State;
   /** The lifter's max when the meet was entered: it sets every weight. */
   max: number;
-  onDone: (res: MeetResult) => void;
+  /** `wear`: he asked to put the won shoes on. */
+  onDone: (res: MeetResult, wear: boolean) => void;
   onCancel: () => void;
   /** Called when the first lift is judged: from then on the meet counts. */
   onLock: () => void;
@@ -78,6 +81,13 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
   const [ko, setKo] = useState<Side | null>(null);
   /** His lift has started: the bar comes down to his chest while CHAD's lights show. */
   const [foeGo, setFoeGo] = useState(false);
+  /** GALAHAD's armour is off (after the first hit he takes). */
+  const [bare, setBare] = useState(false);
+  /** NOT AN AD's pop-up on the meter, and the seconds until it can be skipped. */
+  const [ad, setAd] = useState<{ from: number; to: number; left: number } | null>(null);
+  const [wear, setWear] = useState(false);
+  /** THE BAD's fuse: a new key restarts its bar. */
+  const [fuse, setFuse] = useState(0);
   const popId = useRef(0);
 
   const credRef = useRef(cred);
@@ -95,6 +105,8 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
   const lastThrow = useRef<Throw | undefined>(undefined);
   const lastRound = useRef<Throw | undefined>(undefined);
   const stared = useRef(false);
+  const past = useRef<Throw[]>([]);
+  const land = useRef(0);
   const grindRef = useRef({ n: 0, need: 0, whites: 0, on: false });
   const grindTimer = useRef(0);
   const grindStop = useRef<() => void>(() => {});
@@ -210,8 +222,9 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
   const throwHand = (you: Throw) => {
     if (phase !== 'throw') return;
     const first = !exhibition && round === 1 && throwN.current === 0;
-    const foe = foeThrow(rival.quirk, you, round, lastRound.current, lastThrow.current, first ? scout.current : draw('throw', throwN.current));
+    const foe = foeThrow(rival.quirk, you, round, lastRound.current, lastThrow.current, first ? scout.current : draw('throw', throwN.current), past.current);
     lastThrow.current = you;
+    past.current.push(you);
     const tryN = throwN.current++;
     const w = rps(you, foe);
     setThrows({ you, foe });
@@ -228,7 +241,7 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
         say(`You won the throw. Pick the weight, or let ${FOE} pick.`);
       } else if (handsPick(rival.quirk, draw('hand', tryN))) {
         setPhase('choose');
-        say(`${FOE} can't decide. He hands you the pick.`);
+        say(rival.quirk === 'step' ? `${FOE} won the throw. "You pick, champ. I'll just help."` : `${FOE} can't decide. He hands you the pick.`);
       } else {
         foeChooses(false);
       }
@@ -236,27 +249,65 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
   };
 
   /** He picks: he won the throw, or you handed him the pick. */
-  const foeChooses = (handed: boolean) => {
+  const foeChooses = (handed: boolean, drew = false) => {
     const t = egoTier(foePick(credRef.current, draw('pick'), rival.quirk), stip);
     picker.current = 'foe';
     setTier(t);
     setPhase('foePick');
     say(
-      handed
+      drew
+        ? `${FOE} drew first. He picks ${TIERS[t].name}: ${weights[t]} lb.`
+        : handed
         ? `You hand ${FOE} the pick. He goes ${TIERS[t].name}: ${weights[t]} lb. His risk now.`
         : `${FOE} won the throw. He picks ${TIERS[t].name}: ${weights[t]} lb.`,
     );
     later(1700, () => beginLift(t, 'foe'));
   };
 
+  /* THE BAD: a fuse on every throw. It starts over when a hidden page comes back. */
+  const fuseS = drawFuse(round === 1 && throwN.current === 0);
+  const drawFirst = useRef(() => {});
+  drawFirst.current = () => foeChooses(false, true);
+  useEffect(() => {
+    if (phase !== 'throw' || rival.quirk !== 'quick') return;
+    let t = 0;
+    const light = () => {
+      window.clearTimeout(t);
+      if (document.hidden) return;
+      setFuse((n) => n + 1);
+      t = window.setTimeout(() => drawFirst.current(), fuseS * 1000);
+    };
+    light();
+    document.addEventListener('visibilitychange', light);
+    return () => {
+      window.clearTimeout(t);
+      document.removeEventListener('visibilitychange', light);
+    };
+    // fuseS is set by the round and the throw, which both pass through another phase first.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase]);
+
+  /** You pick. STEPDAD then moves it one step. */
+  const youPick = (t: Tier) => {
+    if (rival.quirk !== 'step') return beginLift(t, 'you');
+    const to = stepTier(t, stip === 'ego', draw('step'));
+    picker.current = 'you';
+    setTier(to);
+    setPhase('foePick');
+    say(`You pick ${TIERS[t].name}. ${FOE}: "Let's do ${TIERS[to].name}, champ." ${weights[to]} lb, still your risk.`);
+    later(1900, () => beginLift(to, 'you'));
+  };
+
   const beginLift = (t: Tier, by: Side) => {
     picker.current = by;
     setTier(t);
     const m = pressMeter(weights[t], max, s.meet);
-    const width = zoneWidthFor(m.width, stared.current) * (raw ? 0.9 : 1);
-    stared.current = false;
+    const width = zoneWidthFor(m.width, stared.current && rival.quirk === 'stare') * (raw ? 0.9 : 1) * landWidth(land.current);
     const lo = width / 2 + 0.06;
-    setZone({ ...m, width, sweepS: sweepFor(m.sweepS, t, rival.quirk), c: lo + Math.random() * (1 - 2 * lo) });
+    const c = lo + Math.random() * (1 - 2 * lo);
+    setZone({ ...m, width, sweepS: sweepFor(m.sweepS, t, rival.quirk), c });
+    setAd(stared.current && rival.quirk === 'ad' ? { ...adSpan(c, width), left: AD_SKIP_S } : null);
+    stared.current = false;
     stopped.current = false;
     ugly.current = false;
     started.current = performance.now();
@@ -284,6 +335,24 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
       if (needle.current) needle.current.style.opacity = '';
     };
   }, [phase, zone.sweepS]);
+
+  /* NOMAD: the green moves once, a little into the lift. */
+  useEffect(() => {
+    if (phase !== 'lift' || rival.quirk !== 'drift') return;
+    const t = window.setTimeout(() => {
+      if (!stopped.current) setZone((z) => ({ ...z, c: driftTo(z.c, z.width) }));
+    }, zone.sweepS * DRIFT_AT * 1000);
+    return () => window.clearTimeout(t);
+    // Once per lift: Salts changing the sweep must not start it again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase]);
+
+  /* NOT AN AD: count down to the skip. */
+  useEffect(() => {
+    if (phase !== 'lift' || !ad || ad.left <= 0) return;
+    const t = window.setTimeout(() => setAd((a) => a && { ...a, left: a.left - 1 }), 1000);
+    return () => window.clearTimeout(t);
+  }, [phase, ad]);
 
   /* Smelling Salts: slower needle, wider green, from where the needle is now. */
   const sniffSalts = () => {
@@ -378,8 +447,25 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
 
   const settle = (youMade: boolean, foeMade: boolean) => {
     const by = picker.current;
-    stared.current = rival.quirk === 'stare' && foeMade;
+    stared.current = foeMade;
     const d = resolve(tier, by, youMade, foeMade);
+    /* The newer rivals' quirks on the round's result. */
+    let extra = '';
+    if (rival.quirk === 'armour' && !bare && d.foe < 0) {
+      d.foe = armourHit(d.foe);
+      later(450, () => setBare(true));
+      extra = ' His armour takes half and falls off!';
+    }
+    if (rival.quirk === 'cheer' && youMade && foeMade) {
+      d.you = d.foe = CHEER_CRED;
+      extra = ` ${FOE} is thrilled: up to ${CHEER_CRED} cred back each.`;
+    }
+    if (rival.quirk === 'conquer') {
+      const was = land.current;
+      land.current = landAfter(was, youMade === foeMade ? null : youMade ? 'you' : 'foe');
+      if (land.current > was) extra = ' He takes some of your green.';
+      else if (land.current < was) extra = ' You win some green back.';
+    }
     const next = { you: applyCred(credRef.current.you, d.you, startCred), foe: applyCred(credRef.current.foe, d.foe, startCred) };
     /* The ugly rep (a grinded lift) costs CHAD 5 cred, never taking him below 1. */
     const before = next.you;
@@ -424,7 +510,7 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
     const out: Side | null = next.you <= 0 ? 'you' : next.foe <= 0 ? 'foe' : null;
     if (out) later(450, () => setKo(out));
     if (sound && (out === 'foe' || (exhibition && round === exhibition.rounds))) sfx.loadYay();
-    say(outcomeLine(FOE, youMade, foeMade, by, d) + (uglyLoss > 0 ? ` The ugly rep costs you ${uglyLoss} cred.` : '') + (ammoGain > 0 ? ` Ammonia rush: +${ammoGain} cred.` : ''));
+    say(outcomeLine(FOE, youMade, foeMade, by, d) + extra + (uglyLoss > 0 ? ` The ugly rep costs you ${uglyLoss} cred.` : '') + (ammoGain > 0 ? ` Ammonia rush: +${ammoGain} cred.` : ''));
     marks.current.push(markFor(youMade, foeMade));
     later(2000, () => {
       if (exhibition) {
@@ -492,7 +578,7 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
   const frames = (side: Side) =>
     ([1, 2] as const).map((f) => {
       const cls = `wk-bt-sprite${down[side] === (f === 2) ? ' is-on' : ''}`;
-      return side === 'foe' ? <RivalSprite key={f} rival={spriteRival} s={s} frame={f} className={cls} /> : <ChadSprite key={f} s={s} frame={f} className={cls} />;
+      return side === 'foe' ? <RivalSprite key={f} rival={spriteRival} s={s} frame={f} bare={bare} className={cls} /> : <ChadSprite key={f} s={s} frame={f} className={cls} />;
     });
 
   const fighter = (side: Side) => (
@@ -521,8 +607,7 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
     return (
       <div className={`wk-bt-card is-${side}${hit ? ' is-hit' : ''}${heal ? ' is-heal' : ''}${ko === side ? ' is-ko' : ''}`}>
         <div className="wk-bt-head">
-          <p className="wk-bt-name">{nameOf(side)}</p>
-          {STAKES.includes(phase) && picker.current === side && <span className="wk-bt-tag">Pick</span>}
+          <p className={`wk-bt-name${nameOf(side).length > 9 ? ' is-long' : ''}`}>{nameOf(side)}</p>
           <div
             className="wk-bt-lights"
             role="img"
@@ -541,6 +626,7 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
           <span className="wk-bt-label">Cred</span>
           <b>{c}</b>
           <span> / {startCred}</span>
+          {STAKES.includes(phase) && picker.current === side && <span className="wk-bt-tag">Pick</span>}
         </p>
         {pops
           .filter((p) => p.side === side)
@@ -671,7 +757,7 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
                   <div className="wk-amber" style={{ left: `${(zone.c + zone.width / 2) * 100}%`, width: `${AMBER * 100}%` }} />
                 </>
               )}
-              <div className="wk-zone" style={{ left: `${(zone.c - zone.width / 2) * 100}%`, width: `${zone.width * 100}%` }} />
+              <div key={rival.quirk === 'drift' ? zone.c : 'zone'} className={`wk-zone${rival.quirk === 'drift' ? ' is-drift' : ''}`} style={{ left: `${(zone.c - zone.width / 2) * 100}%`, width: `${zone.width * 100}%` }} />
               {stip === 'blind' && (
                 <div className="wk-meter-blind">
                   <span>?</span>
@@ -679,6 +765,15 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
               )}
               <span className="wk-meter-ticks" />
             </div>
+            {ad && phase === 'lift' && (
+              <div className="wk-ad" style={{ left: `${ad.from * 100}%`, width: `${(ad.to - ad.from) * 100}%` }}>
+                <b>Not an ad</b>
+                {/* Pointer only, like the rest of the hidden meter: the green is never under it. */}
+                <button type="button" tabIndex={-1} disabled={ad.left > 0} onClick={() => { setAd(null); press.current?.focus({ preventScroll: true }); }}>
+                  {ad.left > 0 ? `Skip in ${ad.left}` : 'Skip ×'}
+                </button>
+              </div>
+            )}
             <div className="wk-needle" ref={needle} style={{ left: `${pos.current * 100}%` }} />
           </div>
         )}
@@ -711,6 +806,7 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
 
           {phase === 'throw' && (
             <div className="wk-bt-actions wk-bt-three">
+              {rival.quirk === 'quick' && <i key={fuse} className="wk-fuse" style={{ animationDuration: `${fuseS}s` }} aria-hidden="true" />}
               {THROWS.map((t) => (
                 <button key={t} type="button" className="wk-bt-btn wk-bt-throwbtn" onClick={() => throwHand(t)}>
                   {THROW_NAME[t]}
@@ -727,7 +823,7 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
                   type="button"
                   className="wk-bt-btn wk-bt-weight"
                   disabled={stip === 'ego' && i === 0}
-                  onClick={() => beginLift(i as Tier, 'you')}
+                  onClick={() => youPick(i as Tier)}
                   aria-label={`${t.name}, ${weights[i]} lb, stake ${t.stake}`}
                 >
                   <strong>
@@ -830,7 +926,7 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
 
           {phase === 'foePick' && (
             <div className="wk-callout">
-              <span>{FOE} picks</span>
+              <span>{picker.current === 'you' ? `${FOE} moves it to` : `${FOE} picks`}</span>
               <b>
                 {TIERS[tier].name} · {weights[tier]} lb
               </b>
@@ -881,8 +977,14 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
                 </ul>
               )}
               <p className="wk-score-foot">Gains reset; medals &amp; perks stay</p>
+              {cred.foe <= 0 && LOOKS[FOE] && s.skin !== FOE && (
+                <button type="button" className={`btn wk-wear${wear ? ' is-on' : ''}`} aria-pressed={wear} onClick={() => setWear(!wear)}>
+                  <Boots name={LOOKS[FOE].boots!} />
+                  {wear ? 'Wearing them next run' : 'Wear his shoes'}
+                </button>
+              )}
             </div>
-            <button type="button" className="btn btn-solid wk-big" onClick={() => onDone(result)}>
+            <button type="button" className="btn btn-solid wk-big" onClick={() => onDone(result, wear)}>
               Start the next run
             </button>
           </div>
