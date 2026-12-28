@@ -52,14 +52,14 @@ Responsibilities: ship features end to end, write tests, take part in code revie
 /* Defaults match server.mjs, so an unset chain tests what the server runs. */
 const MODES = {
   chat: {
-    chain: process.env.BOT_CHAT_CHAIN ?? 'groq:qwen/qwen3.6-27b,groq:llama-3.3-70b-versatile',
+    chain: process.env.BOT_CHAT_CHAIN ?? 'groq:qwen/qwen3.8-27b,groq:openai/gpt-oss-120b',
     maxTokens: Number(process.env.BOT_MAX_TOKENS ?? 600),
     turn: 'What has Genova built with LLMs?',
   },
   jd: {
     chain:
       process.env.BOT_JD_CHAIN ??
-      'openrouter:nvidia/nemotron-3-super-120b-a12b:free,groq:qwen/qwen3.6-27b,groq:llama-3.3-70b-versatile',
+      'openrouter:nvidia/nemotron-3-ultra-550b-a55b:free,groq:qwen/qwen3.8-27b,groq:openai/gpt-oss-120b',
     maxTokens: Number(process.env.BOT_JD_MAX_TOKENS ?? 800),
     turn: POSTING,
     extra: readFileSync(join(here, 'modes', 'jd.md'), 'utf8'),
@@ -69,7 +69,7 @@ const MODES = {
   tailor: {
     chain:
       process.env.BOT_TAILOR_CHAIN ??
-      'groq:openai/gpt-oss-120b,groq:llama-3.3-70b-versatile,openrouter:nvidia/nemotron-3-super-120b-a12b:free',
+      'groq:openai/gpt-oss-120b,groq:qwen/qwen3.8-27b,openrouter:nvidia/nemotron-3-ultra-550b-a55b:free',
     maxTokens: Number(process.env.BOT_TAILOR_MAX_TOKENS ?? 1200),
     only: readFileSync(join(here, 'modes', 'tailor.md'), 'utf8'),
     turn:
