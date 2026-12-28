@@ -50,15 +50,16 @@ export const hands = (k: number) => {
 const hz = (m: number) => 440 * 2 ** ((m - 69) / 12);
 
 /* ---------- shared nodes, once per output ---------- */
-type Desk = { kit: Kit; solo: Solo; all: Partial<Record<Kit, Bus>> };
+type Desk = { kit: Kit; solo: Solo; fight: boolean; all: Partial<Record<Kit, Bus>> };
 const desks = new WeakMap<AudioNode, Desk>();
-const deskOf = (out: AudioNode) => { let d = desks.get(out); if (!d) desks.set(out, d = { kit: 'synth', solo: 'lead', all: {} }); return d; };
+const deskOf = (out: AudioNode) => { let d = desks.get(out); if (!d) desks.set(out, d = { kit: 'synth', solo: 'lead', fight: false, all: {} }); return d; };
 /** Who plays what is written from here on: a set of instruments, and in console90s the one with the tune. A set that isn't loaded is the synths. */
-export function seat(out: AudioNode, kit: Kit, solo: Solo = 'lead') { const d = deskOf(out); d.kit = smp.ready(kit) ? kit : 'synth'; d.solo = solo; }
+export function seat(out: AudioNode, kit: Kit, solo: Solo = 'lead', fight = false) { const d = deskOf(out); d.kit = smp.ready(kit) ? kit : 'synth'; d.solo = solo; d.fight = fight; }
 
 export function bus(c: BaseAudioContext, out: AudioNode): Bus {
-  const desk = deskOf(out), { kit } = desk, had = desk.all[kit]; if (had) { if (had.rack) had.rack.solo = desk.solo; return had; }
-  if (kit !== 'synth') { const s = smp.sampledBus(c, out, kit); s.rack!.solo = desk.solo; return desk.all[kit] = s; }
+  const desk = deskOf(out), { kit } = desk, had = desk.all[kit];
+  if (had) { const r = had.rack; if (r) { r.solo = desk.solo; if (r.fight !== desk.fight) { r.fight = desk.fight; r.strips.clear(); } } return had; }
+  if (kit !== 'synth') { const s = smp.sampledBus(c, out, kit); s.rack!.solo = desk.solo; s.rack!.fight = desk.fight; return desk.all[kit] = s; }
   let seed = 20591; const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed / 2147483647) * 2 - 1; };
   const noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const nd = noise.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = rnd();
   // master: straight up to 0.6, then a soft knee
@@ -184,6 +185,17 @@ export function sing(c: BaseAudioContext, b: Bus, m: number, t: number, len: num
   else if (len > 0.3) for (const o of os) { const d0 = o.detune.value; o.detune.setValueAtTime(d0 - 70, t); o.detune.linearRampToValueAtTime(d0, t + 0.055); }
   if (len > 0.5) { const d = c.createGain(); d.gain.setValueAtTime(0, t + 0.18); d.gain.linearRampToValueAtTime(17, t + 0.5); osc(c, 'sine', 5.6, t, stop, d); for (const o of os) d.connect(o.detune); }
 }
+/** The lead doubled, a take a side, as records do it. */
+export function twin(c: BaseAudioContext, b: Bus, m: number, t: number, len: number, v: number, from?: number) {
+  if (b.rack) return smp.twin(c, b, m, t, len, v, from);
+  shred(c, b, m, t, len, v, from); sing(c, b, m, t, len, 0.9, true, false, from);
+}
+/** The fight's lead: a distorted guitar on the tune, sliding in from the last note. */
+export function shred(c: BaseAudioContext, b: Bus, m: number, t: number, len: number, v: number, from?: number) {
+  if (b.rack) return smp.shred(c, b, m, t, len, v, from);
+  const g = c.createGain(), end = t + len * 0.96, o = osc(c, 'sawtooth', hz(m), t, end + 0.1, g, -9); g.connect(b.lead); env(g.gain, t, 0.004, v * 0.8, 0.3, 0.85, end, 0.02);
+  if (from !== undefined) { o.detune.setValueAtTime((from - m) * 100, t); o.detune.linearRampToValueAtTime(-9, t + 0.04); }
+}
 export function pick(c: BaseAudioContext, b: Bus, m: number, t: number, v: number, side: number, short = false) {
   if (b.rack) return smp.pick(c, b, m, t, v);
   const f = filt(c, 'lowpass', 3400, 1), g = c.createGain(), p = pan(c, side); chain(f, g, p, b.band); chain(p, amp(c, 0.3), b.wet);
@@ -217,6 +229,7 @@ export function pluck(c: BaseAudioContext, b: Bus, m: number, t: number, len: nu
   o.start(t); o.stop(end + 0.12);
 }
 /** his thump: a gloved hit on something heavy */
+export function boom(c: BaseAudioContext, b: Bus, t: number, v: number, len: number) { if (b.rack) smp.boom(c, b, t, v, len); else thump(c, b, t, v); }
 export function thump(c: BaseAudioContext, b: Bus, t: number, v: number) {
   if (b.rack) return smp.thump(c, b, t, v);
   const g = c.createGain(), o = osc(c, 'sine', 150, t, t + 0.42, g); g.connect(b.drums); chain(g, amp(c, 0.25), b.verb);

@@ -1,9 +1,10 @@
 """Makes the Workout band's samples: src/games/workout/samples/{shared,gym,beach}.mp3 and samples.json (played by sampler.ts).
 Each MP3 is a row of single notes and drum hits from GeneralUser GS, only what the scores use (band-notes.mjs lists that), about one
 per four semitones. It opens with a sync click; samples.json counts every place in the file from there: {part: {sample: [[midi, at, len]]}}.
-Run: python -I scripts/band-samples.py <GeneralUser-GS.sf2>
+Run: python -I scripts/band-samples.py <GeneralUser-GS.sf2> <folder with the guitar recordings, chords-amp and dist2>
 Needs node, ffmpeg, and the pip packages tinysoundfont (--no-deps, 0.3.7) and numpy."""
-import json, subprocess, sys
+import json, re, subprocess, sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import numpy as np
 import tinysoundfont
@@ -14,9 +15,9 @@ OUT = ROOT / 'src/games/workout/samples'
 CLICK, FIRST, GAP, STEP, PEAK = 0.1, 0.35, 0.04, 4, 0.7
 FIFTH, POWER = (0, 7), (0, 7, 12)
 # sample: General MIDI program (from 0), and for the guitars the chord
-PITCHED = {'trumpet': 56, 'horn': 60, 'trombone': 57, 'brass': 61, 'mute5': (28, FIFTH), 'mute8': (28, POWER), 'bass': 34, 'drive5': (29, FIFTH),
-           'drive8': (29, POWER), 'clean': 27, 'strings': 48, 'steel': 114, 'square': 80, 'glock': 9, 'orch': 55, 'accordion': 21, 'organ': 16,
-           'slap': 36, 'jangle5': (27, FIFTH), 'jangle8': (27, POWER), 'marimba': 12, 'slow': 49}
+PITCHED = {'trumpet': 56, 'horn': 60, 'trombone': 57, 'brass': 61, 'bass': 34,
+           'clean': 27, 'strings': 48, 'square': 80, 'glock': 9, 'orch': 55, 'accordion': 21, 'organ': 16,
+           'slap': 36, 'marimba': 12, 'slow': 49}
 KITS = {'power': 16, 'standard': 0}
 TOMS = {41, 43, 45, 47, 48}                                # keep their levels to each other; every other drum gets the file's full range
 RATE = {'shared': SR, 'gym': SR, 'beach': 32000}              # the beach set is rolled off above 11.5 kHz anyway
@@ -41,19 +42,37 @@ def fade(x, seconds):
 
 def zones(used):
     """{centre: longest seconds needed at that pitch}, no key more than two semitones from its centre"""
-    keys = sorted(used); out = {}; lo = keys[0]
-    while True:
-        mine = [k for k in keys if lo <= k < lo + STEP]; c = (mine[0] + mine[-1] + 1) // 2
-        out[c] = max(used[k] * 2 ** ((k - c) / 12) for k in mine) / 0.98 + 0.03
-        rest = [k for k in keys if k >= lo + STEP]
-        if not rest: return out
-        lo = rest[0]
+    keys = sorted(used); mids = []; out = {}
+    while keys:
+        mine = [k for k in keys if k < keys[0] + STEP]; mids.append((mine[0] + mine[-1] + 1) // 2); keys = keys[len(mine):]
+    for k, s in used.items():                               # sampler.ts plays the nearest one, the lower of two as near
+        c = min(mids, key=lambda c: abs(c - k)); out[c] = max(out.get(c, 0), s * 2 ** ((k - c) / 12) / 0.98 + 0.03)
+    return dict(sorted(out.items()))
+
+# the guitars: real ones, recorded through an amp (sample: which take)
+GUITARS = Path(sys.argv[2])
+CHORDS = sorted((GUITARS / 'chords-amp/SampleData').glob('*.flac'))      # E2 to D#3, left and right takes: 24 held, then 24 muted
+LEADS = {n: sorted(next(GUITARS.glob('dist2/*/samples/bridge')).glob(f'{f}_s6_0*.flac')) for n, f in {64: 'E4', 67: 'G4', 71: 'B4', 72: 'C5', 74: 'D5', 77: 'F5', 80: 'G#5', 82: 'A#5', 85: 'C#6'}.items()}
+def recorded(name):
+    take = 'AB'.index(name[-1])
+    if name[:-1] == 'shred': return {n: f[take] for n, f in LEADS.items()}
+    held = {int(re.match(r'Sample(\d+)', f.name)[1]): f for f in CHORDS}; first = 0 if name[:-1] == 'drive' else 25
+    return {40 + i: held[first + 2 * i + take] for i in range(12)}
+def play(f, s):
+    x = np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-i', str(f), '-ac', '1', '-ar', str(SR), '-f', 'f32le', '-'], capture_output=True, check=True).stdout, np.float32).astype(float)
+    x = trim(x, 0.03)[:int(s * SR)]; return x / np.sqrt((x ** 2).mean())      # every note as loud as the next
+def guitar(name, used):
+    files = recorded(name); need = {}
+    for k, s in used.items(): z = min(files, key=lambda n: abs(n - k)); need[z] = max(need.get(z, 0), s * 2 ** ((k - z) / 12) / 0.98 + 0.03)
+    with ThreadPoolExecutor(6) as pool: got = list(pool.map(lambda z: (z, play(files[z], need[z])), sorted(need)))
+    return [(z, fade(x, 0.02), len(x) / SR) for z, x in got]
 
 def samples(name, used):
     """[(midi, sound, length to list)]"""
     used = {int(k): v for k, v in used.items()}
     if name == 'reverse':                                   # a reversed cymbal, up to its peak (and a hair more, to fade on)
         x = render(119, [60], 3); peak = int(np.abs(x).argmax()); return [(60, x[:peak + SR // 100], peak / SR)]
+    if name[:-1] in ('shred', 'mute', 'drive'): return guitar(name, used)
     if name in KITS:                                        # one hit each, cymbals faded by 2.6 s
         hits = {k: trim(render(KITS[name], [k], 5, True, 110), 0.03)[:int(2.6 * SR)] for k in sorted(used)}
         top = {k: max(np.abs(hits[j]).max() for j in (TOMS & hits.keys() if k in TOMS else {k})) for k in hits}

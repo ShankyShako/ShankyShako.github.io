@@ -13,4 +13,8 @@ The notes were cut short, mixed to mono, levelled and compressed. The author say
   yay.mp3       the cheer on a won meet (audio.ts), the same one as in Natural Disaster Simulator:
                 "Children Cheering Inside School" by Moulaythami, CC0, https://freesound.org/s/640855/ (cut, levelled)
 
+The fight's guitars (drive, mute and shred in shared.mp3) are real electric guitars recorded through an amp, not from the soundfont. Both CC0:
+  chords        "Power Chords Std Processed" by Carbonthief, https://files.renoise.com
+  lead          "Electric Guitar FSBS (dist2)" by FreePats, http://freepats.zenvoid.org
+
 The scores are the site's own (gymTune.ts, meetTune.ts).

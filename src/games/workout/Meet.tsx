@@ -40,8 +40,8 @@ type Props = {
 
 type Phase = 'rules' | 'intro' | 'grind' | 'throw' | 'reveal' | 'choose' | 'foePick' | 'lift' | 'judged' | 'foeLift' | 'outcome' | 'done';
 type Cred = Record<Side, number>;
-/* What the music plays in each phase (meetTune.ts). */
-const SCENE: Record<Phase, Scene> = { rules: 'vs', intro: 'vs', throw: 'riff', reveal: 'riff', choose: 'low', foePick: 'low', lift: 'drone', grind: 'roll', judged: 'held', foeLift: 'held', outcome: 'theme', done: 'end' };
+/* How the music plays each phase (meetTune.ts). */
+const SCENE: Record<Phase, Scene> = { rules: 'vs', intro: 'vs', throw: 'throw', reveal: 'throw', choose: 'pick', foePick: 'pick', lift: 'lift', grind: 'grind', judged: 'judged', foeLift: 'judged', outcome: 'outcome', done: 'end' };
 const PLACE = ['No place', '1st place', '2nd place', '3rd place'];
 const THROW_NAME: Record<Throw, string> = { rock: 'Rock', paper: 'Paper', scissors: 'Scissors' };
 const INTRO_MS = 1900;

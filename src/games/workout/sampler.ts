@@ -59,6 +59,8 @@ const VOICES: Record<Sampled, Record<string, Voice>> = {
   soundfont: {
     lead: { s: 'trumpet', gain: 0.648, room: 0.2, rel: 0.024, to: 'lead' }, soft: { s: 'horn', gain: 0.603, room: 0.3, rel: 0.05, to: 'lead' },
     low: { s: 'trombone', gain: 0.226, pan: -0.15, room: 0.2, rel: 0.04, to: 'lead' }, high: { s: 'trumpet', gain: 0.234, pan: 0.2, room: 0.25, rel: 0.024, to: 'lead' },
+    axe: { s: 'shred', gain: 0.52, pan: -0.12, room: 0.16, rel: 0.02, to: 'lead' },
+    axeL: { s: 'shred', gain: 0.37, pan: -0.4, room: 0.12, rel: 0.02, to: 'lead' }, axeR: { s: 'shred', gain: 0.37, pan: 0.4, room: 0.12, rel: 0.02, to: 'lead' },
     stabs: { s: 'brass', gain: 0.382, pan: 0.25, room: 0.3, rel: 0.05 }, horns: { s: 'horn', gain: 0.317, pan: -0.35, room: 0.3, rel: 0.05 }, bright: { s: 'brass', gain: 0.566, pan: 0.3, room: 0.25, rel: 0.05 },
     trombone: { s: 'trombone', gain: 0.298, pan: -0.1, room: 0.2, rel: 0.04 }, yow: { s: 'brass', gain: 0.444, room: 0.3, rel: 0.05 },
     bass: { s: 'bass', gain: 0.565, rel: 0.03, to: 'bass' },
@@ -67,33 +69,41 @@ const VOICES: Record<Sampled, Record<string, Voice>> = {
     pick: { s: 'clean', gain: 0.276, room: 0.25, rel: 0.04 }, strings: { s: 'strings', gain: 0.132, room: 0.4, rel: 0.1 }, riser: { s: 'reverse', gain: 0.408, room: 0.2, rel: 0.01 },
     sob: { s: 'strings', gain: 0.5, room: 0.5, rel: 0.12, to: 'lead' }, moan: { s: 'trombone', gain: 0.42, pan: -0.1, room: 0.4, rel: 0.06, to: 'lead' },
     kick: { s: 'power', gain: 0.584, rel: 0.05, hard: 0.6, to: 'drums' }, snare: { s: 'power', gain: 0.775, room: 0.18, rel: 0.05, hard: 0.85, to: 'drums' }, clap: { s: 'power', gain: 0.363, pan: 0.1, room: 0.18, rel: 0.05, to: 'drums' },
-    toms: { s: 'power', gain: 0.585, room: 0.18, rel: 0.1, to: 'drums' }, thump: { s: 'power', gain: 1.328, room: 0.12, rel: 0.1, to: 'drums' }, hats: { s: 'power', gain: 0.297, pan: 0.25, room: 0.04, rel: 0.05, hard: 0.65, to: 'drums' },
+    toms: { s: 'power', gain: 0.585, room: 0.18, rel: 0.1, to: 'drums' }, boom: { s: 'power', gain: 1.328, room: 0.3, rel: 0.12, to: 'drums' }, thump: { s: 'power', gain: 1.328, room: 0.12, rel: 0.1, to: 'drums' }, hats: { s: 'power', gain: 0.297, pan: 0.25, room: 0.04, rel: 0.05, hard: 0.65, to: 'drums' },
     crash: { s: 'power', gain: 0.391, pan: -0.2, room: 0.2, rel: 0.4, hard: 1, to: 'drums' }, ride: { s: 'power', gain: 0.09, pan: -0.2, room: 0.2, rel: 0.4, to: 'drums' },
   },
   console90s: {
     lead: { s: 'trumpet', gain: 0.651, room: 0.2, rel: 0.024, to: 'lead' }, soft: { s: 'trumpet', gain: 0.651, room: 0.2, rel: 0.024, to: 'lead' },
-    steel: { s: 'steel', gain: 0.733, room: 0.25, rel: 0.15, to: 'lead' }, square: { s: 'square', gain: 0.294, room: 0.25, rel: 0.045, to: 'lead' },
+    square: { s: 'square', gain: 0.294, room: 0.25, rel: 0.045, to: 'lead' },
     low: { s: 'horn', gain: 0.17, pan: -0.2, room: 0.25, rel: 0.05, to: 'lead' }, high: { s: 'glock', gain: 0.304, pan: 0.25, room: 0.3, rel: 0.25, to: 'lead' },
+    axe: { s: 'shred', gain: 0.52, pan: -0.12, room: 0.16, rel: 0.02, to: 'lead' },
+    axeL: { s: 'shred', gain: 0.37, pan: -0.4, room: 0.12, rel: 0.02, to: 'lead' }, axeR: { s: 'shred', gain: 0.37, pan: 0.4, room: 0.12, rel: 0.02, to: 'lead' },
     stabs: { s: 'brass', gain: 0.306, pan: 0.2, room: 0.25, rel: 0.05 }, orch: { s: 'orch', gain: 0.186, pan: -0.1, room: 0.25, rel: 0.1 }, horns: { s: 'accordion', gain: 0.248, pan: -0.4, room: 0.2, rel: 0.02 }, bright: { s: 'organ', gain: 0.147, pan: 0.35, room: 0.2, rel: 0.015 },
     trombone: { s: 'trombone', gain: 0.305, pan: -0.1, room: 0.2, rel: 0.04 }, yow: { s: 'brass', gain: 0.395, room: 0.3, rel: 0.05 },
     bass: { s: 'slap', gain: 0.492, rel: 0.012, to: 'bass' },
-    openL: { s: 'jangle', gain: 0.171, pan: -0.7, room: 0.1, rel: 0.04, to: 'gl' }, openR: { s: 'jangle', gain: 0.171, pan: 0.7, room: 0.1, rel: 0.04, to: 'gr' },
+    openL: { s: 'drive', gain: 0.155, pan: -0.8, room: 0.06, rel: 0.03, to: 'gl' }, openR: { s: 'drive', gain: 0.155, pan: 0.8, room: 0.06, rel: 0.03, to: 'gr' },
     muteL: { s: 'mute', gain: 0.315, pan: -0.7, room: 0.08, rel: 0.015, hard: 0.8, to: 'gl' }, muteR: { s: 'mute', gain: 0.315, pan: 0.7, room: 0.08, rel: 0.015, hard: 0.8, to: 'gr' },
     pick: { s: 'marimba', gain: 0.182, room: 0.3, rel: 0.15 }, strings: { s: 'slow', gain: 0.14, room: 0.4, rel: 0.12 }, riser: { s: 'reverse', gain: 0.363, room: 0.25, rel: 0.01 },
     sob: { s: 'slow', gain: 0.52, room: 0.5, rel: 0.12, to: 'lead' }, moan: { s: 'trombone', gain: 0.42, pan: -0.1, room: 0.4, rel: 0.06, to: 'lead' },
     kick: { s: 'standard', gain: 0.604, rel: 0.05, hard: 0.6, to: 'drums' }, snare: { s: 'standard', gain: 0.532, room: 0.2, rel: 0.05, hard: 0.85, to: 'drums' }, clap: { s: 'standard', gain: 0.363, pan: 0.1, room: 0.2, rel: 0.05, to: 'drums' },
-    toms: { s: 'standard', gain: 0.412, room: 0.2, rel: 0.1, to: 'drums' }, thump: { s: 'standard', gain: 0.831, room: 0.1, rel: 0.1, to: 'drums' }, hats: { s: 'standard', gain: 0.344, pan: 0.25, room: 0.05, rel: 0.05, hard: 0.65, to: 'drums' },
+    toms: { s: 'standard', gain: 0.412, room: 0.2, rel: 0.1, to: 'drums' }, boom: { s: 'standard', gain: 0.831, room: 0.3, rel: 0.12, to: 'drums' }, thump: { s: 'standard', gain: 0.831, room: 0.1, rel: 0.1, to: 'drums' }, hats: { s: 'standard', gain: 0.344, pan: 0.25, room: 0.05, rel: 0.05, hard: 0.65, to: 'drums' },
     crash: { s: 'standard', gain: 0.3, pan: -0.2, room: 0.25, rel: 0.4, hard: 1, to: 'drums' }, ride: { s: 'standard', gain: 0.075, pan: -0.2, room: 0.25, rel: 0.4, to: 'drums' },
     perc: { s: 'standard', gain: 0.218, pan: -0.35, room: 0.2, rel: 0.05, to: 'drums' },
   },
 };
 /** Who plays the tune in console90s; the other set has one lead for all of it. */
-export type Solo = 'lead' | 'steel' | 'square';
+export type Solo = 'lead' | 'square';
 
 /* ---------- the desk: same inputs as the synths' (Bus in band.ts), with a room, a tilt and a soft limiter of its own ---------- */
 /** `level` drives the limiter, `out` brings the set up to the synths' loudness. */
 const DESK = { soundfont: { level: 0.87, out: 3.54, room: 1.1, top: 2, cut: 18000 }, console90s: { level: 1, out: 3.85, room: 0.55, top: 0.5, cut: 11500 } };
-export type Rack = { kit: Sampled; solo: Solo; strips: Map<string, AudioNode> };
+/** The fight's own mix, on top of VOICES: dB of level, below 160 Hz, above 3 kHz, and round 350 Hz, where everything piles up. All of it goes 2.5 dB lower into the limiter, so the
+    drums keep their edge. The gym keeps its own balance. */
+const FIGHT: Record<string, [number, number, number, number?]> = {
+  openL: [8.5, -4, 2, -4], openR: [8.5, -4, 2, -4], muteL: [4, -3, 2, -3], muteR: [4, -3, 2, -3], axe: [1, -6, -2, -2], axeL: [2, -6, -2, -2], axeR: [2, -6, -2, -2], lead: [-2.5, 0, 1], square: [-1.5, 0, 0], stabs: [1.5, -3, 2, -4], bright: [1, -3, 1, -2], horns: [0, -3, 0, -4], strings: [-1, -6, 0, -4],
+  kick: [3, -4, 8, -4], snare: [5.5, 1, 4], clap: [7, 0, 2], thump: [-1.5, -3, 5, -3], boom: [5, 2, -4], toms: [4.5, -1, 4, -2], hats: [5, 0, 0], crash: [5.5, 0, 0], bass: [-1, -4, 5, -3],
+};
+export type Rack = { kit: Sampled; solo: Solo; fight: boolean; strips: Map<string, AudioNode> };
 export function sampledBus(c: BaseAudioContext, out: AudioNode, kit: Sampled): Bus {
   const d = DESK[kit], one = () => amp(c, 1), pre = amp(c, d.level), clip = c.createWaveShaper(), post = amp(c, d.out);
   // straight up to 0.55, then a soft knee to 0.83 (before `out`). The shaper only takes -1 to 1, so it works at a quarter of the level
@@ -106,7 +116,7 @@ export function sampledBus(c: BaseAudioContext, out: AudioNode, kit: Sampled): B
   chain(verb, conv, amp(c, 0.5), music, pre); drums.connect(pre); bass.connect(pre);
   const band = one(), wet = one(), gl = one(), gr = one(), lead = one();
   for (const n of [band, gl, gr, lead]) n.connect(music); wet.connect(verb);
-  return { music, drums, bass, sub: one(), gl, gr, lead, band, wet, to: { band: music, wet: verb, gl: music, gr: music, lead: music }, verb, echo: one(), dl: c.createDelay(1), dr: c.createDelay(1), rack: { kit, solo: 'lead', strips: new Map() } };
+  return { music, drums, bass, sub: one(), gl, gr, lead, band, wet, to: { band: music, wet: verb, gl: music, gr: music, lead: music }, verb, echo: one(), dl: c.createDelay(1), dr: c.createDelay(1), rack: { kit, solo: 'lead', fight: false, strips: new Map() } };
 }
 
 /* ---------- one note ---------- */
@@ -114,7 +124,8 @@ export function sampledBus(c: BaseAudioContext, out: AudioNode, kit: Sampled): B
 function strip(c: BaseAudioContext, b: Bus, name: string) {
   const had = b.rack!.strips.get(name); if (had) return had;
   const { gain, pan: side = 0, room = 0, to } = VOICES[b.rack!.kit][name], g = amp(c, gain);
-  chain(g, pan(c, side), b[to ?? 'band']); if (room) chain(g, amp(c, room), to === 'drums' ? b.verb : b.wet);
+  const mix = b.rack!.fight && (FIGHT[name] ?? [0, 0, 0]), tone: AudioNode[] = mix ? [filt(c, 'lowshelf', 160, 0.7, mix[1]), filt(c, 'highshelf', 3000, 0.7, mix[2]), ...(mix[3] ? [filt(c, 'peaking', 350, 0.8, mix[3])] : []), amp(c, 10 ** ((mix[0] - 2.5) / 20))] : [], eq = tone.at(-1) ?? g;
+  chain(g, ...tone, pan(c, side), b[to ?? 'band']); if (room) chain(eq, amp(c, room), to === 'drums' ? b.verb : b.wet);
   b.rack!.strips.set(name, g); return g;
 }
 /** Plays `m` for `len` seconds, then lets go. `bend`: cents off pitch, `x` seconds into the note. */
@@ -136,6 +147,8 @@ export const kick = (c: BaseAudioContext, b: Bus, t: number, v: number) => drum(
 export function snare(c: BaseAudioContext, b: Bus, t: number, v: number) { drum(c, b, 'snare', 38, t, v); if (retro(b)) drum(c, b, 'perc', 63, t, v * 0.7); }
 export const clap = (c: BaseAudioContext, b: Bus, t: number, v: number) => drum(c, b, 'clap', 39, t, v);
 export function thump(c: BaseAudioContext, b: Bus, t: number, v: number) { drum(c, b, 'thump', 41, t, v); if (retro(b)) drum(c, b, 'perc', 64, t, v * 0.7); }
+/** The floor falling away: the big drum an octave down, sinking. */
+export const boom = (c: BaseAudioContext, b: Bus, t: number, v: number, len: number) => note(c, b, 'boom', 41, t, len, v, (x) => -900 - 700 * Math.min(1, x / 0.5));
 export function tom(c: BaseAudioContext, b: Bus, t: number, f: number, v: number) {
   const key = f >= 200 ? 48 : f >= 160 ? 47 : f >= 140 ? 45 : f >= 100 ? 43 : 41;
   drum(c, b, 'toms', key, t, v); if (retro(b)) drum(c, b, 'perc', key >= 45 ? 60 : 61, t, v * 0.7);
@@ -146,12 +159,16 @@ export function hiss(c: BaseAudioContext, b: Bus, t: number, v: number, dec: num
 }
 export const bassNote = (c: BaseAudioContext, b: Bus, m: number, t: number, len: number, v: number) => note(c, b, 'bass', m, t, len * 0.86, v);
 /** Whole power chords, one a side: with (`8`) or without (`5`) the octave. The right hand is a hair late, which is what makes them wide. */
-export function guitar(c: BaseAudioContext, b: Bus, root: number, t: number, e: number, hits: [number, number, number, number][], big: boolean) {
-  for (const [p, l, open, v] of hits) for (const side of ['L', 'R']) note(c, b, (open ? 'open' : 'mute') + side, root, t + p * e + (side === 'R' ? 0.004 : 0), l * e * (open ? 0.93 : 0.8), v, undefined, side === 'R' ? 4 : -4, big ? '8' : '5');
+export function guitar(c: BaseAudioContext, b: Bus, root: number, t: number, e: number, hits: [number, number, number, number][], _big: boolean) {
+  for (const [p, l, open, v] of hits) for (const side of ['L', 'R']) note(c, b, (open ? 'open' : 'mute') + side, low(root), t + p * e + (side === 'R' ? 0.004 : 0), l * e * (open ? 0.93 : 0.8), v, undefined, 0, takeOf(side, p));
 }
-export function chug(c: BaseAudioContext, b: Bus, root: number, t: number, len: number, v: number, octave: boolean) {
-  for (const side of ['L', 'R']) note(c, b, `open${side}`, root, t + (side === 'R' ? 0.005 : 0), len * 0.88, v, undefined, side === 'R' ? 4 : -4, octave ? '8' : '5');
+export function chug(c: BaseAudioContext, b: Bus, root: number, t: number, len: number, v: number, _octave: boolean) {
+  for (const side of ['L', 'R']) note(c, b, `open${side}`, low(root), t + (side === 'R' ? 0.005 : 0), len * 0.88, v, undefined, 0, takeOf(side, Math.round(t * 8)));
 }
+/** The recorded chords go from the low E up to D sharp; anything higher is played down there too. */
+const low = (root: number) => (root > 51 ? root - 12 : root);
+/** Two takes of every chord, one a side. They swap sides from hit to hit, so no hit repeats the one before it. */
+const takeOf = (side: string, n: number) => ((side === 'R') !== (n % 2 === 1) ? 'B' : 'A');
 /** A reversed cymbal over the four taps of the sweep, its peak on the end of the last. Each tap plays its own stretch, so it holds when the tempo changes. */
 export function riser(c: BaseAudioContext, b: Bus, t: number, len: number, n: number) {
   const z = zoneOf('reverse', 60), tape = tapes.get(z.part), from = z.len - (4 - n) * len, skip = Math.max(0, -from); if (!tape || skip >= len) return;
@@ -171,6 +188,12 @@ export function sing(c: BaseAudioContext, b: Bus, m: number, t: number, len: num
   const solo = retro(b) ? b.rack!.solo : 'lead', who = solo === 'lead' && !full ? 'soft' : solo;
   note(c, b, who, m, t, len * 0.94, v, bend); if (full) note(c, b, 'low', m - 12, t, len * 0.94, v, bend); if (up) note(c, b, 'high', m + 12, t, len * 0.94, v, bend);
 }
+/** The distorted lead: slides from note to note, and shakes a little once it's held. */
+export function shred(c: BaseAudioContext, b: Bus, m: number, t: number, len: number, v: number, from?: number, who = 'axe', take = Math.round(t * 16) % 2 ? 'B' : 'A') {
+  const glide = from !== undefined ? (from - m) * 100 : 0, shake = len > 0.35;
+  note(c, b, who, m, t, len * 0.96, v, glide || shake ? (x) => glide * Math.max(0, 1 - x / 0.05) + (shake && x > 0.14 ? 18 * Math.min(1, (x - 0.14) / 0.3) * Math.sin(2 * Math.PI * 5.4 * x) : 0) : undefined, 0, take);
+}
+export function twin(c: BaseAudioContext, b: Bus, m: number, t: number, len: number, v: number, from?: number) { shred(c, b, m, t, len, v, from, 'axeL', 'A'); shred(c, b, m, t + 0.007, len, v, from, 'axeR', 'B'); }
 export const pick = (c: BaseAudioContext, b: Bus, m: number, t: number, v: number) => note(c, b, 'pick', m, t, 0.22, v);
 /** "Yow": the section holds the note, then falls off it. */
 export function yow(c: BaseAudioContext, b: Bus, ms: number[], t: number, len: number, v: number) {

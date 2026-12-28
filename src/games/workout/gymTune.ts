@@ -1,5 +1,5 @@
 import type { Chord, Note } from './band';
-import { MIX, bassNote, brass, bus, chords, chug, clap, clear, guitar, hands, hiss, kick, lift, parse, pick, riser, sing, slide, snare, starting, strings, thump, tom, under, yow } from './band';
+import { MIX, bassNote, boom, brass, bus, chords, chug, clap, clear, guitar, hands, hiss, kick, lift, parse, pick, riser, shred, sing, slide, snare, starting, strings, thump, tom, twin, under, yow } from './band';
 
 const LOOP = 64;
 
@@ -76,6 +76,15 @@ const tunes = CHARTS.map((h) => [...h.lead, ...h.counter, ...h.high]);
 /** Which arrangement a streak has earned: 0, then 1 at 25, 2 at 50, 3 at 100. */
 export const tierOf = (streak: number) => (streak >= 100 ? 3 : streak >= 50 ? 2 : streak >= 25 ? 1 : 0);
 
+/* how hard the band plays, from each streak on. The bottom leaves room for the top */
+const POWER = [[100, 1], [50, 0.99], [25, 0.96], [15, 0.93], [10, 0.91], [5, 0.86], [3, 0.82], [0, 0.78]];
+/** The taps left until the next landmark lands, which is on a bar line, or 0 when that is further off than the run of drums that leads into it. */
+const nearing = (k: number, streak: number, tier: number) => {
+  if (tierOf(streak) > tier) return 1;
+  const gap = ([25, 50, 100].find((n) => n > streak) ?? Infinity) - streak, left = gap + ((k + gap) & 1);
+  return left <= 2 ? left : 0;
+};
+
 /* ---------- one tap ---------- */
 /** Schedules everything from one rep beat (`at`, audio time) up to the next.
     `k` is the place in the song; `streak` brings in the layers; `drop` is the Drop Set, which a streak under 10 only hears as speed.
@@ -95,7 +104,11 @@ export function gymTap(c: BaseAudioContext, out: AudioNode, at: number, k: numbe
   const { late, touch } = hands(k);
   b.dl.delayTime.setValueAtTime(e * 1.5, at); b.dr.delayTime.setValueAtTime(e * 1.5, at);
   // the band leans back for a moment under every kick on the tap
-  b.music.gain.setTargetAtTime(0.58, at, 0.003); b.music.gain.setTargetAtTime(1, at + 0.05, 0.045);
+  const drive = only ? 1 : POWER.find(([n]) => s >= n)![1];
+  b.music.gain.setTargetAtTime(0.58 * drive, at, 0.003); b.music.gain.setTargetAtTime(drive, at + 0.05, 0.045);
+  for (const n of [b.drums, b.bass]) n.gain.setTargetAtTime(drive, at, 0.01);
+  /* what a landmark adds, only with the real recordings: 1 the lead guitar on the tune, 2 a second one, one a side, 3 the octave on top */
+  const grow = b.rack && !only ? tier : 0, blow = hit && grow > 0 && !drop, near = b.rack && !only && !drop && inSec !== 7 && inSec !== 15 ? nearing(k, s, tier) : 0;
 
   // drums
   const bigFill = inSec === 15, smallFill = inSec === 7;
@@ -122,6 +135,13 @@ export function gymTap(c: BaseAudioContext, out: AudioNode, at: number, k: numbe
     for (let p = 0; p < 4; p += corner || calm ? 2 : full && (sec === 1 || chorus) || drop ? 0.5 : 1) { const o = p === openAt; hiss(c, b, x(p), MIX.hat * touch(20 + p) * (o ? 1 : p % 1 ? 0.4 : p % 2 ? 0.75 : 1), o ? 0.075 : 0.02, 'highpass', o ? 6200 : 7800, 0.7, to, p * 0.17 + 0.05); }
   }
   if (s >= 5 && inSec === 0 || full && inSec === 8 && sec !== 1 || hit) hiss(c, b, at, MIX.crash * (drop ? 1.3 : 1), 0.33, 'highpass', 4200, 0.5, [b.drums, b.verb]);
+
+  // a landmark lands: a run of drums on the taps before it, then one blow
+  if (near) for (let p = near === 1 ? 1 : 3; p < 4; p += 0.5) if (p !== 2) { tom(c, b, x(p), p < 2 ? 220 : p < 3 ? 165 : 110, 0.55 + 0.13 * p, 0.3 - 0.2 * p); if (near === 1) snare(c, b, x(p), 0.3 + 0.12 * p, p * 0.2, true); }
+  if (blow) { boom(c, b, at, 0.9 + 0.15 * grow, 0.9); tom(c, b, at, 110, 1.1, 0); thump(c, b, at, 1); }
+  // from 50 an open cymbal rides the big section, from 100 every beat, with the kick filling in between
+  if (grow > 1 && !calm && !climb && !halt && (grow > 2 || chorus)) for (const p of grow > 2 ? [0, 2] : [0]) hiss(c, b, x(p), MIX.crash * 0.45, 0.4, 'highpass', 4200, 0.5, [b.drums, b.verb], 0.2);
+  if (grow > 2 && !drop && !bigFill && !calm && !climb && !halt) kick(c, b, x(2), 0.62);
 
   if ((build || climb) && inSec >= 12 && s >= 5) riser(c, b, at, 4 * e, inSec - 12);
 
@@ -161,6 +181,11 @@ export function gymTap(c: BaseAudioContext, out: AudioNode, at: number, k: numbe
   for (const n of starting(lead, t, 4, up)) {
     const p = x(n.p - t * 4), l = n.l * e, long = (n.l > 2 ? 1 : 0.88) * touch(60 + n.p % 4), lag = late(60 + n.p % 4);
     sing(c, b, n.m, p + lag, l, long * (calm ? 0.72 : full ? 0.95 : 0.8), full && !calm && !slow, drop || full && (chorus && inSec >= 8 || inSec >= 12 && sec === 3), n.f);
+    // the guitar takes the tune from streak 25: one, then a pair, then the octave above as well
+    if (grow > 0 && !calm) {
+      (grow > 1 ? twin : shred)(c, b, n.m - (n.m > 81 ? 12 : 0), p, l, (grow > 1 ? 1.05 : 0.85) * touch(60 + n.p % 4), n.m > 81 || n.f === undefined ? undefined : n.f);
+      if (grow > 2 && n.m <= 74) shred(c, b, n.m + 12, p, l, 0.5, n.f === undefined ? undefined : n.f + 12);
+    }
     if (drop || full && (duet || sec === 0 && (t >= 8 || again) || build)) brass(c, b, drop ? (chorus || halt || solo ? [n.m] : [under(n.m, ch), n.m]) : [under(n.m, ch)], p + late(70 + n.p % 4), l * 0.9, drop ? 0.9 : 0.66, 0.6);
   }
   // the second horn tune, and strings under it

@@ -396,7 +396,8 @@ let volume = MUSIC_GAIN.low;
 let timer = 0;
 let master: GainNode | null = null;
 let fight: Fight | null = null;
-const FIGHT_MS = { calm: 1000, rush: 800 };
+/** A beat of the fight: 150 BPM from the bell, 170 in the red (the gym is 120). */
+const FIGHT_MS = { calm: 800, rush: 706 };
 /** How far ahead beats are scheduled, on top of what the speakers add (Bluetooth ones take 200 ms and more). */
 const AHEAD_MS = 250;
 const TICK_MS = 50;
