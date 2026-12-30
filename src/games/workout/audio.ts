@@ -7,7 +7,8 @@ import { fallOut, release } from './band';
 import yayUrl from './samples/yay.mp3?url';
 import { best, load, unload } from './sampler';
 import type { Sampled } from './sampler';
-import { conductor, play } from './song';
+import { WIND } from './gymTune';
+import { conductor, play, wind } from './song';
 import type { Fight, Kits, Plan } from './song';
 
 let yayBuf: Promise<AudioBuffer> | null = null;
@@ -32,9 +33,9 @@ function ac(): AudioContext | null {
       session('playback');
       for (const e of GESTURES) window.addEventListener(e, lifted, true);
       document.addEventListener('visibilitychange', seen);
-      if (PHONE && !pulse) {
+      if (TOUCH && !pulse) {
         ticked = Date.now();
-        pulse = window.setInterval(beatHeart, 1000);
+        pulse = window.setInterval(beatHeart, PULSE_MS);
       }
     }
     wake();
@@ -155,14 +156,24 @@ export const sfx = {
     tone(c, { f: 660, t: 0.05, dur: 0.1, type: 'triangle', gain: 0.12 });
     tone(c, { f: 990, t: 0.13, dur: 0.16, type: 'triangle', gain: 0.12 });
   },
-  /** The Drop Set starts (true) or ends (false). */
-  drop(on: boolean) {
+  /** The Pump is full: a boom on the Drop Set's first beat, at `beat` (performance.now() time). The music calls it in (`music.windUp`);
+      without it, a drum taps the same line. */
+  dropIn(beat: number, period: number) {
     const c = ac();
-    if (!c) return;
-    if (on) {
-      tone(c, { f: 110, to: 440, dur: 0.35, type: 'sawtooth', gain: 0.1 });
-      tone(c, { f: 55, dur: 0.4, gain: 0.3 });
-    } else tone(c, { f: 440, to: 110, dur: 0.3, type: 'sawtooth', gain: 0.08 });
+    if (!c || asleep) return;
+    const wait = (beat - performance.now()) / 1000 - latency(c);
+    if (!timer) for (const [w, steps, loud] of WIND) {
+      const t = wait - ((1 - w) * period) / 1000;
+      if (t < 0) continue;
+      hit(c, c.destination, c.currentTime + t, 0.07, 0.09 * loud, 'highpass', 1500);
+      tone(c, { f: 220 * 2 ** (-(steps * 2) / 12), t, dur: 0.1, type: 'triangle', gain: 0.16 * loud });
+    }
+    tone(c, { f: 55, t: Math.max(0, wait), dur: 0.4, gain: 0.3 });
+  },
+  /** The Drop Set is over. */
+  dropOut() {
+    const c = ac();
+    if (c) tone(c, { f: 440, to: 110, dur: 0.3, type: 'sawtooth', gain: 0.08 });
   },
   /** The grind: a strained sawtooth hum that climbs for `ms`. Returns a stop function. */
   grind(ms: number) {
@@ -295,9 +306,18 @@ export function wake() {
    on iPhones and iPads the old one is closed on the way out, and the first tap
    back makes a new one. Everywhere else it just pauses. */
 const PHONE = 'audioSession' in navigator && navigator.maxTouchPoints > 1;
+const TOUCH = PHONE || window.matchMedia('(pointer: coarse)').matches;
 let asleep = false;
 let pulse = 0;
 let ticked = 0;
+/** When the pulse asked for a frame that hasn't come (0: none is due), and how many pulses have passed since. */
+let asked = 0;
+let missed = 0;
+/** When the pulse came late, in the last 10 s. */
+let late: number[] = [];
+/** When the timer came too late to write a beat, in the last 10 s. */
+let starved: number[] = [];
+const PULSE_MS = 250;
 let check = 0;
 function sleep() {
   asleep = true;
@@ -319,17 +339,41 @@ function seen() {
     wake();
   }
 }
-/* Not every iPhone browser says the page was hidden. A clock that stood still says so too. */
+/* Not every phone browser says the page was hidden. Left alone, the music then
+   stutters on a locked phone: timers slow to about one a second, so each one
+   writes a beat or so and the sound runs dry before the next. Four things give
+   a locked phone away: the timers stood still, they keep coming late, they keep
+   missing beats (enough to stutter, though not late enough to count), or they
+   run while no frame is drawn. One long hiccup makes a single late pulse, and
+   its frame comes before the next one, so that doesn't count. */
 function beatHeart() {
   const now = Date.now();
-  if (now - ticked > 5000 && !asleep) sleep();
+  const gap = now - ticked;
   ticked = now;
+  late = late.filter((t) => now - t < 10000);
+  starved = starved.filter((t) => now - t < 10000);
+  if (gap > 900) late.push(now);
+  if (asked) missed++;
+  if (!asleep && (gap > 5000 || starved.length >= 3 || late.length >= 3 || (missed >= 2 && now - asked > 1000))) sleep();
+  if (!asked) {
+    asked = now;
+    requestAnimationFrame(drawn);
+  }
+}
+/** A frame came, so the page is in view, unless the timers are still late. Only iPhones have to wait for a tap. */
+function drawn() {
+  asked = missed = 0;
+  if (asleep && !PHONE && pulse && late.length < 3 && starved.length < 3) seen();
 }
 /* A tap means the page is in view, whatever visibilityState says. */
 function lifted() {
   if (PHONE) beatHeart();
   if (asleep) {
     asleep = false;
+    late = [];
+    starved = [];
+    missed = 0;
+    if (asked) asked = Date.now();
     if (!ctx) {
       ac();
       restart?.();
@@ -443,14 +487,21 @@ export const music = {
     expected = kit;
     fetchKit();
   },
+  /** The Pump is full: the band calls in the Drop Set that lands on `beat`, `period` ms after the one before it. */
+  windUp(beat: number, period: number, streak: number) {
+    if (!timer || !ctx || !master || ctx.state !== 'running' || fight || !written) return;
+    const land = ctx.currentTime + (beat - performance.now()) / 1000 - latency(ctx);
+    if (land > ctx.currentTime) wind(ctx, master, land, period, Math.round((beat - writtenAt) / period), streak, written);
+  },
   /** Sets how loud the tune plays, gliding there if it's already running. */
   level(l: 'low' | 'full') {
     volume = MUSIC_GAIN[l];
     if (master && ctx) master.gain.setTargetAtTime(volume, ctx.currentTime, 0.08);
   },
-  /** Starts the loop on the beat clock (times are performance.now()). After a meet, `back` gets the beat the clock has to carry on from. */
-  start(clock: () => MusicClock, streak: () => number, back: (beat: number) => void) {
-    restart = () => music.start(clock, streak, back);
+  /** Starts the loop on the beat clock (times are performance.now()). After a meet, `back` gets the beat the clock has to carry on from.
+      `left`: the Perfects missing from a full Pump. */
+  start(clock: () => MusicClock, streak: () => number, back: (beat: number) => void, left: () => number) {
+    restart = () => music.start(clock, streak, back, left);
     const c = ac();
     if (!c || timer) return;
     master = c.createGain();
@@ -475,6 +526,7 @@ export const music = {
       if (n < was && was >= 3 && !fight && written?.gym && !written.gym.only) fallOut(c, out, c.currentTime);
       was = n;
       if (upcoming === null) writtenAt = now - ck.period / 2;
+      let dry = false;
       for (;;) {
         /* The beat where the tempo changes already belongs to the new clock. Worked out afresh every time: a Perfect can still
            push the end of a Drop Set back after its beat is written. */
@@ -482,13 +534,16 @@ export const music = {
         if (upcoming === null || !fight || !written?.meet) upcoming = beat;
         if (upcoming >= now + ahead()) break;
         /* A skipped beat still counts, so the song is always where it should be. */
-        written = song({ streak: n, drop: cur.drop, fight, kits: kits() });
+        written = song({ streak: n, left: left(), drop: cur.drop, fight, kits: kits() });
         const period = fight && written.meet ? (written.meet.rush ? FIGHT_MS.rush : FIGHT_MS.calm) : cur.period;
         const at = when(upcoming, now);
         if (at !== null) play(c, out, at, period, written);
+        else if (c.state === 'running') dry = true;
         writtenAt = upcoming;
         upcoming += period;
       }
+      /* However many beats one hiccup costs, it counts once. */
+      if (dry) starved.push(Date.now());
     }, TICK_MS);
     fetchKit();
   },
@@ -524,6 +579,8 @@ export function shutdown() {
   window.clearInterval(pulse);
   window.clearTimeout(check);
   pulse = check = 0;
+  late = [];
+  starved = [];
   for (const e of GESTURES) window.removeEventListener(e, lifted, true);
   document.removeEventListener('visibilitychange', seen);
   session('auto');

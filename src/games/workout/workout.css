@@ -1410,7 +1410,7 @@
   transform: translateX(-50%) perspective(420px) rotateX(64deg);
   transform-origin: 50% 100%;
 }
-/* An overhead spotlight cone on each fighter, screened onto the dim hall. */
+/* An overhead spotlight cone on each fighter. */
 .wk-bt-fighter::before {
   content: '';
   position: absolute;
@@ -1422,16 +1422,16 @@
   -webkit-mask-image: linear-gradient(rgba(0, 0, 0, 0.5), #000 50%, rgba(0, 0, 0, 0.55) 82%, transparent);
   mask-image: linear-gradient(rgba(0, 0, 0, 0.5), #000 50%, rgba(0, 0, 0, 0.55) 82%, transparent);
   filter: blur(8px);
-  mix-blend-mode: screen;
   opacity: 0.7;
   pointer-events: none;
 }
-/* Rim light: CHAD's warm white, breathing while the needle sweeps. */
+/* Rim light: CHAD's warm white, breathing while the needle sweeps. The bright
+   one is a second copy that only fades: animating the filter itself makes
+   phones redraw him every frame. */
 .wk-bt-fighter.is-you .wk-bt-sprite { filter: drop-shadow(-2px -3px 0 rgba(255, 236, 204, 0.8)) drop-shadow(0 0 8px rgba(255, 224, 170, 0.4)); }
-.wk-battle[data-phase='lift'] .wk-bt-fighter.is-you .wk-bt-sprite { animation: wk-rim 0.7s ease-in-out infinite alternate; }
-@keyframes wk-rim {
-  to { filter: drop-shadow(-3px -4px 0 rgba(255, 246, 226, 1)) drop-shadow(0 0 18px rgba(255, 224, 170, 0.85)); }
-}
+.wk-bt-fighter.is-you .wk-bt-rim { filter: drop-shadow(-3px -4px 0 rgba(255, 246, 226, 1)) drop-shadow(0 0 18px rgba(255, 224, 170, 0.85)); }
+.wk-battle[data-phase='lift'] .wk-bt-rim { animation: wk-rim 0.7s ease-in-out infinite alternate; }
+@keyframes wk-rim { to { opacity: 1; } }
 .wk-bt-fighter.is-hit .wk-bt-pad { animation: wk-bt-hit 0.6s steps(1) both, wk-bt-shake 0.4s var(--ease) both; }
 @keyframes wk-bt-hit {
   0%, 30%, 60% { opacity: 0.15; }
@@ -1445,7 +1445,7 @@
 }
 /* The knocked-out fighter's light goes down. */
 .wk-bt-fighter.is-ko .wk-bt-pad { opacity: 0.4; transform: translateY(4px); transition: opacity 240ms ease-out, transform 240ms ease-out; }
-.wk-battle[data-phase='grind'] .wk-bt-fighter.is-you .wk-bt-sprite { animation: wk-grind-jit 0.08s linear infinite alternate; }
+.wk-battle[data-phase='grind'] .wk-bt-fighter.is-you .wk-bt-sprite.is-on { animation: wk-grind-jit 0.08s linear infinite alternate; }
 @keyframes wk-grind-jit { from { transform: translate(-3px, 1px); } to { transform: translate(3px, -1px) rotate(0.6deg); } }
 
 /* ---------- Fighter cards: chalkboard plates ---------- */
@@ -1713,9 +1713,11 @@
   border-inline: 2px dashed rgba(245, 241, 232, 0.3);
 }
 .wk-meter-blind span { color: rgba(245, 241, 232, 0.3); font-family: var(--wk-display); font-size: 1.3rem; line-height: 1; }
+/* As wide as the meter, so moving it by its own width takes the needle end to end. */
+.wk-needle-run { position: absolute; z-index: 1; inset: 0; pointer-events: none; }
 .wk-needle {
   position: absolute;
-  z-index: 1;
+  left: 0;
   top: -7px;
   bottom: -7px;
   width: 5px;
@@ -2137,6 +2139,10 @@
 .wk-root .wk-score .btn.btn-solid { grid-area: go; justify-self: end; width: auto; min-height: 56px; padding-inline: 24px; font-family: var(--wk-display); font-size: 1.05rem; font-weight: 400; text-transform: uppercase; }
 
 /* The battle takes the whole stage, not a card. */
+/* The meet covers the gym, so the gym holds still behind it. */
+.wk-root.is-meet :is(.wk-target, .wk-tv-static, .wk-bot, .wk-bot *),
+.wk-root.is-meet .wk-bot::before,
+.wk-root.is-meet .wk-bot *::before { animation-play-state: paused !important; }
 .wk-overlay.is-battle { padding: 0; background: rgba(20, 14, 12, 0.8); }
 .wk-overlay.is-battle .wk-overlay-card { width: 100%; height: 100%; max-height: none; border: 0; border-radius: 0; }
 .wk-overlay.is-battle .wk-meet { height: 100%; justify-content: center; }
@@ -2259,8 +2265,8 @@
 
 /* Reduce Motion: every shake, scale and slide becomes a fade or a colour flash. */
 @media (prefers-reduced-motion: reduce) {
-  .wk-battle[data-phase='lift'] .wk-bt-fighter.is-you .wk-bt-sprite,
-  .wk-battle[data-phase='grind'] .wk-bt-fighter.is-you .wk-bt-sprite,
+  .wk-battle[data-phase='lift'] .wk-bt-rim,
+  .wk-battle[data-phase='grind'] .wk-bt-fighter.is-you .wk-bt-sprite.is-on,
   .wk-bt-frames.is-strain,
   .wk-battle[data-cheer] .wk-crowd { animation: none; }
   .wk-bt-fighter.is-hit .wk-bt-pad { animation: wk-bt-hit 0.6s steps(1) both; }

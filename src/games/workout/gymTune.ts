@@ -85,13 +85,57 @@ const nearing = (k: number, streak: number, tier: number) => {
   return left <= 2 ? left : 0;
 };
 
+/* ---------- into a Drop Set ---------- */
+/** The rhythm the sound effect taps when the music is off: where in the beat, how far under the landing, how hard. */
+export const WIND: [at: number, steps: number, loud: number][] = [[0.25, 4, 0.7], [0.375, 3, 0.8], [0.5, 2, 1.05], [0.75, 2, 1], [0.875, 1, 1.15]];
+/* Ways to run into the next beat, in eighths of this one. The song's own tune decides how much room there is */
+const RUNS = [[1, 1.5, 2, 3, 3.5], [2, 2.5, 3, 3.5], [1.5, 2.5, 3, 3.5], [2, 3, 3.5], [1, 2, 2.5, 3.5], [2, 2.5, 3, 3.25, 3.5, 3.75], [1, 1.5, 2.5, 3, 3.5], [2, 8 / 3, 10 / 3]];
+const mod = (n: number, by: number) => ((n % by) + by) % by;
+/** What the song itself does on beat `k`, and how it gets to the next one: `tune` is its own notes in this beat, `run` fills what they leave
+    open and leads by step into `to`, the tune's own next note. So every place in the song, and every arrangement, builds its own way. */
+export function into(k: number, tier: number): { tune: Note[]; run: Note[]; to: Note } {
+  const { chordAt, lead, counter, up } = CHARTS[tier], t = mod(k, LOOP), n = mod(k + 1, LOOP), ch = lift(chordAt(n), up);
+  const at = (ns: Note[], beat: number) => starting(ns, beat, 4, up).map((x) => ({ ...x, p: x.p - beat * 4 }));
+  // where the lead rests, the second horn tune has the line
+  const own = at(lead, t), tune = own.length ? own : at(counter, t);
+  const first = at(lead, n).find((x) => x.p < 1), held = lead.find((x) => x.p < n * 4 && x.p + x.l > n * 4);
+  const top = Math.max(...ch.v) + 12, to = first ?? (held ? { p: 0, m: held.m + up, l: 2.5 } : { p: 0, m: top, l: 2.5 });
+  const last = tune[tune.length - 1], open = last ? Math.max(last.p + 0.5, Math.min(last.p + last.l, 2)) : 1;
+  const spots = RUNS[mod(k * 5 + (k >> 4) * 3 + tier, RUNS.length)].filter((p) => p >= open);
+  // from the side the tune is on; from close by, up from below, and now and then round the note from both sides
+  const pc = (m: number) => mod(m - up, 12), flat = ch.v.some((m) => pc(m) === 3 || pc(m) === 10), scale = flat ? [0, 2, 3, 5, 7, 8, 10] : [0, 2, 4, 5, 7, 9, 11];
+  const step = (m: number, by: number) => { for (let left = Math.abs(by); left > 0;) { m += Math.sign(by); if (scale.includes(pc(m))) left--; } return m; };
+  const down = !!last && last.m - to.m > 2, turn = !down && spots.length > 2 && mod(k, 3) === 2;
+  const run = spots.map((p, i) => {
+    const left = spots.length - i;
+    return { p, m: step(to.m, turn && left === 2 ? 1 : turn && left === 1 ? -1 : down ? left : -left), l: (spots[i + 1] ?? 4) - p };
+  });
+  return { tune, run, to };
+}
+/** The beat between a full Pump and the Drop Set, written over a band that plays on: the whole section takes the song's own tune with the
+    lead, then runs it into the note the Drop Set starts on. Notes before `from` are left out. */
+export function windUp(c: BaseAudioContext, out: AudioNode, from: number, land: number, k: number, period: number, streak: number, tier: number) {
+  const b = bus(c, out), ch = lift(CHARTS[tier].chordAt(mod(k - 1, LOOP)), CHARTS[tier].up), full = streak >= 10 ? 1 : 0.85, e = period / 4000, start = land - 4 * e, { tune, run } = into(k - 1, tier);
+  [...tune, ...run].forEach(({ p, m, l }) => {
+    const at = start + p * e, mine = p >= (run[0]?.p ?? 4), loud = full * (0.75 + 0.13 * p), low = m > 81 ? m - 12 : m;
+    if (at < from) return;
+    brass(c, b, mine ? [low, low - 12] : [under(low, ch), low - 12], at, l * e * 0.88, loud * 1.2, 0.55 + 0.1 * p); shred(c, b, low, at, l * e * 0.94, loud * 0.8);
+    snare(c, b, at, loud * 0.75, p * 0.13); tom(c, b, at, p < 2 ? 110 : p < 3 ? 147 : 220, loud * 0.75, 0.4 - 0.2 * p);
+  });
+  // the hands between the notes, so it leans forward
+  for (let p = 2.25; p < 4; p += 0.25) if (start + p * e >= from && ![...tune, ...run].some((n) => Math.abs(n.p - p) < 0.2)) snare(c, b, start + p * e, (0.13 * p - 0.12) * full, p * 0.2, true);
+  const half = Math.max(from, start + 2 * e);
+  if (land - half > 0.1) riser(c, b, half, land - half, 1);
+}
+
 /* ---------- one tap ---------- */
 /** Schedules everything from one rep beat (`at`, audio time) up to the next.
     `k` is the place in the song; `streak` brings in the layers; `drop` is the Drop Set, which a streak under 10 only hears as speed.
     `tier` picks the arrangement, `hit` adds a crash. `only` thins it out on the way into a meet: `soft` is drums, bass and a quiet
-    tune, `rhythm` just drums and bass, over `over`'s chords if it is given. */
-export type GymPart = { tier?: number; hit?: boolean; only?: 'soft' | 'rhythm'; over?: (k: number) => Chord };
-export function gymTap(c: BaseAudioContext, out: AudioNode, at: number, k: number, streak: number, period: number, drop: boolean, { tier = 0, hit = false, only, over }: GymPart = {}) {
+    tune, `rhythm` just drums and bass, over `over`'s chords if it is given.
+    `left`: the Perfects missing from a full Pump; the last few build up to it, and 0 means nobody is filling it. `land`: a Drop Set starts here. */
+export type GymPart = { tier?: number; hit?: boolean; land?: boolean; left?: number; only?: 'soft' | 'rhythm'; over?: (k: number) => Chord };
+export function gymTap(c: BaseAudioContext, out: AudioNode, at: number, k: number, streak: number, period: number, drop: boolean, { tier = 0, hit = false, land = false, left = 0, only, over }: GymPart = {}) {
   drop &&= streak >= 10 && !only;
   const b = bus(c, out), t = ((k % LOOP) + LOOP) % LOOP, e = period / 4000, sec = t >> 4, inSec = t & 15, { chordAt, lead, counter, high, yows, up: key } = CHARTS[tier], up = over ? 0 : key, ch = over ? over(k) : lift(chordAt(t), up), next = over ? over(k + 1) : lift(chordAt(t + 1), up);
   const s = streak, full = s >= 10 && !only, again = (Math.floor(k / LOOP) & 1) === 1, corner = sec === 3 && inSec < 8 && !only, build = sec === 3 && inSec >= 8, halt = sec === 3 && inSec === 15, x = (n: number) => at + n * e;
@@ -104,7 +148,9 @@ export function gymTap(c: BaseAudioContext, out: AudioNode, at: number, k: numbe
   const { late, touch } = hands(k);
   b.dl.delayTime.setValueAtTime(e * 1.5, at); b.dr.delayTime.setValueAtTime(e * 1.5, at);
   // the band leans back for a moment under every kick on the tap
-  const drive = only ? 1 : POWER.find(([n]) => s >= n)![1];
+  // with the Pump nearly full the band takes a breath, then swells back a little with every Perfect
+  const pumped = left > 1 && left <= 5 && !drop && !only ? 6 - left : 0;
+  const drive = only ? 1 : POWER.find(([n]) => s >= n)![1] * (pumped ? 0.86 + 0.03 * pumped : 1);
   b.music.gain.setTargetAtTime(0.58 * drive, at, 0.003); b.music.gain.setTargetAtTime(drive, at + 0.05, 0.045);
   for (const n of [b.drums, b.bass]) n.gain.setTargetAtTime(drive, at, 0.01);
   /* what a landmark adds, only with the real recordings: 1 the lead guitar on the tune, 2 a second one, one a side, 3 the octave on top */
@@ -138,6 +184,22 @@ export function gymTap(c: BaseAudioContext, out: AudioNode, at: number, k: numbe
 
   // a landmark lands: a run of drums on the taps before it, then one blow
   if (near) for (let p = near === 1 ? 1 : 3; p < 4; p += 0.5) if (p !== 2) { tom(c, b, x(p), p < 2 ? 220 : p < 3 ? 165 : 110, 0.55 + 0.13 * p, 0.3 - 0.2 * p); if (near === 1) snare(c, b, x(p), 0.3 + 0.12 * p, p * 0.2, true); }
+  // the Pump is nearly full: more players take the song's own line with each Perfect, and carry it over into the next beat. The last beat is windUp's
+  if (pumped && !near) {
+    const busy = bigFill || smallFill || halt || build && inSec >= 12 || climb, { tune, run } = into(k, tier), mine = run.filter(({ p }) => p >= 4 - 0.5 * pumped);
+    for (const { p, m, l } of [...(pumped > 2 ? tune : []), ...mine]) {
+      const own = !mine.some((n) => n.p === p), low = m > 81 ? m - 12 : m, loud = (own ? 0.5 : 0.6) + 0.1 * pumped;
+      brass(c, b, own ? [low - 12] : pumped > 1 ? [low, low - 12] : [low - 12], x(p), l * e * 0.88, loud, 0.35 + 0.1 * pumped);
+      if (pumped > 3 || pumped > 2 && !own) shred(c, b, low - 12, x(p), l * e * 0.92, loud * 0.65);
+      if (!own && !busy) { if (pumped > 1) tom(c, b, x(p), p < 3 ? 110 : 147, loud * 0.6, 0.2); if (pumped > 3) snare(c, b, x(p), loud * 0.45, p * 0.2, true); }
+    }
+  }
+  // the Drop Set lands on the tune's own note, with the whole section under it
+  if (land) {
+    const { to } = into(k - 1, tier), m = to.m > 81 ? to.m - 12 : to.m, v = s >= 10 ? 1.3 : 1.1, l = Math.max(to.l, 1) * e;
+    boom(c, b, at, 1.1, 0.9); tom(c, b, at, 110, 1, 0); thump(c, b, at, 1);
+    brass(c, b, [m, m - 12, ...ch.v], at, l * 0.95, v, 0.95); shred(c, b, m, at, l, 0.8 * v);
+  }
   if (blow) { boom(c, b, at, 0.9 + 0.15 * grow, 0.9); tom(c, b, at, 110, 1.1, 0); thump(c, b, at, 1); }
   // from 50 an open cymbal rides the big section, from 100 every beat, with the kick filling in between
   if (grow > 1 && !calm && !climb && !halt && (grow > 2 || chorus)) for (const p of grow > 2 ? [0, 2] : [0]) hiss(c, b, x(p), MIX.crash * 0.45, 0.4, 'highpass', 4200, 0.5, [b.drums, b.verb], 0.2);

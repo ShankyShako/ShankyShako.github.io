@@ -47,6 +47,8 @@ const THROW_NAME: Record<Throw, string> = { rock: 'Rock', paper: 'Paper', scisso
 const INTRO_MS = 1900;
 /* At this share of his starting Cred or less, a fighter's bar is red. */
 const LOW_CRED = 0.3;
+/** At this much Cred or less, on either side, the music turns to its fast, tense part. */
+const TENSE_CRED = 50;
 /* Phases with no buttons: the narration gets the box. */
 const TALK: Phase[] = ['reveal', 'foePick', 'foeLift', 'outcome'];
 /* A Cred pop over a fighter card: a loss, a gain, or the Ammonia Rush. */
@@ -95,6 +97,7 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
   const made = useRef<number[]>([]);
   const locked = useRef(false);
   const needle = useRef<HTMLDivElement>(null);
+  const sweep = useRef<Animation | null>(null);
   const pos = useRef(0);
   const started = useRef(0);
   const stopped = useRef(false);
@@ -157,11 +160,11 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
   };
 
   /* ---------- Music ---------- */
-  /* The music plays the fight: the phase, the round, who has more Cred. Once either Cred bar turns red it speeds
+  /* The music plays the fight: the phase, the round, who has more Cred. Once either fighter is down to 50 Cred it speeds
      up, and stays that way to the end, even if the Cred comes back. */
   const rushed = useRef(false);
   const fighting = phase !== 'rules' && phase !== 'intro' && phase !== 'done';
-  if (fighting && Math.min(cred.you, cred.foe) <= LOW_CRED * startCred) rushed.current = true;
+  if (fighting && Math.min(cred.you, cred.foe) <= TENSE_CRED) rushed.current = true;
   const rush = fighting && rushed.current;
   const ahead = Math.sign(cred.you - cred.foe);
   const won = cred.foe <= 0;
@@ -315,26 +318,43 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
     say(`Your lift: ${weights[t]} lb. Stop the needle in the green.`);
   };
 
-  /* The needle sweeps back and forth until it's stopped. */
+  /* The needle sweeps back and forth until it's stopped. It is an animation the
+     browser moves by itself, so a busy page or a phone saving power can't make
+     it stutter; where it is comes from that animation's own clock. */
   useEffect(() => {
-    if (phase !== 'lift') return;
-    let raf = 0;
-    const loop = (now: number) => {
-      const u = ((now - started.current) / 1000 / zone.sweepS) % 2;
-      pos.current = u < 1 ? u : 2 - u;
-      if (needle.current) {
-        needle.current.style.left = `${pos.current * 100}%`;
-        /* Blind Spot: the needle vanishes in the middle 40%. */
-        if (stip === 'blind') needle.current.style.opacity = pos.current > 0.3 && pos.current < 0.7 ? '0' : '1';
-      }
-      raf = requestAnimationFrame(loop);
-    };
-    raf = requestAnimationFrame(loop);
+    const run = needle.current;
+    if (phase !== 'lift' || !run) return;
+    const timing: KeyframeAnimationOptions = { duration: zone.sweepS * 1000, iterations: Infinity, direction: 'alternate' };
+    const at = performance.now() - started.current;
+    const move = run.animate([{ transform: 'translateX(0%)' }, { transform: 'translateX(100%)' }], timing);
+    move.currentTime = at;
+    sweep.current = move;
+    /* Blind Spot: the needle vanishes in the middle 40%. */
+    const hide =
+      stip === 'blind'
+        ? run.firstElementChild?.animate(
+            [
+              { opacity: 1, offset: 0 },
+              { opacity: 1, offset: 0.3 },
+              { opacity: 0, offset: 0.3 },
+              { opacity: 0, offset: 0.7 },
+              { opacity: 1, offset: 0.7 },
+              { opacity: 1, offset: 1 },
+            ],
+            timing,
+          )
+        : undefined;
+    if (hide) hide.currentTime = at;
     return () => {
-      cancelAnimationFrame(raf);
-      if (needle.current) needle.current.style.opacity = '';
+      sweep.current = null;
+      move.cancel();
+      hide?.cancel();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, zone.sweepS]);
+
+  /** How far into its there-and-back the needle is: 0 to 1 going right, 1 to 2 coming back. */
+  const sweepAt = () => (Number(sweep.current?.currentTime ?? 0) / 1000 / zone.sweepS) % 2;
 
   /* NOMAD: the green moves once, a little into the lift. */
   useEffect(() => {
@@ -359,10 +379,9 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
     if (phase !== 'lift' || stopped.current || saltsRef.current >= saltsMax || raw) return;
     saltsRef.current += 1;
     saltsLift.current = true;
-    const now = performance.now();
-    const u = ((now - started.current) / 1000 / zone.sweepS) % 2;
+    const u = sweepAt();
     const sweepS = zone.sweepS * SALTS_SWEEP;
-    started.current = now - u * sweepS * 1000;
+    started.current = performance.now() - u * sweepS * 1000;
     setZone({ ...zone, sweepS, width: zone.width * SALTS_ZONE });
     setSaltsUsed(saltsRef.current);
     if (sound) sfx.salts();
@@ -373,6 +392,8 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
   const stop = () => {
     if (phase !== 'lift' || stopped.current) return;
     stopped.current = true;
+    const u = sweepAt();
+    pos.current = u < 1 ? u : 2 - u;
     const whites = judgeLights(pos.current, zone.c, zone.width);
     if (!locked.current) {
       locked.current = true;
@@ -588,7 +609,11 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
     >
       <div className="wk-bt-pad">
         <span className="wk-bt-plat" aria-hidden="true" />
-        <div className={`wk-bt-frames${strain[side] ? ' is-strain' : ''}`}>{frames(side)}</div>
+        <div className={`wk-bt-frames${strain[side] ? ' is-strain' : ''}`}>
+          {frames(side)}
+          {/* His brighter rim light, faded in and out over him during a lift. */}
+          {side === 'you' && <ChadSprite s={s} frame={2} className="wk-bt-sprite wk-bt-rim" />}
+        </div>
       </div>
       {side === 'you' && phase === 'judged' && lockFx !== null && (
         <span className="wk-bt-lockout" aria-hidden="true">
@@ -774,7 +799,9 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
                 </button>
               </div>
             )}
-            <div className="wk-needle" ref={needle} style={{ left: `${pos.current * 100}%` }} />
+            <div className="wk-needle-run" ref={needle} style={{ transform: `translateX(${pos.current * 100}%)` }}>
+              <div className="wk-needle" />
+            </div>
           </div>
         )}
       </div>

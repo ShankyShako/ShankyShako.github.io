@@ -9,8 +9,9 @@ import { matrix } from './RivalSprite';
    protein shake over him, or one of each. The owner's drawing in layers (art/steal/, made by
    assets-src/games/workout/shoe/src/steal_layers.py), with the rival's body,
    colours and shoes as in the battle. CHAD wears the pair picked in the Locker,
-   and what he isn't holding is still on the rival's feet. Head and item are
-   plain random.
+   and what he isn't holding is still on the rival's feet. The head is plain
+   random; the item is one of those he hasn't seen since they last ran out, so
+   five wins show all five.
    After a lost meet the roles swap: the rival kneels there in his own colours
    and shoes with CHAD's pair, and CHAD cries on the bench in what he had on.
    Only clothes and shoes change, and DAD's hair is white; both heads stay
@@ -26,7 +27,29 @@ const ITEMS = ['shake', 'one-shoe', 'two-shoes', 'glass-shoe', 'shoe-powder'] as
 export type Steal = { head: (typeof HEADS)[number]; item: (typeof ITEMS)[number] };
 
 const pick = <T,>(list: readonly T[]) => list[Math.floor(Math.random() * list.length)];
-const rollSteal = (): Steal => ({ head: pick(HEADS), item: pick(ITEMS) });
+/** The items shown since the last time all five had been. */
+const SEEN_KEY = 'workout-sim:steal';
+function seenItems(): string[] {
+  try {
+    const seen: unknown = JSON.parse(localStorage.getItem(SEEN_KEY) ?? '[]');
+    return Array.isArray(seen) ? seen.filter((x) => ITEMS.includes(x)) : [];
+  } catch {
+    return [];
+  }
+}
+const rollSteal = (): Steal => {
+  const seen = seenItems();
+  return { head: pick(HEADS), item: pick(ITEMS.filter((i) => !seen.includes(i))) };
+};
+/** Once all five have been shown it starts over, without the last one first. */
+function markSeen(item: Steal['item']) {
+  const seen = [...new Set([...seenItems(), item])];
+  try {
+    localStorage.setItem(SEEN_KEY, JSON.stringify(seen.length < ITEMS.length ? seen : [item]));
+  } catch {
+    /* Storage is off: plain random. */
+  }
+}
 
 /** `at`: x, y and width of a small sprite; the rest cover the whole picture.
     `band`: only this stretch of the picture, top and height. */
@@ -133,6 +156,9 @@ export function useSteal(rival: Rival, s: State, on: boolean): Steal {
 }
 
 export function StealArt({ rival, s, steal, lost = false }: { rival: Rival; s: State; steal: Steal; lost?: boolean }) {
+  useEffect(() => {
+    if (!lost) markSeen(steal.item);
+  }, [lost, steal.item]);
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const layers = lost ? lossLayers(rival, s, steal.head) : layersFor(rival, s, steal);
   const alt = lost ? `${rival.name} kneels and holds up both of CHAD's shoes while CHAD lies barefoot on the bench, crying.` : altFor(rival.name, steal.item);

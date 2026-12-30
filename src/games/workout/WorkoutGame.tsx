@@ -429,7 +429,9 @@ function Game({ siteMusic, onDisplaced, onStale }: { siteMusic: boolean; onDispl
       retime(anchor, { period: dropPeriodMs(BEAT_MS), drop: true });
       setDropOn(true);
       announce(`Drop Set! The beat is faster and Perfect reps pay double for ${(dropEnd.current - anchor) / 1000} seconds.`);
-      if (cur.sound) sfx.drop(true);
+      const { period } = clock.current;
+      if (cur.sound) sfx.dropIn(anchor, period);
+      music.windUp(anchor, period, cur.streak);
     },
     [retime, announce],
   );
@@ -642,7 +644,7 @@ function Game({ siteMusic, onDisplaced, onStale }: { siteMusic: boolean; onDispl
       }
       const ck = clock.current;
       const ph = (((now - ck.t0) % ck.period) + ck.period) % ck.period / ck.period;
-      if (ring.current) {
+      if (ring.current && !meetRef.current) {
         ring.current.style.transform = `scale(${1 + 1.25 * (1 - ph)})`;
         ring.current.style.opacity = String(Math.min(1, ph * 3.5));
       }
@@ -681,7 +683,7 @@ function Game({ siteMusic, onDisplaced, onStale }: { siteMusic: boolean; onDispl
           setDropOn(false);
           retime(next, { period: BEAT_MS, drop: false });
           announce('Drop Set over. The beat is back to normal.');
-          if (sRef.current.sound) sfx.drop(false);
+          if (sRef.current.sound) sfx.dropOut();
         }
         /* A faint flash on every Drop Set beat. */
         if (ck.drop && !reduced()) {
@@ -842,7 +844,7 @@ function Game({ siteMusic, onDisplaced, onStale }: { siteMusic: boolean; onDispl
   }, [musicLevel]);
   useEffect(() => {
     if (!musicOn) return;
-    const start = () => music.start(musicClock, () => sRef.current.streak, rejoin);
+    const start = () => music.start(musicClock, () => sRef.current.streak, rejoin, () => (clock.current.drop || pending.current ? 0 : Math.ceil((1 - pump.current) * PUMP_PERFECTS - 1e-3)));
     if (gestured.current) start();
     else {
       const first = () => {
@@ -1139,7 +1141,7 @@ function Game({ siteMusic, onDisplaced, onStale }: { siteMusic: boolean; onDispl
   return (
     <div
       ref={root}
-      className={`wk-root${panel ? ` has-panel is-panel-${panel}` : ''}${fs ? ' is-fs' : ''}${dropOn ? ' is-drop' : ''}`}
+      className={`wk-root${panel ? ` has-panel is-panel-${panel}` : ''}${fs ? ' is-fs' : ''}${dropOn ? ' is-drop' : ''}${meet ? ' is-meet' : ''}`}
       onKeyDown={onRootKey}
     >
       {/* The scene: the whole stage is the tap target. It shrinks beside (or

@@ -1,7 +1,7 @@
 /* The conductor: one count for the whole game. It goes up by one on every beat and never back, in the gym and in a meet alike.
    The game only changes what is played on a beat, never which beat it is, so the song has no top to go back to. */
 import { fallOut, seat } from './band';
-import { gymTap, tierOf } from './gymTune';
+import { gymTap, tierOf, windUp } from './gymTune';
 import type { GymPart } from './gymTune';
 import { answerTo, bell, meetTap, tapsIn } from './meetTune';
 import type { MeetPart, Phrase, Scene } from './meetTune';
@@ -12,7 +12,8 @@ import type { Kit, Sampled, Solo } from './sampler';
 export type Fight = { kit?: Sampled; scene: Scene; round: number; ahead: number; rush: boolean; won: boolean };
 /** The instruments for each tune: as soon as a set is loaded, but only ever from a bar line. */
 export type Kits = { gym: Kit; meet: Kit };
-export type Now = { streak: number; drop: boolean; fight: Fight | null; kits: Kits };
+/** `left`: the Perfects still missing from a full Pump, this beat's own included. */
+export type Now = { streak: number; left?: number; drop: boolean; fight: Fight | null; kits: Kits };
 /** One beat: its place in the song, and what each tune plays on it. `cut`: other bars or another key from here on, so notes still
     ringing from the last beat stop. */
 export type Plan = { k: number; streak: number; drop: boolean; cut?: boolean; bell?: 0 | 1 | 2; gym?: GymPart; meet?: MeetPart; kits: Kits };
@@ -22,6 +23,7 @@ export type Plan = { k: number; streak: number; drop: boolean; cut?: boolean; be
     (from the next bar line, over a bar that builds up to it) and a knockout (on the next bar line) step in. On the way back the meet's drums run to the next bar line. */
 export function conductor() {
   let k = -1, tier = 0, mode: 'gym' | 'out' | 'in' | 'meet' | 'back' = 'gym', from = 0, dropping = false, last: MeetPart | null = null, playing = '', kits: Kits = { gym: 'synth', meet: 'synth' };
+  let missing = 0, filling = 0, idle = 0;
   let phrase: Phrase = 'riff', pos = 0, red = false, fell = false;
   const top = () => { phrase = 'riff'; pos = 0; };
   /* One tap further through the song. `hit`: the first one in the red. */
@@ -44,8 +46,11 @@ export function conductor() {
     const hit = !own && step(now, line);
     return last = { ...now, phrase, pos, rush: red, hit, since: last && now.scene === last.scene ? last.since + 1 : 0 };
   };
-  const beat = ({ streak, drop, fight, kits: loaded }: Now): Plan => {
+  const beat = ({ streak, left, drop, fight, kits: loaded }: Now): Plan => {
     k++;
+    /* The build-up is for a Pump being filled now: two taps running, with one beat's grace. Parked, however full, it is just the song. */
+    if (left && left < missing) { filling++; idle = 0; } else if (++idle > 1 || !left || left > missing) filling = 0;
+    missing = left ?? 0;
     const line = k % 2 === 0;
     /* After a meet its own set still plays the last bar. */
     if (line) kits = { gym: loaded.gym, meet: fight ? loaded.meet : kits.meet };
@@ -66,10 +71,10 @@ export function conductor() {
     /* A landmark waits for the bar line; losing it doesn't. */
     const was = tier, to = tierOf(streak);
     if (to < tier || line) tier = to;
-    const hit = tier > was || drop && !dropping;
+    const land = drop && !dropping, hit = tier > was || land;
     dropping = drop;
     last = null;
-    return { ...plan, gym: { tier, hit } };
+    return { ...plan, gym: { tier, hit, land, left: filling > 1 ? left : 0 } };
   };
   return (now: Now): Plan => {
     const p = beat(now), was = playing;
@@ -83,6 +88,14 @@ const levelOf = (m: MeetPart) => (m.scene === 'end' ? 0 : m.scene === 'vs' || m.
 
 /** Who plays the tune with the guitar in the beach set: a trumpet, a square lead for the long theme. */
 const soloOf = (m: MeetPart): Solo => (m.phrase === 'theme' && !m.rush && m.scene !== 'ko' && m.scene !== 'win' ? 'square' : 'lead');
+
+/** The Pump is full and a Drop Set lands at `land`, `beats` after the beat in `last`: the whole section runs the tune into it, over a band that plays on. */
+export function wind(c: BaseAudioContext, out: AudioNode, land: number, period: number, beats: number, streak: number, last: Plan) {
+  if (!last.gym || last.gym.only) return;
+  const k = last.k + beats, from = Math.max(c.currentTime, land - period / 1000);
+  seat(out, last.kits.gym);
+  windUp(c, out, from, land, k, period, streak, k % 2 === 0 ? tierOf(streak) : last.gym.tier ?? 0);
+}
 
 /** Writes one beat at `at`, audio time. */
 export function play(c: BaseAudioContext, out: AudioNode, at: number, period: number, { k, streak, drop, cut, bell: rung, gym, meet, kits }: Plan) {
