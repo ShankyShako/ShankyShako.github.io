@@ -68,7 +68,7 @@ Built generative models for AFRL and DoD priorities, so a CNN could recognize re
 ### AI/ML Engineer Intern — NSF REU AI-Empowered Cybersecurity, University of Missouri Kansas City
 *June 2024 – December 2024*
 
-Built a transformer-based model that detects ransomware inside industrial control systems: 99% accuracy telling malicious from benign, 91% naming the specific family. I presented it at IEEE Big Data 2024 as the sole author, with mentor guidance, and the paper was accepted for IEEE Big Data 2026.
+Built a transformer-based model that detects ransomware inside industrial control systems: 99% accuracy telling malicious from benign, 91% naming the specific family. I presented it at IEEE Big Data 2024 as the sole author, with mentor guidance.
 
 ### Research Intern — NSF REU in Consumer Networking, University of Missouri Columbia
 *May 2023 – July 2023*
@@ -86,12 +86,6 @@ Simulated space-bound transmissions for a NASA-funded study of which frequency b
 Built and ran the website for the 5th International Symposium on Audio and Video Signal Processing in the Context of Neurotechnology, which ran remotely across several countries.
 
 ## Publications
-
-### An Explainable Machine Learning Approach and Provenance Registry for Real-Time Ransomware Detection in ICS (2026)
-G. Mongalo, "An Explainable Machine Learning Approach and Provenance Registry for Real-Time Ransomware Detection in ICS," IEEE International Conference on Big Data, December 2026 (accepted).
-Tags: Explainable ML, Ransomware Detection, ICS Security, Provenance
-
-Detects ransomware inside industrial control systems, the computers that run power plants and water treatment: 99% accuracy telling malicious from benign, 91% naming the specific family.
 
 ### Securing Virtual Reality Experiences: Unveiling and Tackling Cybersickness Attacks With Explainable AI (2025)
 R. K. Kundu, M. Denton, G. Mongalo, P. Calyam and K. A. Hoque, "Securing Virtual Reality Experiences: Unveiling and Tackling Cybersickness Attacks With Explainable AI," IEEE Transactions on Dependable and Secure Computing, vol. 22, no. 6, pp. 6040–6057, 2025, doi: 10.1109/TDSC.2025.3579969.
@@ -239,7 +233,6 @@ Any other value is discarded, so inventing one just loses you the button.
 - `/experience#nsf-reu-consumer` — NSF REU in Consumer Networking
 - `/experience#nasa-missouri-space` — NASA Missouri Space Grant Consortium
 - `/experience#spcn-2020-ieee` — SPCN - 2020 and IEEE Brain Initiative BDBC Conference
-- `/research#explainable-machine-learning` — An Explainable Machine Learning Approach and Provenance Registry for Real-Time Ransomware Detection in ICS
 - `/research#securing-virtual-reality` — Securing Virtual Reality Experiences: Unveiling and Tackling Cybersickness Attacks With Explainable AI
 - `/research#ransomware-detection-critical` — Ransomware Detection for Critical Infrastructures
 - `/research#dysarthria-speech-understanding` — Dysarthria Speech Understanding: Heterogeneous Multi-Task Learning

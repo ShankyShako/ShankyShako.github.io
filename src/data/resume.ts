@@ -145,7 +145,7 @@ export const entries: Entry[] = [
     sub: 'SPCN 2020 and IEEE Brain Initiative BDBC Conference, Taiwan',
     bullets: ['spcn-site'],
   },
-  { id: 'pubs', section: 'publications', headingless: true, bullets: ['pub-bigdata', 'pub-tdsc'] },
+  { id: 'pubs', section: 'publications', headingless: true, bullets: ['pub-tdsc', 'pres-bigdata'] },
   { id: 'prj-legacyscribe', section: 'projects', title: 'LegacyScribe', titleHref: `${site.url}/LegacyScribe`, tags: 'Swift, SwiftUI, MLX, Speech Recognition, LLMs',
     bullets: ['scribe-asr', 'scribe-llm', 'scribe-ondevice', 'scribe-private', 'scribe-practice'] },
   /* This site: the tailoring you are using and the chat assistant. */
@@ -185,7 +185,7 @@ export const defaultBullets = [
   'afrl-gen', 'afrl-gan',
   'reu-ics',
   'scribe-asr', 'care-map', 'dys-eval',
-  'pub-bigdata', 'pub-tdsc',
+  'pub-tdsc', 'pres-bigdata',
 ];
 
 export const fragments: Fragment[] = [
@@ -215,7 +215,7 @@ export const fragments: Fragment[] = [
 
   // NSF REU, UMKC
   { id: 'reu-ics', priority: 5, tags: ['ml', 'security', 'llm', 'research'], skills: ['Transformer', 'IEEE Big Data'],
-    text: 'Built a transformer-based model that detects ransomware in Industrial Control Systems at 99% binary and 91% family classification accuracy; presented it at IEEE Big Data 2024 as solo author, now accepted for publication.' },
+    text: 'Built a transformer-based model that detects ransomware in Industrial Control Systems at 99% binary and 91% family classification accuracy; presented it at IEEE Big Data 2024 as solo author.' },
 
   // NSF REU, Mizzou
   { id: 'mu-cyber', priority: 3, tags: ['ml', 'research', 'xr'], skills: ['Transformer'],
@@ -234,10 +234,10 @@ export const fragments: Fragment[] = [
     text: 'Built and ran the website for the 5th International Symposium on Audio and Video Signal Processing in the Context of Neurotechnology while the conference ran remotely across multiple countries.' },
 
   // Publications and presentations
-  { id: 'pub-bigdata', priority: 5, fixed: true, tags: ['ml', 'security', 'research'], skills: ['Explainable AI', 'IEEE Big Data'],
-    text: 'Mongalo, G. (2026). An Explainable Machine Learning Approach and Provenance Registry for Real-Time Ransomware Detection in ICS. IEEE Big Data 2026, accepted (sole author).' },
   { id: 'pub-tdsc', priority: 4, fixed: true, tags: ['research', 'security', 'xr'], skills: ['Explainable AI'],
     text: 'Kundu, R. K., Denton, M., Mongalo, G., et al. (2025). Securing Virtual Reality Experiences: Unveiling and Tackling Cybersickness Attacks With Explainable AI. IEEE Trans. Dependable Secure Comput., 22(6).' },
+  { id: 'pres-bigdata', priority: 5, fixed: true, tags: ['ml', 'security', 'research'], skills: ['IEEE Big Data'],
+    text: 'Mongalo, G. (Dec. 2024). LLM Based Approach to Real Time Ransomware Detection for Industrial Control Systems. Presented at IEEE Big Data 2024, Washington, D.C. (sole author).' },
 
   // Projects
   { id: 'scribe-asr', priority: 5, tags: ['ml', 'speech', 'mobile'], skills: ['Swift', 'SwiftUI', 'MLX', 'Speech recognition'],

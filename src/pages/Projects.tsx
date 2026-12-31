@@ -126,7 +126,7 @@ function PublicationFeatured({ pub, anchor }: { pub: Publication; anchor?: strin
   };
 
   return (
-    <Featured as="h3" id={anchor} title={pub.title} meta={pub.status === 'accepted' ? `${pub.year} · Accepted` : pub.year}>
+    <Featured as="h3" id={anchor} title={pub.title} meta={pub.year}>
       <p className="pub-authors">
         {pub.authors.map((a, i) => (
           <span key={a}>
@@ -138,7 +138,6 @@ function PublicationFeatured({ pub, anchor }: { pub: Publication; anchor?: strin
       <p className="pub-venue">
         {pub.venue}, {pub.where}
       </p>
-      {pub.history && <p className="pub-venue">{pub.history}</p>}
 
       <FeatBlurb text={pub.blurb} anchor={anchor} />
 

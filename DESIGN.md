@@ -98,7 +98,7 @@ Why: every item was weighted the same (LegacyScribe got the same card as the pho
 **As built (2026-10-24), changes from the spec:**
 - **Index rows** follow the accordion pattern: `h3 > button`, not a button holding the heading (that is invalid HTML and flattens the heading for screen readers). The button's `::after` covers the row, so anywhere on it toggles, and the focus ring outlines the whole row.
 - **Featured projects and publications** show their first two sentences (`leadSentences`) with a More/Less toggle. The full write-ups (132–166 words) rebuilt the walls of text the change was meant to remove, and two papers side by side need to balance.
-- **Publications** (2026-10-24): an accepted paper is listed once, at its latest stage. Its meta reads "2026 · Accepted", the citation ends in "(accepted)", and its earlier presentation sits on a line inside the entry (`history`), not in a second entry. There is no DOI link until it has one, and the citation drops the DOI. The home stat reads "2 IEEE papers / 2025, and one accepted for 2026"; switch it to "2025 and 2026" once the paper is out in December 2026.
+- **Publications** (2026-12-29): published papers only. The ransomware paper was accepted for IEEE Big Data 2026 but the owner didn't go ahead, so its card is gone; the 2024 presentation stays in Experience and on the résumé. The home stat reads "1 IEEE paper / co-authored, 2025".
 - **Nav** (2026-12-23): Shop and Games sit under "More", a native popover, so the work pages have the row to themselves. The list is `moreRoutes` in `site.ts`.
 - **Copy length** (2026-12-23): project blurbs are about two sentences, so featured cards show the whole text and need no More toggle. Detail only the chat bot needs goes in `bot/knowledge/20-about.md`.
 - **Education course rows** are static, with both points inline joined by " · ". A toggle that revealed one more line was more cost than content (the risk the spec named).
@@ -252,7 +252,7 @@ Density: Balanced, the site standard.
 - Timeline dots are `--text-faint`. Ruby marks only "where you are": the current role (`.is-current`), the linked or hovered card (a ring, no glow), and the rail's active year.
 - The timeline cards lost their glass blur and shadow (hairline only, as on the featured cards).
 - Text sizes are on the scale (1rem, 0.875rem, 0.75rem and 1.125rem), and paragraphs are capped at `--measure`.
-- The 2024 REU entry now says the work was presented at IEEE Big Data 2024 and accepted for publication at IEEE Big Data 2026. The bot knowledge was rebuilt.
+- The 2024 REU entry says the work was presented at IEEE Big Data 2024 (the 2026 acceptance came off on 2026-12-29).
 
 Measured after the fixes: lowest contrast 5.54:1 (normal) and 4.73:1 (Elmo) across the deck, the reduced-motion timeline and the phone timeline. No heading skips, no errors, no overflow; rail buttons are 30px.
 

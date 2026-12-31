@@ -151,12 +151,6 @@
       "label": "SPCN - 2020 and IEEE Brain Initiative BDBC Conference"
     },
     {
-      "key": "/research#explainable-machine-learning",
-      "kind": "route",
-      "href": "/research#explainable-machine-learning",
-      "label": "An Explainable Machine Learning Approach and Provenance Registry for Real-Time Ransomware Detection in ICS"
-    },
-    {
       "key": "/research#securing-virtual-reality",
       "kind": "route",
       "href": "/research#securing-virtual-reality",

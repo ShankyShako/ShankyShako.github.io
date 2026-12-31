@@ -72,13 +72,13 @@ export const experience: Role[] = [
     title: 'AI/ML Engineer Intern',
     date: 'June 2024 – December 2024',
     blurb:
-      "Built a transformer-based model that detects ransomware inside industrial control systems: 99% accuracy telling malicious from benign, 91% naming the specific family. I presented it at IEEE Big Data 2024 as the sole author, with mentor guidance, and the paper was accepted for IEEE Big Data 2026.",
+      "Built a transformer-based model that detects ransomware inside industrial control systems: 99% accuracy telling malicious from benign, 91% naming the specific family. I presented it at IEEE Big Data 2024 as the sole author, with mentor guidance.",
     short: 'NSF REU: AI-Empowered Cybersecurity',
     tagline: 'Ransomware detection for the systems that run power and water.',
     bullets: [
       'Built a transformer-based model that detects ransomware inside industrial control systems.',
       '99% accuracy on binary classification, 91% on family classification.',
-      'Presented at IEEE Big Data 2024 as sole author; paper accepted for IEEE Big Data 2026.',
+      'Presented at IEEE Big Data 2024 as sole author.',
     ],
     logos: [
       { src: '/image/experience/nsf.png', alt: 'National Science Foundation' },
