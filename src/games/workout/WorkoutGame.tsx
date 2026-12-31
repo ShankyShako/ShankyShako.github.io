@@ -156,7 +156,7 @@ function load(): State {
   /* Reloaded mid-meet: the meet counts as no lift, so it can't be re-rolled. */
   if (s.inMeet) s = newRun(s, FORFEIT);
   const away = s.away ?? offline(s, now);
-  return { ...s, streak: 0, away, lastSeen: now };
+  return { ...s, away, lastSeen: now };
 }
 
 /* One tab plays at a time. Each tab that opens the game writes its id here;
@@ -168,7 +168,7 @@ const ADOPT_MS = 3000;
 
 function persist(s: State) {
   try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify({ ...s, streak: 0, lastSeen: Date.now() }));
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ ...s, lastSeen: Date.now() }));
   } catch {
     /* Full or blocked storage: keep playing. */
   }

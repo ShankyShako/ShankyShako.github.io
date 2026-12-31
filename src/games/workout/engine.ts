@@ -122,6 +122,7 @@ export function restore(raw: unknown): State {
   if (Array.isArray(r.perks)) s.perks = PERK_IDS.filter((id) => (r.perks as unknown[]).includes(id));
   s.bestLift = num(r.bestLift, 0);
   s.reps = Math.floor(num(r.reps, 0));
+  s.streak = Math.floor(num(r.streak, 0));
   s.sound = r.sound === true;
   /* Older saves held true or false: on becomes low, about as loud as the old loop was. */
   s.music = r.music === 'low' || r.music === 'full' || r.music === 'off' ? r.music : r.music === true ? 'low' : r.music === false ? 'off' : null;

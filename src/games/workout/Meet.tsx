@@ -394,7 +394,28 @@ export function Meet({ s, max, onDone, onCancel, onLock, announce, exhibition }:
     stopped.current = true;
     const u = sweepAt();
     pos.current = u < 1 ? u : 2 - u;
+    /* The needle stops on screen first, in a frame of its own. Drawing the next
+       scene is slow on a phone, and the browser keeps moving the needle until
+       that is done, so a stop drawn with it looks like a missed tap. */
+    const run = needle.current;
+    if (run) {
+      run.style.transform = `translateX(${pos.current * 100}%)`;
+      run.getAnimations({ subtree: true }).forEach((a) => a.cancel());
+    }
     const whites = judgeLights(pos.current, zone.c, zone.width);
+    let went = false;
+    const go = () => {
+      if (went || !root.current) return;
+      went = true;
+      afterStop(whites);
+    };
+    requestAnimationFrame(() => requestAnimationFrame(go));
+    /* A hidden page draws no frames. */
+    later(120, go);
+  };
+
+  /** What the stop scored: the grind for one white light, the verdict for the rest. */
+  const afterStop = (whites: number) => {
     if (!locked.current) {
       locked.current = true;
       if (exhibition) exhibition.onLock?.();

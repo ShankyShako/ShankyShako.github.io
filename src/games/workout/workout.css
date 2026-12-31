@@ -1445,7 +1445,8 @@
 }
 /* The knocked-out fighter's light goes down. */
 .wk-bt-fighter.is-ko .wk-bt-pad { opacity: 0.4; transform: translateY(4px); transition: opacity 240ms ease-out, transform 240ms ease-out; }
-.wk-battle[data-phase='grind'] .wk-bt-fighter.is-you .wk-bt-sprite.is-on { animation: wk-grind-jit 0.08s linear infinite alternate; }
+/* On the wrapper, not the sprite: moving the sprite makes phones redraw its rim light. */
+.wk-battle[data-phase='grind'] .wk-bt-fighter.is-you .wk-bt-frames { animation: wk-grind-jit 0.08s linear infinite alternate; }
 @keyframes wk-grind-jit { from { transform: translate(-3px, 1px); } to { transform: translate(3px, -1px) rotate(0.6deg); } }
 
 /* ---------- Fighter cards: chalkboard plates ---------- */
@@ -1713,8 +1714,9 @@
   border-inline: 2px dashed rgba(245, 241, 232, 0.3);
 }
 .wk-meter-blind span { color: rgba(245, 241, 232, 0.3); font-family: var(--wk-display); font-size: 1.3rem; line-height: 1; }
-/* As wide as the meter, so moving it by its own width takes the needle end to end. */
-.wk-needle-run { position: absolute; z-index: 1; inset: 0; pointer-events: none; }
+/* As wide as the meter, so moving it by its own width takes the needle end to end.
+   It keeps its own layer, so stopping it redraws nothing else. */
+.wk-needle-run { position: absolute; z-index: 1; inset: 0; pointer-events: none; will-change: transform; }
 .wk-needle {
   position: absolute;
   left: 0;
@@ -2266,7 +2268,7 @@
 /* Reduce Motion: every shake, scale and slide becomes a fade or a colour flash. */
 @media (prefers-reduced-motion: reduce) {
   .wk-battle[data-phase='lift'] .wk-bt-rim,
-  .wk-battle[data-phase='grind'] .wk-bt-fighter.is-you .wk-bt-sprite.is-on,
+  .wk-battle[data-phase='grind'] .wk-bt-fighter.is-you .wk-bt-frames,
   .wk-bt-frames.is-strain,
   .wk-battle[data-cheer] .wk-crowd { animation: none; }
   .wk-bt-fighter.is-hit .wk-bt-pad { animation: wk-bt-hit 0.6s steps(1) both; }
